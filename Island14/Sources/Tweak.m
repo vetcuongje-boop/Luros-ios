@@ -394,18 +394,20 @@ static void IBLayOutLeft(NSArray<UIView *> *icons, UIView *statusBar, CGRect isl
     if (icons.count == 0) {
         return;
     }
-    CGFloat edge = CGFLOAT_MAX, inner = -CGFLOAT_MAX;
+    CGFloat inner = -CGFLOAT_MAX;
     for (UIView *icon in icons) {
         CGRect frame = IBFrameIn(icon, statusBar);
-        edge = MIN(edge, CGRectGetMinX(frame));
         if (IBSameRow(island, frame)) {
             inner = MAX(inner, CGRectGetMaxX(frame));
         }
     }
     CGFloat need = CGRectIsEmpty(island) ? 0 : inner + IBGap - CGRectGetMinX(island);
-    CGFloat shift = IBStepAside(need, edge - IBLeftInset);
+    CGFloat shift = IBStepAside(need, CGFLOAT_MAX);
+    // Each stops short of the side on its own, so that one already there, such
+    // as the way back to the last app, does not hold the clock still.
     for (UIView *icon in icons) {
-        [offsets setObject:@(-shift) forKey:icon];
+        CGFloat room = CGRectGetMinX(IBFrameIn(icon, statusBar)) - IBLeftInset;
+        [offsets setObject:@(-MIN(shift, MAX(room, 0))) forKey:icon];
     }
 }
 
