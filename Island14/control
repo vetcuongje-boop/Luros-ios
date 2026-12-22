@@ -1,8 +1,8 @@
 Package: com.vetcuongje.island14
 Name: Island14
-Version: 1.4
+Version: 1.5
 Architecture: iphoneos-arm64e
-Description: Dynamic Island giống thật hơn cho máy tai thỏ dùng VisibleIsland: hẹp lại như iPhone 18 Pro, chạm vào là phồng ra rồi nảy về kèm rung nhẹ; giờ, sóng, Wi-Fi, pin né island như iPhone 14 Pro.
+Description: Dynamic Island giống thật hơn cho máy tai thỏ dùng VisibleIsland: hẹp lại như iPhone 18 Pro, chạm vào là phồng ra rồi nảy về kèm rung nhẹ; giờ, sóng, Wi-Fi, pin dạt ra hai bên khi island hiện hoạt động; quay màn hình không còn viên đỏ ở đồng hồ.
 Maintainer: vetcuongje
 Author: vetcuongje
 Section: Tweaks

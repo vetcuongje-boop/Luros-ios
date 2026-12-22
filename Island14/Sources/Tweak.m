@@ -7,9 +7,12 @@
 //    camera and sensors to be is narrowed, and everything compact hugs it.
 //  - Pressing the island stretches it, with a tap of haptics, and letting go
 //    springs it back.
-//  - Status bar items keep clear of the island as on the iPhone 14 Pro: they
-//    barely move, squeeze together, and only then give way, shrinking as they
-//    go. While the island is open they drift outward and blur away.
+//  - While the island shows something, the status bar items step aside evenly
+//    on both sides, as on the iPhone 14 Pro. Only if it would still cover one
+//    do they move further, squeeze together and give way. While it is open
+//    they drift outward and blur away.
+//  - Recording the screen shows in the island alone: the status bar's red
+//    pill is gone, as on a real island.
 //
 // SpringBoard watches the island and publishes its level and place as the state
 // of a Darwin notification. Every app, SpringBoard included, animates its own
@@ -24,6 +27,24 @@
 
 @interface _UIStatusBar : UIView
 @property (nonatomic, retain) UIView *foregroundView;
+@end
+
+@interface _UIStatusBarDataEntry : NSObject <NSCopying>
+@property (nonatomic, getter=isEnabled) BOOL enabled;
+@end
+
+@interface _UIStatusBarDataBackgroundActivityEntry : _UIStatusBarDataEntry
+@property (nonatomic) long long type;
+@end
+
+@interface _UIStatusBarData : NSObject <NSCopying>
+@property (nonatomic, copy) _UIStatusBarDataBackgroundActivityEntry *backgroundActivityEntry;
+@end
+
+// The item behind the status bar's green, blue, orange and red pills.
+@interface _UIStatusBarBackgroundActivityItem : NSObject
+- (NSString *)_systemImageNameForActivityType:(long long)type;
+- (NSString *)_imageNameForActivityType:(long long)type;
 @end
 
 @interface CAFilter : NSObject
@@ -90,14 +111,15 @@ static CGRect IBUnpackIsland(uint64_t state) {
     return right > left ? CGRectMake(left, top, right - left, bottom - top) : CGRectZero;
 }
 
-// Tune the look here. The insets, gap and squeeze follow the iPhone 14 Pro.
-static const CGFloat IBNudge = 4;          // points the items ease outward while busy
-static const CGFloat IBNudgePressed = 6;   // and further while the island is pressed
+// Tune the look here.
+static const CGFloat IBPush = 8;           // points both sides step aside while the island shows something
+static const CGFloat IBPushPressed = 3;    // and further while it is pressed
 static const CGFloat IBDriftOpen = 24;     // and while it is open, as they fade
+static const CGFloat IBWidestHalf = 110;   // the closed island never reaches further from the middle
 static const CGFloat IBGap = 8;            // kept between the island and an icon
-static const CGFloat IBLeftInset = 17;     // icons come no closer to the screen's sides
-static const CGFloat IBRightInset = 18;
-static const CGFloat IBPressedInset = 10;  // except for a moment while pressed
+static const CGFloat IBLeftInset = 17;     // icons come no closer to the screen's sides,
+static const CGFloat IBRightInset = 12;    // which leaves the battery the same room as the clock needs
+static const CGFloat IBWidestItem = 120;   // anything wider is a backdrop, not an icon
 static const CGFloat IBSqueeze = 0.4;      // share of a gap between icons to give up
 static const CGFloat IBGoneScale = 0.5;    // an icon with no room shrinks to this
 static const CGFloat IBGoneBlur = 6;
@@ -223,8 +245,11 @@ static NSString *const IBMovePrefix = @"island14.move.";
 // top. Nothing reads where the layer is now, so no relayout can fling it.
 static void IBMove(UIView *view, CGFloat offset, BOOL animated) {
     CALayer *layer = view.layer;
+    NSNumber *last = objc_getAssociatedObject(view, &IBOffsetKey);
+    // A view UIKit has only just added goes straight to its place.
+    animated = animated && last != nil;
     BOOL held = [layer animationForKey:IBOffsetAnimation] != nil;
-    CGFloat old = held ? [objc_getAssociatedObject(view, &IBOffsetKey) doubleValue] : 0;
+    CGFloat old = held ? last.doubleValue : 0;
     if (!animated) {
         for (NSString *key in layer.animationKeys) {
             if ([key hasPrefix:IBMovePrefix]) {
@@ -233,6 +258,9 @@ static void IBMove(UIView *view, CGFloat offset, BOOL animated) {
         }
     }
     if (offset == 0 && old == 0) {
+        if (last == nil) {
+            objc_setAssociatedObject(view, &IBOffsetKey, @0, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
         return;
     }
     objc_setAssociatedObject(view, &IBOffsetKey, @(offset), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -325,7 +353,8 @@ static void IBCollectIcons(UIView *view, NSMutableArray<UIView *> *icons) {
             [NSStringFromClass(subview.class) containsString:@"Foreground"];
         if (plain && subview.subviews.count > 0) {
             IBCollectIcons(subview, icons);
-        } else if (!plain || subview.layer.contents != nil || subview.layer.sublayers.count > 0) {
+        } else if (CGRectGetWidth(subview.bounds) <= IBWidestItem &&
+                   (!plain || subview.layer.contents != nil || subview.layer.sublayers.count > 0)) {
             [icons addObject:subview];
         }
     }
@@ -352,6 +381,13 @@ static CGFloat IBSpare(UIView *outer, UIView *inner, UIView *statusBar) {
     return MAX(gap, 0) * IBSqueeze;
 }
 
+// How far a side steps aside: the same for both, whatever the island's width,
+// and further only if it would cover an icon.
+static CGFloat IBStepAside(CGFloat need, CGFloat room) {
+    CGFloat push = IBCurrent == IBLevelCompact ? IBPush : 0;
+    return MIN(MAX(need, push), MAX(room, 0)) + (IBPressed ? IBPushPressed : 0);
+}
+
 // The clock, left of the middle, only moves over.
 static void IBLayOutLeft(NSArray<UIView *> *icons, UIView *statusBar, CGRect island,
                          NSMapTable<UIView *, NSNumber *> *offsets) {
@@ -367,17 +403,14 @@ static void IBLayOutLeft(NSArray<UIView *> *icons, UIView *statusBar, CGRect isl
         }
     }
     CGFloat need = CGRectIsEmpty(island) ? 0 : inner + IBGap - CGRectGetMinX(island);
-    CGFloat shift = MIN(MAX(need, IBCurrent == IBLevelCompact ? IBNudge : 0), MAX(edge - IBLeftInset, 0));
-    if (IBPressed) {
-        shift += MIN(IBNudgePressed, MAX(edge - IBPressedInset - shift, 0));
-    }
+    CGFloat shift = IBStepAside(need, edge - IBLeftInset);
     for (UIView *icon in icons) {
         [offsets setObject:@(-shift) forKey:icon];
     }
 }
 
-// The icons right of the middle ease out, squeeze their gaps, and only then do
-// the signal and Wi-Fi give way, as on the 14 Pro.
+// The icons right of the middle step aside, squeeze their gaps, and only then
+// do the signal and Wi-Fi give way, as on the 14 Pro.
 static void IBLayOutRight(NSArray<UIView *> *icons, UIView *statusBar, CGRect island,
                           NSMapTable<UIView *, NSNumber *> *offsets, NSMutableSet<UIView *> *gone) {
     if (icons.count == 0) {
@@ -411,11 +444,8 @@ static void IBLayOutRight(NSArray<UIView *> *icons, UIView *statusBar, CGRect is
         }
         [gone addObject:row[--count]];
     }
-    CGFloat shift = MIN(MAX(need, IBCurrent == IBLevelCompact ? IBNudge : 0), room);
+    CGFloat shift = IBStepAside(need, room);
     CGFloat share = squeeze > 0 ? MIN(MAX(need - shift, 0) / squeeze, 1) : 0;
-    if (IBPressed) {
-        shift += MIN(IBNudgePressed, MAX(width - IBPressedInset - edge - shift, 0));
-    }
 
     for (UIView *icon in sorted) {
         [offsets setObject:@(shift) forKey:icon];
@@ -429,8 +459,8 @@ static void IBLayOutRight(NSArray<UIView *> *icons, UIView *statusBar, CGRect is
     }
 }
 
-// Beside the island while it is busy or pressed, drifting outward while it is
-// open, and back where UIKit put them otherwise.
+// Aside while the island shows something or is pressed, drifting outward while
+// it is open, and back where UIKit put them otherwise.
 static void IBSpread(UIView *statusBar, BOOL animated) {
     UIView *content = ((_UIStatusBar *)statusBar).foregroundView;
     CGFloat width = CGRectGetWidth(statusBar.bounds);
@@ -455,10 +485,20 @@ static void IBSpread(UIView *statusBar, BOOL animated) {
             [offsets setObject:@(IBDriftOpen) forKey:icon];
         }
         gone = nil; // hidden ones stay hidden as the bar fades
-    } else if (IBCurrent == IBLevelCompact || IBPressed) {
+    } else if ((IBCurrent == IBLevelCompact || IBPressed) && width < 500) { // not in landscape
         CGRect island = CGRectZero;
         if (IBCurrent == IBLevelCompact && statusBar.window != nil && !CGRectIsEmpty(IBIsland)) {
-            island = [statusBar convertRect:IBIsland fromCoordinateSpace:statusBar.window.screen.coordinateSpace];
+            // Across, measured from the middle of the screen, so that a bar
+            // being zoomed or slid as apps switch is not misjudged.
+            UIScreen *screen = statusBar.window.screen;
+            CGFloat middle = CGRectGetMidX(screen.bounds);
+            CGFloat minX = MAX(CGRectGetMinX(IBIsland), middle - IBWidestHalf);
+            CGFloat maxX = MIN(CGRectGetMaxX(IBIsland), middle + IBWidestHalf);
+            if (maxX > minX) {
+                CGRect there = [statusBar convertRect:IBIsland fromCoordinateSpace:screen.coordinateSpace];
+                island = CGRectMake(width / 2 + minX - middle, CGRectGetMinY(there), maxX - minX,
+                                    CGRectGetHeight(there));
+            }
         }
         IBLayOutLeft(left, statusBar, island, offsets);
         IBLayOutRight(right, statusBar, island, offsets, gone);
@@ -466,11 +506,11 @@ static void IBSpread(UIView *statusBar, BOOL animated) {
     IBApply(content, offsets, gone, animated);
 }
 
-// Only a bar on screen, in the app in use, animates; others just move. This
-// keeps app switching from setting off springs.
+// Bars on screen animate, also while apps are being switched; those in the
+// background just move.
 static BOOL IBMayAnimate(UIView *statusBar) {
     return statusBar.window != nil &&
-        (IBInSpringBoard || UIApplication.sharedApplication.applicationState == UIApplicationStateActive);
+        (IBInSpringBoard || UIApplication.sharedApplication.applicationState != UIApplicationStateBackground);
 }
 
 // Items come and go with the data, so lay out again once they are placed.
@@ -510,6 +550,44 @@ static void IBStatusBarUpdate(UIView *self, SEL _cmd, id data, id completion) {
     IBSpreadSoon(self, YES);
 }
 
+#pragma mark - No red pill while recording the screen
+
+static BOOL IBIsScreenRecording(long long type) {
+    // The item names each kind of activity's icon without needing to be set up.
+    static _UIStatusBarBackgroundActivityItem *item;
+    if (item == nil) {
+        item = [objc_getClass("_UIStatusBarBackgroundActivityItem") alloc];
+    }
+    NSString *name = nil;
+    if ([item respondsToSelector:@selector(_systemImageNameForActivityType:)]) {
+        name = [item _systemImageNameForActivityType:type];
+    }
+    if (name == nil && [item respondsToSelector:@selector(_imageNameForActivityType:)]) {
+        name = [item _imageNameForActivityType:type];
+    }
+    NSString *icon = name.lowercaseString;
+    return [icon hasPrefix:@"record.circle"] || ([icon containsString:@"screen"] && [icon containsString:@"record"]);
+}
+
+static void (*IBOriginalAggregatedData)(UIView *self, SEL _cmd, _UIStatusBarData *data);
+
+// Every bit of data passes here before the bar shows it. With the recording
+// switched off, the bar keeps its plain clock; the island still shows it.
+static void IBAggregatedData(UIView *self, SEL _cmd, _UIStatusBarData *data) {
+    if ([data respondsToSelector:@selector(backgroundActivityEntry)]) {
+        _UIStatusBarDataBackgroundActivityEntry *activity = data.backgroundActivityEntry;
+        if (activity.enabled && IBIsScreenRecording(activity.type)) {
+            // Copies, so nothing else sharing the data is changed.
+            activity = [activity copy];
+            activity.enabled = NO;
+            data = [data copy];
+            data.backgroundActivityEntry = activity;
+        }
+    }
+    IBOriginalAggregatedData(self, _cmd, data);
+    IBSpreadSoon(self, YES);
+}
+
 #pragma mark - The island, in SpringBoard
 
 // The bare island widens to show something. Expanded, or as an alert
@@ -520,7 +598,7 @@ static const CGFloat IBExpandedMinHeight = 50;
 static const CGFloat IBMaxHeight = 400; // taller is a full-screen container
 static const CGFloat IBClosedMaxHeight = 60;
 static const CGFloat IBClosedMaxWidth = 330; // wider is not the island's shape
-static const NSTimeInterval IBSettleTime = 0.2;
+static const NSTimeInterval IBSettleTime = 0.25;
 
 #pragma mark A smaller island, as on the iPhone 18 Pro
 
@@ -546,7 +624,6 @@ static int IBPublishToken = NOTIFY_TOKEN_INVALID;
 static uint64_t IBSettled = IBLevelIdle; // the level and place apps were told
 static uint64_t IBSeen = IBLevelIdle;    // and those now
 static uint64_t IBSent = IBLevelIdle;
-static CFTimeInterval IBSettledAt = 0;
 static NSUInteger IBChanges = 0;
 static BOOL IBStretched = NO;  // drawn bigger for a press
 static BOOL IBPressedNow = NO; // and apps were told it is pressed
@@ -568,40 +645,27 @@ static void IBSend(void) {
 
 static void IBSettle(uint64_t state) {
     IBSettled = state;
-    IBSettledAt = CACurrentMediaTime();
     IBSend();
 }
 
-static BOOL IBGrew(uint64_t state, uint64_t from) {
-    IBLevel level = state & (IBPressedFlag - 1), old = from & (IBPressedFlag - 1);
-    if (level != old) {
-        return level > old;
-    }
-    CGRect now = IBUnpackIsland(state), was = IBUnpackIsland(from);
-    return CGRectGetMinX(now) < CGRectGetMinX(was) - 1 || CGRectGetMaxX(now) > CGRectGetMaxX(was) + 1;
-}
-
-// Apps are told at once when the island opens or grows, so they move with it,
-// and otherwise once it has settled, so that swiping it does not shake them.
+// Apps are told at once when the island starts showing something or opens, so
+// the items move with it. Anything else only once it has stayed put, so that
+// swiping it or its morphing does not shake them.
 static void IBIslandIs(uint64_t state) {
     if (state == IBSeen) {
         return;
     }
     IBSeen = state;
     NSUInteger change = ++IBChanges;
-    if (state == IBSettled) {
-        return;
-    }
-    BOOL opened = (state & (IBPressedFlag - 1)) == IBLevelOpen && (IBSettled & (IBPressedFlag - 1)) != IBLevelOpen;
-    if (opened || (IBGrew(state, IBSettled) && CACurrentMediaTime() - IBSettledAt > 2 * IBSettleTime)) {
+    if ((state & (IBPressedFlag - 1)) > (IBSettled & (IBPressedFlag - 1))) {
         IBSettle(state);
-        return;
+    } else if (state != IBSettled) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(IBSettleTime * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (change == IBChanges) {
+                IBSettle(IBSeen);
+            }
+        });
     }
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(IBSettleTime * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (change == IBChanges) {
-            IBSettle(IBSeen);
-        }
-    });
 }
 
 static BOOL IBIsShown(UIView *view) {
@@ -1004,6 +1068,8 @@ __attribute__((constructor)) static void IBInitialize(void) {
                (IMP *)&IBOriginalStatusBarDidMoveToWindow);
         IBHook(statusBar, NSSelectorFromString(@"_updateWithData:completionHandler:"), (IMP)IBStatusBarUpdate,
                (IMP *)&IBOriginalStatusBarUpdate);
+        IBHook(statusBar, NSSelectorFromString(@"_updateWithAggregatedData:"), (IMP)IBAggregatedData,
+               (IMP *)&IBOriginalAggregatedData);
 
         if (IBInSpringBoard) {
             IBWatchIsland();

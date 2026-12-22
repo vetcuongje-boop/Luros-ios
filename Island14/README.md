@@ -5,20 +5,20 @@ cho XS Max, roothide Dopamine).
 
 - Island hẹp lại như iPhone 18 Pro (khoảng 94 pt thay vì 125 pt); nhạc, hẹn giờ
   trên island cũng gọn theo.
-- Chạm vào island thì nó phồng ra kèm rung nhẹ, thả tay thì nảy về. Giữ tay thì
-  giờ, sóng, Wi-Fi, pin nhích ra thêm một chút.
-- Icon né island kiểu iPhone 14 Pro: chỉ nhích vài pt; thiếu chỗ thì ép sát vào
-  nhau; vẫn thiếu thì sóng, Wi-Fi co nhỏ và mờ đi. Không bị đẩy sát mép màn hình
-  (chỉ lúc đang giữ tay trên island mới ra gần mép hơn một chút).
+- Chạm vào island thì nó phồng ra kèm rung nhẹ, thả tay thì nảy về.
+- Island đang hiện nhạc, hẹn giờ, quay màn hình… thì giờ dạt sang trái, sóng, Wi-Fi,
+  pin dạt sang phải cùng một khoảng (khoảng 8 pt); giữ tay trên island thì dạt thêm
+  chút. Chỉ khi island sắp đè lên icon thì sóng, Wi-Fi mới ép sát vào nhau hoặc ẩn.
 - Island bung ra thì icon trôi nhẹ ra hai bên rồi mờ đi, thu lại thì hiện lại.
-- Vuốt island hay chuyển app thì icon chỉ đổi chỗ sau khi island đã đứng yên, để
-  không bị tung.
-- Cỡ giờ và icon, viên đỏ khi quay màn hình giữ nguyên như gốc. Vị trí island vẫn
-  chỉnh trong VisibleIsland.
+- Island đang đổi hình, bị vuốt hay đang chuyển app thì icon không chạy theo, để
+  không bị giật hay tung.
+- Quay màn hình chỉ hiện trên island: đồng hồ không còn viên đỏ (muốn dừng quay thì
+  dùng Trung tâm điều khiển).
+- Cỡ giờ và icon giữ nguyên như gốc. Vị trí island vẫn chỉnh trong VisibleIsland.
 
 ## Tải và cài
 
-[Tải com.vetcuongje.island14_1.4_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.4_iphoneos-arm64e.deb)
+[Tải com.vetcuongje.island14_1.5_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.5_iphoneos-arm64e.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài và respring. App đang mở thì tắt đi
