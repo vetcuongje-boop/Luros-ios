@@ -1,0 +1,10 @@
+name: Island14
+on:
+  push:
+    branches: [arena/2ff97284-luros-ios]
+    paths: [.github/workflows/island14.yml]
+jobs:
+  probe:
+    runs-on: macos-15
+    steps:
+      - run: xcodebuild -version && xcrun simctl list runtimes
