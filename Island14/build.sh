@@ -1,16 +1,16 @@
 #!/bin/sh
-# Builds Island14's roothide .deb into dist/. Set:
+# Builds Island14's .debs into dist/, one for roothide and one for rootless
+# jailbreaks. Set:
 #   CLANG      an Apple clang, such as a Swift toolchain's
 #   TOOLCHAIN  the bin directory of theos's iOS toolchain (ld, lipo, ldid)
-#   SDK        an iPhoneOS 16 SDK
+#   SDK        an iPhoneOS 16.5 SDK
 set -eu
 cd "$(dirname "$0")"
 : "${CLANG:?}" "${TOOLCHAIN:?}" "${SDK:?}"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-libraries="$work/stage/Library/MobileSubstrate/DynamicLibraries"
-mkdir -p "$libraries" "$work/stage/DEBIAN" dist
+mkdir -p dist
 
 # arm64e for SpringBoard and system apps, arm64 for App Store apps.
 for arch in arm64 arm64e; do
@@ -22,13 +22,22 @@ for arch in arm64 arm64e; do
         -framework Foundation -framework UIKit -framework QuartzCore -framework CoreGraphics -lobjc -lSystem \
         -o "$work/$arch.dylib" "$work/$arch.o"
 done
-"$TOOLCHAIN/lipo" -create "$work/arm64.dylib" "$work/arm64e.dylib" -output "$libraries/Island14.dylib"
-"$TOOLCHAIN/ldid" -S "$libraries/Island14.dylib"
-cp Island14.plist "$libraries/"
-cp control "$work/stage/DEBIAN/"
-chmod -R u=rwX,go=rX "$work/stage"
+"$TOOLCHAIN/lipo" -create "$work/arm64.dylib" "$work/arm64e.dylib" -output "$work/Island14.dylib"
+"$TOOLCHAIN/ldid" -S "$work/Island14.dylib"
 
+# A roothide jailbreak takes packages for iphoneos-arm64e, with files from /; a
+# rootless one takes iphoneos-arm64, with files under /var/jb.
 version=$(sed -n 's/^Version: //p' control)
-deb="dist/com.vetcuongje.island14_${version}_iphoneos-arm64e.deb"
-dpkg-deb --root-owner-group -Zxz --build "$work/stage" "$deb"
-dpkg-deb --contents "$deb"
+package() {
+    stage="$work/$1"
+    libraries="$stage$2/Library/MobileSubstrate/DynamicLibraries"
+    mkdir -p "$libraries" "$stage/DEBIAN"
+    cp "$work/Island14.dylib" Island14.plist "$libraries/"
+    sed "s/^Architecture: .*/Architecture: $1/" control > "$stage/DEBIAN/control"
+    chmod -R u=rwX,go=rX "$stage"
+    deb="dist/com.vetcuongje.island14_${version}_$1.deb"
+    dpkg-deb --root-owner-group -Zxz --build "$stage" "$deb"
+    dpkg-deb --contents "$deb"
+}
+package iphoneos-arm64e ""
+package iphoneos-arm64 /var/jb
