@@ -3,22 +3,22 @@
 Tweak cho iPhone tai thỏ chạy iOS 16 đã bật Dynamic Island bằng VisibleIsland (làm
 cho XS Max, roothide Dopamine).
 
-- Chạm vào Dynamic Island (lúc trống hay đang hiện nhạc, hẹn giờ…) thì nó phồng
-  ra kèm rung nhẹ, thả tay thì nảy về, như iPhone 14 Pro.
-- Chạm vào island thì giờ, sóng, Wi-Fi, pin dạt ra hai bên, thả tay thì về.
-- Có nhạc (YouTube…) hay hẹn giờ trên island thì chúng tự né theo độ rộng thật
-  của island để không bị đè. Khi không đủ chỗ (ví dụ có hai thứ cùng lúc) thì
-  sóng, Wi-Fi tạm ẩn như iPhone 14 Pro.
-- Island bung ra thì chúng bay ra khỏi màn hình rồi mờ đi, thu lại thì bay về.
-- Thanh trạng thái nháy mờ khi island đổi hình (ví dụ thoát YouTube đang phát),
-  cả ở màn hình chính lẫn trong app.
-- Cỡ giờ và icon, viên đỏ khi quay màn hình giữ nguyên như gốc.
-- Vị trí và cỡ island vẫn chỉnh trong VisibleIsland. Muốn island ngắn hơn thì bật
-  Scale → Use Custom Scale (ví dụ 0.9), cả island sẽ nhỏ lại theo.
+- Island hẹp lại như iPhone 18 Pro (khoảng 94 pt thay vì 125 pt); nhạc, hẹn giờ
+  trên island cũng gọn theo.
+- Chạm vào island thì nó phồng ra kèm rung nhẹ, thả tay thì nảy về. Giữ tay thì
+  giờ, sóng, Wi-Fi, pin nhích ra thêm một chút.
+- Icon né island kiểu iPhone 14 Pro: chỉ nhích vài pt; thiếu chỗ thì ép sát vào
+  nhau; vẫn thiếu thì sóng, Wi-Fi co nhỏ và mờ đi. Không bị đẩy sát mép màn hình
+  (chỉ lúc đang giữ tay trên island mới ra gần mép hơn một chút).
+- Island bung ra thì icon trôi nhẹ ra hai bên rồi mờ đi, thu lại thì hiện lại.
+- Vuốt island hay chuyển app thì icon chỉ đổi chỗ sau khi island đã đứng yên, để
+  không bị tung.
+- Cỡ giờ và icon, viên đỏ khi quay màn hình giữ nguyên như gốc. Vị trí island vẫn
+  chỉnh trong VisibleIsland.
 
 ## Tải và cài
 
-[Tải com.vetcuongje.island14_1.3_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.3_iphoneos-arm64e.deb)
+[Tải com.vetcuongje.island14_1.4_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.4_iphoneos-arm64e.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài và respring. App đang mở thì tắt đi
@@ -30,6 +30,7 @@ ngay trong Sileo.
 ## Lưu ý
 
 - Chưa được chạy thử trên máy thật.
+- Hiện 3 hoạt động cùng lúc như iPhone 18 Pro thì iOS 16 không làm được.
 - App nằm trong danh sách đen của RootHide sẽ không có hiệu ứng.
 - Nên tắt "Giảm chuyển động" (Trợ năng) để island bung ra mượt như máy thật.
 
