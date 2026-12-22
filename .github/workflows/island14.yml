@@ -1,25 +1,53 @@
+# Builds the Island14 tweak with Xcode and commits the .deb to the branch.
 name: Island14
+
 on:
   push:
     branches: [arena/2ff97284-luros-ios]
-    paths: [.github/workflows/island14.yml]
+    paths:
+      - Island14/Sources/**
+      - Island14/Island14.plist
+      - Island14/control
+      - Island14/build.sh
+      - .github/workflows/island14.yml
+
+permissions:
+  contents: write
+
 jobs:
-  probe-linux:
-    runs-on: ubuntu-latest
+  build:
+    # macOS runners can queue for a long time: take whichever starts first.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
-      - run: |
-          cd "$RUNNER_TEMP"
-          {
-            curl -fsSL -o tc.tar.xz https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz
-            curl -fsSL -o sdk.tar.xz https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz
-            mkdir tc sdk && tar -xf tc.tar.xz -C tc && tar -xf sdk.tar.xz -C sdk
-            find tc sdk -maxdepth 3 -type d | head -20
-            find tc -path '*bin/*' \( -name 'clang*' -o -name 'ld*' -o -name '*lipo*' -o -name 'ldid' \) | head -30
-            B=$(dirname "$(find tc -path '*bin/clang' | head -1)"); SDK=$(find "$PWD/sdk" -maxdepth 2 -name '*.sdk' | head -1)
-            printf '#import <UIKit/UIKit.h>\nUIColor *f(void){return UIColor.redColor;}\n' > x.m
-            for a in arm64 arm64e; do "$B/clang" -v -target $a-apple-ios16.0 -isysroot "$SDK" -fobjc-arc -dynamiclib x.m -framework UIKit -o x-$a.dylib 2>&1 | tail -4; done
-            ls -l x-*.dylib; "$B/lipo" -create x-arm64.dylib x-arm64e.dylib -output x.dylib
-            python3 -c 'import struct,sys;d=open("x.dylib","rb").read();n=struct.unpack(">I",d[4:8])[0];[print("slice cpu=%#x sub=%#x"%struct.unpack(">II",d[8+20*i:16+20*i])) for i in range(n)]'
-          } > out.txt 2>&1 || true
-          msg=$(tail -c 3500 out.txt | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
-          echo "::notice title=probe::$msg"
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build
+        run: |
+          brew install dpkg >/dev/null
+          Island14/build.sh 2>&1 | tee build.log
+          test "${PIPESTATUS[0]}" = 0
+      - name: Commit the package
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin "$GITHUB_REF_NAME"
+          if git log FETCH_HEAD --format=%s | grep -q "from ${GITHUB_SHA::7}\$"; then
+            echo "Another runner already delivered this build."
+            exit 0
+          fi
+          git add Island14/dist
+          git diff --cached --quiet && exit 0
+          git commit -qm "Island14: package built on ${{ matrix.os }} from ${GITHUB_SHA::7}"
+          git pull -q --rebase origin "$GITHUB_REF_NAME"
+          git push -q origin "HEAD:$GITHUB_REF_NAME"
+      - name: Report
+        if: always()
+        run: |
+          msg=$(tail -c 3000 build.log 2>/dev/null | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::notice title=build ${{ matrix.os }}::$msg"

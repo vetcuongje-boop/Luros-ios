@@ -1,0 +1,9 @@
+Package: com.vetcuongje.island14
+Name: Island14
+Version: 1.0
+Architecture: iphoneos-arm64e
+Description: Thanh trạng thái kiểu iPhone 14 Pro cho máy tai thỏ dùng VisibleIsland: cỡ giờ và icon, hiệu ứng mờ theo Dynamic Island, ẩn viên đỏ khi quay màn hình.
+Maintainer: vetcuongje
+Author: vetcuongje
+Section: Tweaks
+Depends: mobilesubstrate, firmware (>= 16.0), firmware (<< 17.0)
