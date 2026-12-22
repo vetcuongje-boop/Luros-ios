@@ -4,19 +4,14 @@ on:
     branches: [arena/2ff97284-luros-ios]
     paths: [.github/workflows/island14.yml]
 jobs:
-  probe:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+  probe-linux:
+    runs-on: ubuntu-latest
     steps:
       - run: |
-          if command -v xcodebuild >/dev/null; then
-            xcodebuild -version
-            xcrun --sdk iphoneos --show-sdk-version
-            printf 'int x;\n' > x.c
-            xcrun --sdk iphoneos clang -arch arm64 -arch arm64e -miphoneos-version-min=16.0 -dynamiclib x.c -o x.dylib
-            lipo -info x.dylib
-            otool -hv -arch arm64e x.dylib
-          fi
+          set -x
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o tc.tar.xz https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz
+          curl -fsSL -o sdk.tar.xz https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz
+          mkdir tc sdk && tar -xf tc.tar.xz -C tc && tar -xf sdk.tar.xz -C sdk
+          find tc -maxdepth 4 -type d | head -20
+          find tc -path '*bin*' \( -name 'clang*' -o -name 'ld*' -o -name 'lipo*' -o -name 'ldid' -o -name 'otool' \) | head -40
