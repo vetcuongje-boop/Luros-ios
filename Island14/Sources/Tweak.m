@@ -6,12 +6,13 @@
 //  - Pressing the island stretches it, with a tap of haptics, and letting go
 //    springs it back.
 //  - The clock and icons move apart to make room while the island is pressed
-//    or busy (music, a timer), and leave the screen while it is open.
+//    or busy (music, a timer), as far as its width needs, hiding what still
+//    does not fit as the 14 Pro does, and leave the screen while it is open.
 //  - The status bar blurs away while the island is open, and blurs briefly
 //    when the island changes shape, as when leaving YouTube while it plays.
 //
-// SpringBoard watches the island and publishes its level as the state of a
-// Darwin notification. Every app, SpringBoard included, animates its own
+// SpringBoard watches the island and publishes its level and place as the state
+// of a Darwin notification. Every app, SpringBoard included, animates its own
 // status bars from that. Only the Objective-C runtime is used, so nothing
 // links Substrate.
 #import <UIKit/UIKit.h>
@@ -63,12 +64,38 @@ typedef NS_ENUM(uint64_t, IBLevel) {
 
 static const char *const IBNotification = "com.vetcuongje.island14.level";
 
-// The notification's state is the level, plus this while the island is touched.
+// The notification's state is the level in its low byte, this flag while the
+// island is touched, and then the closed island's left, right, top and bottom
+// edges on screen, in points, 12 bits each.
 static const uint64_t IBPressedFlag = 1 << 8;
+static const unsigned IBLeftShift = 16, IBRightShift = 28, IBTopShift = 40, IBBottomShift = 52;
+
+static uint64_t IBPackEdge(CGFloat edge, unsigned shift) {
+    return (uint64_t)MIN(MAX(edge, 0), 0xFFF) << shift;
+}
+
+static uint64_t IBPackIsland(CGRect island) {
+    if (CGRectIsEmpty(island)) {
+        return 0;
+    }
+    return IBPackEdge(floor(CGRectGetMinX(island)), IBLeftShift) |
+        IBPackEdge(ceil(CGRectGetMaxX(island)), IBRightShift) |
+        IBPackEdge(floor(CGRectGetMinY(island)), IBTopShift) |
+        IBPackEdge(ceil(CGRectGetMaxY(island)), IBBottomShift);
+}
+
+static CGRect IBUnpackIsland(uint64_t state) {
+    CGFloat left = (state >> IBLeftShift) & 0xFFF, right = (state >> IBRightShift) & 0xFFF;
+    CGFloat top = (state >> IBTopShift) & 0xFFF, bottom = (state >> IBBottomShift) & 0xFFF;
+    return right > left ? CGRectMake(left, top, right - left, bottom - top) : CGRectZero;
+}
 
 // Tune the look here.
 static const CGFloat IBPushBusy = 10;    // points the items make room by
 static const CGFloat IBPushPressed = 18; // and while the island is pressed
+static const CGFloat IBPressNudge = 6;   // at least this much more than before
+static const CGFloat IBGap = 6;          // kept between the island and an icon
+static const CGFloat IBEdgeMargin = 8;   // and between an icon and the screen
 static const CGFloat IBSlideStiffness = 320;
 static const CGFloat IBSlideDamping = 22; // lower bounces more
 static const CGFloat IBBlurRadius = 10;
@@ -86,6 +113,7 @@ static NSHashTable<UIView *> *IBStatusBars;
 static int IBListenToken = NOTIFY_TOKEN_INVALID;
 static IBLevel IBCurrent = IBLevelIdle;
 static BOOL IBPressed = NO;
+static CGRect IBIsland; // on screen; empty if unknown
 
 static void IBReadState(void) {
     uint64_t state = IBLevelIdle;
@@ -94,6 +122,7 @@ static void IBReadState(void) {
     }
     IBCurrent = state & (IBPressedFlag - 1);
     IBPressed = (state & IBPressedFlag) != 0;
+    IBIsland = IBUnpackIsland(state);
 }
 
 static BOOL IBIsHidden(UIView *content) {
@@ -253,34 +282,148 @@ static void IBSlide(UIView *item, CGFloat offset, BOOL animated) {
     [layer addAnimation:slide forKey:IBSlideKey];
 }
 
-// Items left of the middle move left and the rest right: a little while the
-// island is pressed or busy, and off the screen while it is open.
+// The icons and text themselves, inside their plain containers.
+static void IBCollectIcons(UIView *view, NSMutableArray<UIView *> *icons) {
+    for (UIView *subview in view.subviews) {
+        if (subview.hidden || subview.alpha < 0.01 || CGRectIsEmpty(subview.bounds)) {
+            continue;
+        }
+        BOOL plain = [subview isMemberOfClass:UIView.class] ||
+            [NSStringFromClass(subview.class) containsString:@"Foreground"];
+        if (plain && subview.subviews.count > 0) {
+            IBCollectIcons(subview, icons);
+        } else if (!plain || subview.layer.contents != nil || subview.layer.sublayers.count > 0) {
+            [icons addObject:subview];
+        }
+    }
+}
+
+static const char IBFadedKey;
+static NSString *const IBFadeKey = @"island14.fade";
+
+// Fades an icon out of the island's way, or back in, leaving UIKit's own alpha.
+static void IBFade(UIView *icon, BOOL faded, BOOL animated) {
+    CALayer *layer = icon.layer;
+    BOOL wasFaded = [objc_getAssociatedObject(icon, &IBFadedKey) boolValue] && [layer animationForKey:IBFadeKey] != nil;
+    if (faded == wasFaded) {
+        return;
+    }
+    objc_setAssociatedObject(icon, &IBFadedKey, @(faded), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!faded && !animated) {
+        [layer removeAnimationForKey:IBFadeKey];
+        return;
+    }
+    float shown = (layer.presentationLayer ?: layer).opacity;
+    CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    fade.fromValue = @(faded && !animated ? 0 : shown);
+    fade.toValue = @(faded ? 0 : layer.opacity);
+    fade.duration = IBDuration;
+    if (faded) {
+        fade.fillMode = kCAFillModeBoth;
+        fade.removedOnCompletion = NO;
+    }
+    [layer addAnimation:fade forKey:IBFadeKey];
+}
+
+// Every view under the bar, so that none stays faded once it fits again.
+static void IBFadeOnly(UIView *view, NSSet<UIView *> *faded, BOOL animated) {
+    for (UIView *subview in view.subviews) {
+        IBFade(subview, [faded containsObject:subview], animated);
+        IBFadeOnly(subview, faded, animated);
+    }
+}
+
+// The signal, Wi-Fi and small indicators may give way; the battery stays.
+static BOOL IBMayFade(UIView *icon) {
+    NSString *name = NSStringFromClass(icon.class);
+    return [name containsString:@"Signal"] || [name containsString:@"StringView"] || [name containsString:@"ImageView"];
+}
+
+static BOOL IBSameRow(CGRect a, CGRect b) {
+    return CGRectGetMinY(a) < CGRectGetMaxY(b) && CGRectGetMaxY(a) > CGRectGetMinY(b);
+}
+
+// Items left of the middle move left and the rest right: clear of the island
+// while it is busy, a little further while it is pressed, and off the screen
+// while it is open.
 static void IBSpread(UIView *statusBar, BOOL animated) {
     UIView *content = ((_UIStatusBar *)statusBar).foregroundView;
     CGFloat width = CGRectGetWidth(statusBar.bounds);
     if (content == nil || width <= 0) {
         return;
     }
-    CGFloat push = IBPressed ? IBPushPressed : (IBCurrent == IBLevelCompact ? IBPushBusy : 0);
     NSMutableArray<UIView *> *items = [NSMutableArray array];
     IBCollectItems(content, width / 2, items);
+    if (IBCurrent == IBLevelOpen) {
+        for (UIView *item in items) {
+            CGRect frame = [item.superview convertRect:item.frame toView:statusBar];
+            BOOL left = CGRectGetMidX(frame) < width / 2;
+            IBSlide(item, left ? -CGRectGetMaxX(frame) - 8 : width - CGRectGetMinX(frame) + 8, animated);
+        }
+        return;
+    }
+
+    BOOL busy = IBCurrent == IBLevelCompact;
+    CGRect island = CGRectZero;
+    if (busy && statusBar.window != nil && !CGRectIsEmpty(IBIsland)) {
+        island = [statusBar convertRect:IBIsland fromCoordinateSpace:statusBar.window.screen.coordinateSpace];
+    }
+    NSMutableArray<UIView *> *icons = [NSMutableArray array];
+    IBCollectIcons(content, icons);
+    CGRect leftIcons = CGRectNull, rightIcons = CGRectNull;
+    for (UIView *icon in icons) {
+        CGRect frame = [icon.superview convertRect:icon.frame toView:statusBar];
+        if (CGRectGetMidX(frame) < width / 2) {
+            leftIcons = CGRectUnion(leftIcons, frame);
+        } else {
+            rightIcons = CGRectUnion(rightIcons, frame);
+        }
+    }
+
+    // Each side moves as far as the island needs, but stays on the screen.
+    CGFloat leftPush = busy ? IBPushBusy : 0;
+    CGFloat rightPush = leftPush;
+    BOOL known = !CGRectIsEmpty(island);
+    if (!CGRectIsNull(leftIcons)) {
+        if (known && IBSameRow(island, leftIcons)) {
+            leftPush = MAX(leftPush, CGRectGetMaxX(leftIcons) + IBGap - CGRectGetMinX(island));
+        }
+        leftPush = MIN(leftPush, MAX(CGRectGetMinX(leftIcons) - IBEdgeMargin, 0));
+    }
+    if (!CGRectIsNull(rightIcons)) {
+        if (known && IBSameRow(island, rightIcons)) {
+            rightPush = MAX(rightPush, CGRectGetMaxX(island) + IBGap - CGRectGetMinX(rightIcons));
+        }
+        rightPush = MIN(rightPush, MAX(width - IBEdgeMargin - CGRectGetMaxX(rightIcons), 0));
+    }
+
+    // As on the 14 Pro, the signal and Wi-Fi give way when there is no room.
+    NSMutableSet<UIView *> *faded = [NSMutableSet set];
+    if (known) {
+        for (UIView *icon in icons) {
+            CGRect frame = [icon.superview convertRect:icon.frame toView:statusBar];
+            if (IBMayFade(icon) && CGRectGetMidX(frame) >= width / 2 && IBSameRow(island, frame) &&
+                CGRectGetMinX(frame) + rightPush < CGRectGetMaxX(island) + 2) {
+                [faded addObject:icon];
+            }
+        }
+    }
+    IBFadeOnly(content, faded, animated);
+
+    if (IBPressed) {
+        leftPush = MAX(IBPushPressed, leftPush + IBPressNudge);
+        rightPush = MAX(IBPushPressed, rightPush + IBPressNudge);
+    }
     for (UIView *item in items) {
         CGRect frame = [item.superview convertRect:item.frame toView:statusBar];
-        BOOL left = CGRectGetMidX(frame) < width / 2;
-        CGFloat offset = left ? -push : push;
-        if (IBCurrent == IBLevelOpen) {
-            offset = left ? -CGRectGetMaxX(frame) - 8 : width - CGRectGetMinX(frame) + 8;
-        }
-        IBSlide(item, offset, animated);
+        IBSlide(item, CGRectGetMidX(frame) < width / 2 ? -leftPush : rightPush, animated);
     }
 }
 
 // Items come and go with the data, so spread again once they are laid out.
 static void IBSpreadSoon(UIView *statusBar, BOOL animated) {
-    if (IBCurrent == IBLevelIdle && !IBPressed) {
-        return;
-    }
     dispatch_async(dispatch_get_main_queue(), ^{
+        [statusBar layoutIfNeeded];
         IBSpread(statusBar, animated && statusBar.window != nil);
     });
 }
@@ -324,27 +467,34 @@ static void IBStatusBarUpdate(UIView *self, SEL _cmd, id data, id completion) {
 
 // The bare island is about 126 x 37 pt and widens to show something. Expanded,
 // or as an alert (charging, silent mode), it spreads over the status bar.
-static const CGFloat IBCompactMinWidth = 160;
+static const CGFloat IBCompactMinWidth = 150;
 static const CGFloat IBOpenMinWidth = 270;
 static const CGFloat IBExpandedMinWidth = 200;
 static const CGFloat IBExpandedMinHeight = 50;
 static const CGFloat IBMaxHeight = 400; // taller is a full-screen container
+static const CGFloat IBClosedMaxHeight = 60;
+static const CGFloat IBClosedMaxWidth = 330; // wider is not the island's shape
 
 static NSHashTable<UIView *> *IBContainers;
 static int IBPublishToken = NOTIFY_TOKEN_INVALID;
-static IBLevel IBPublished = IBLevelIdle;
-static BOOL IBPublishedPressed = NO;
-static BOOL IBPolling = NO;
+static uint64_t IBPublishedState = IBLevelIdle;
+static IBLevel IBLevelNow = IBLevelIdle;
+static BOOL IBPressedNow = NO;
+static uint64_t IBPlaceNow = 0; // the packed edges
+static NSUInteger IBLooks = 0;
+static BOOL IBUpdatePending = NO;
 
-static void IBPublish(IBLevel level, BOOL pressed) {
-    if (level == IBPublished && pressed == IBPublishedPressed) {
+static void IBPublish(void) {
+    uint64_t state = IBLevelNow | (IBPressedNow ? IBPressedFlag : 0) | IBPlaceNow;
+    if (state == IBPublishedState) {
         return;
     }
-    IBPublished = level;
-    IBPublishedPressed = pressed;
-    notify_set_state(IBPublishToken, level | (pressed ? IBPressedFlag : 0));
+    IBPublishedState = state;
+    notify_set_state(IBPublishToken, state);
     notify_post(IBNotification);
-    os_log(IBLog(), "island level = %llu, pressed = %d", level, pressed);
+    CGRect island = IBUnpackIsland(state);
+    os_log(IBLog(), "island level = %llu, pressed = %d, x = %.0f to %.0f", IBLevelNow, IBPressedNow,
+           CGRectGetMinX(island), CGRectGetMaxX(island));
 }
 
 static BOOL IBIsShown(UIView *view) {
@@ -369,6 +519,22 @@ static IBLevel IBContainerLevel(UIView *container) {
         return IBLevelOpen;
     }
     return size.width >= IBCompactMinWidth ? IBLevelCompact : IBLevelIdle;
+}
+
+// Where the closed island is on screen, with every part of it, such as the
+// circle that splits off for a second activity.
+static CGRect IBIslandPlace(void) {
+    CGRect place = CGRectNull;
+    for (UIView *container in IBContainers.allObjects) {
+        CGSize size = container.bounds.size;
+        if (container.window == nil || size.width < 20 || size.height < 20 || size.height > IBClosedMaxHeight ||
+            IBIsOpenSize(size) || !IBIsShown(container)) {
+            continue;
+        }
+        id<UICoordinateSpace> screen = container.window.screen.coordinateSpace;
+        place = CGRectUnion(place, [container convertRect:container.bounds toCoordinateSpace:screen]);
+    }
+    return CGRectIsNull(place) || CGRectGetWidth(place) > IBClosedMaxWidth ? CGRectZero : place;
 }
 
 // The closed island at a point of its window, with room for a fingertip. The
@@ -449,8 +615,11 @@ static void IBPress(UIView *island) {
     IBPressBegan = CACurrentMediaTime();
     IBPressCount++;
     IBSpring(layer, stretch, IBPressDamping);
-    IBPublish(IBPublished, YES);
+    IBPressedNow = YES;
+    IBPublish();
 }
+
+static void IBUpdateIslandSoon(void);
 
 static void IBRelease(void) {
     UIWindow *window = IBPressedWindow;
@@ -464,7 +633,9 @@ static void IBRelease(void) {
         // Unless pressed again meanwhile.
         if (count == IBPressCount) {
             IBSpring(window.layer, CATransform3DIdentity, IBReleaseDamping);
-            IBPublish(IBPublished, NO);
+            IBPressedNow = NO;
+            IBPublish();
+            IBUpdateIslandSoon();
         }
     });
 }
@@ -581,21 +752,40 @@ static void IBUpdateIsland(void) {
     for (UIView *container in IBContainers.allObjects) {
         level = MAX(level, IBContainerLevel(container));
     }
-    if (level != IBPublished) {
-        IBPublish(level, IBPublishedPressed);
-        // A long press opened it; don't keep the big island stretched.
-        if (level == IBLevelOpen) {
-            IBRelease();
-        }
+    BOOL opened = level == IBLevelOpen && IBLevelNow != IBLevelOpen;
+    IBLevelNow = level;
+    // The press stretches the island, so its place is read while untouched.
+    if (!IBPressedNow) {
+        IBPlaceNow = IBPackIsland(IBIslandPlace());
     }
-    // An open island can fade out without another resize, so look again soon.
-    if (level == IBLevelOpen && !IBPolling) {
-        IBPolling = YES;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            IBPolling = NO;
-            IBUpdateIsland();
+    IBPublish();
+    // A long press opened it; don't keep the big island stretched.
+    if (opened) {
+        IBRelease();
+    }
+    // The island can fade out without another resize, so look again while it
+    // shows anything, sooner while open.
+    NSUInteger look = ++IBLooks;
+    if (level != IBLevelIdle) {
+        NSTimeInterval wait = level == IBLevelOpen ? 0.25 : 1;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (look == IBLooks) {
+                IBUpdateIsland();
+            }
         });
     }
+}
+
+// Once per turn of the run loop, after all the island's layout.
+static void IBUpdateIslandSoon(void) {
+    if (IBUpdatePending) {
+        return;
+    }
+    IBUpdatePending = YES;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        IBUpdatePending = NO;
+        IBUpdateIsland();
+    });
 }
 
 static void IBSawContainer(UIView *container) {
@@ -605,7 +795,7 @@ static void IBSawContainer(UIView *container) {
         [IBContainers addObject:container];
         IBWatchTouches(container.window);
     }
-    IBUpdateIsland();
+    IBUpdateIslandSoon();
 }
 
 static void (*IBOriginalContainerLayout)(UIView *self, SEL _cmd);
