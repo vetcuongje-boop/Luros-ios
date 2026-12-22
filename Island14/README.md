@@ -5,14 +5,17 @@ cho XS Max, roothide Dopamine).
 
 - Chạm vào Dynamic Island (lúc trống hay đang hiện nhạc, hẹn giờ…) thì nó phồng
   ra kèm rung nhẹ, thả tay thì nảy về, như iPhone 14 Pro.
-- Thanh trạng thái mờ đi khi Dynamic Island bung ra, và nháy mờ khi island đổi
-  hình (ví dụ thoát YouTube đang phát), cả ở màn hình chính lẫn trong app.
-- Giờ, sóng, Wi-Fi, pin và viên đỏ khi quay màn hình giữ nguyên như gốc.
+- Chạm vào island thì giờ, sóng, Wi-Fi, pin dạt ra hai bên, thả tay thì về.
+- Có nhạc (YouTube…) hay hẹn giờ trên island thì chúng dạt ra một chút để nhường
+  chỗ; island bung ra thì chúng bay ra khỏi màn hình rồi mờ đi, thu lại thì bay về.
+- Thanh trạng thái nháy mờ khi island đổi hình (ví dụ thoát YouTube đang phát),
+  cả ở màn hình chính lẫn trong app.
+- Cỡ giờ và icon, viên đỏ khi quay màn hình giữ nguyên như gốc.
 - Vị trí và cỡ island vẫn chỉnh trong VisibleIsland.
 
 ## Tải và cài
 
-[Tải com.vetcuongje.island14_1.1_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.1_iphoneos-arm64e.deb)
+[Tải com.vetcuongje.island14_1.2_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.2_iphoneos-arm64e.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài và respring. App đang mở thì tắt đi

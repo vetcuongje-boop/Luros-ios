@@ -5,6 +5,8 @@
 //
 //  - Pressing the island stretches it, with a tap of haptics, and letting go
 //    springs it back.
+//  - The clock and icons move apart to make room while the island is pressed
+//    or busy (music, a timer), and leave the screen while it is open.
 //  - The status bar blurs away while the island is open, and blurs briefly
 //    when the island changes shape, as when leaving YouTube while it plays.
 //
@@ -61,9 +63,15 @@ typedef NS_ENUM(uint64_t, IBLevel) {
 
 static const char *const IBNotification = "com.vetcuongje.island14.level";
 
+// The notification's state is the level, plus this while the island is touched.
+static const uint64_t IBPressedFlag = 1 << 8;
+
 // Tune the look here.
+static const CGFloat IBPushBusy = 10;    // points the items make room by
+static const CGFloat IBPushPressed = 18; // and while the island is pressed
+static const CGFloat IBSlideStiffness = 320;
+static const CGFloat IBSlideDamping = 22; // lower bounces more
 static const CGFloat IBBlurRadius = 10;
-static const CGFloat IBHiddenScale = 1.08; // pushed away from the island
 static const NSTimeInterval IBDuration = 0.35;
 static const CGFloat IBPulseRadius = 6;
 static const NSTimeInterval IBPulseDuration = 0.45;
@@ -77,13 +85,15 @@ static const char IBPulseCountKey;
 static NSHashTable<UIView *> *IBStatusBars;
 static int IBListenToken = NOTIFY_TOKEN_INVALID;
 static IBLevel IBCurrent = IBLevelIdle;
+static BOOL IBPressed = NO;
 
-static IBLevel IBReadLevel(void) {
+static void IBReadState(void) {
     uint64_t state = IBLevelIdle;
     if (IBListenToken == NOTIFY_TOKEN_INVALID || notify_get_state(IBListenToken, &state) != NOTIFY_STATUS_OK) {
-        return IBLevelIdle;
+        state = IBLevelIdle;
     }
-    return state;
+    IBCurrent = state & (IBPressedFlag - 1);
+    IBPressed = (state & IBPressedFlag) != 0;
 }
 
 static BOOL IBIsHidden(UIView *content) {
@@ -133,12 +143,6 @@ static void IBSetHidden(UIView *statusBar, BOOL hidden, BOOL animated) {
     CALayer *layer = content.layer;
     [layer removeAnimationForKey:IBPulseKey];
     BOOL filtered = hidden ? IBAddFilter(layer) : [[layer.filters valueForKey:@"name"] containsObject:IBFilterName];
-    // sublayerTransform moves only what is drawn, so it never fights layout.
-    CATransform3D scale = hidden ? CATransform3DMakeScale(IBHiddenScale, IBHiddenScale, 1) : CATransform3DIdentity;
-    if (animated) {
-        IBAnimate(layer, @"sublayerTransform", [NSValue valueWithCATransform3D:scale]);
-    }
-    layer.sublayerTransform = scale;
     if (filtered) {
         NSNumber *radius = @(hidden ? IBBlurRadius : 0);
         if (animated) {
@@ -158,9 +162,11 @@ static void IBSetHidden(UIView *statusBar, BOOL hidden, BOOL animated) {
         }
     };
     if (animated) {
+        // Fade late on the way out, so the items are seen leaving.
+        UIViewAnimationOptions curve = hidden ? UIViewAnimationOptionCurveEaseIn : UIViewAnimationOptionCurveEaseOut;
         [UIView animateWithDuration:IBDuration
                               delay:0
-                            options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                            options:curve | UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
                          animations:fade
                          completion:cleanUp];
     } else {
@@ -200,9 +206,88 @@ static void IBPulse(UIView *statusBar) {
     [CATransaction commit];
 }
 
+#pragma mark Sliding the items apart
+
+static const char IBOffsetKey;
+static NSString *const IBSlideKey = @"island14.slide";
+
+// The status bar's items: the views in its foreground, looking inside any
+// container too wide to be an item.
+static void IBCollectItems(UIView *view, CGFloat maxWidth, NSMutableArray<UIView *> *items) {
+    for (UIView *subview in view.subviews) {
+        if (CGRectGetWidth(subview.bounds) > maxWidth) {
+            IBCollectItems(subview, maxWidth, items);
+        } else if (!CGRectIsEmpty(subview.bounds)) {
+            [items addObject:subview];
+        }
+    }
+}
+
+// Moves an item sideways with an additive animation, which adds to whatever
+// position UIKit lays it out at and stays until slid back.
+static void IBSlide(UIView *item, CGFloat offset, BOOL animated) {
+    CALayer *layer = item.layer;
+    BOOL sliding = [layer animationForKey:IBSlideKey] != nil;
+    CGFloat current = sliding ? [objc_getAssociatedObject(item, &IBOffsetKey) doubleValue] : 0;
+    if (offset == current) {
+        return;
+    }
+    objc_setAssociatedObject(item, &IBOffsetKey, @(offset), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    CGFloat from = offset;
+    if (animated) {
+        CALayer *shown = layer.presentationLayer;
+        from = sliding && shown != nil ? shown.position.x - layer.position.x : current;
+    } else if (offset == 0) {
+        [layer removeAnimationForKey:IBSlideKey];
+        return;
+    }
+    CASpringAnimation *slide = [CASpringAnimation animationWithKeyPath:@"position.x"];
+    slide.additive = YES;
+    slide.fromValue = @(from);
+    slide.toValue = @(offset);
+    slide.stiffness = IBSlideStiffness;
+    slide.damping = IBSlideDamping;
+    slide.duration = slide.settlingDuration;
+    slide.fillMode = kCAFillModeBoth;
+    slide.removedOnCompletion = offset == 0;
+    [layer addAnimation:slide forKey:IBSlideKey];
+}
+
+// Items left of the middle move left and the rest right: a little while the
+// island is pressed or busy, and off the screen while it is open.
+static void IBSpread(UIView *statusBar, BOOL animated) {
+    UIView *content = ((_UIStatusBar *)statusBar).foregroundView;
+    CGFloat width = CGRectGetWidth(statusBar.bounds);
+    if (content == nil || width <= 0) {
+        return;
+    }
+    CGFloat push = IBPressed ? IBPushPressed : (IBCurrent == IBLevelCompact ? IBPushBusy : 0);
+    NSMutableArray<UIView *> *items = [NSMutableArray array];
+    IBCollectItems(content, width / 2, items);
+    for (UIView *item in items) {
+        CGRect frame = [item.superview convertRect:item.frame toView:statusBar];
+        BOOL left = CGRectGetMidX(frame) < width / 2;
+        CGFloat offset = left ? -push : push;
+        if (IBCurrent == IBLevelOpen) {
+            offset = left ? -CGRectGetMaxX(frame) - 8 : width - CGRectGetMinX(frame) + 8;
+        }
+        IBSlide(item, offset, animated);
+    }
+}
+
+// Items come and go with the data, so spread again once they are laid out.
+static void IBSpreadSoon(UIView *statusBar, BOOL animated) {
+    if (IBCurrent == IBLevelIdle && !IBPressed) {
+        return;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        IBSpread(statusBar, animated && statusBar.window != nil);
+    });
+}
+
 static void IBIslandChanged(void) {
     IBLevel previous = IBCurrent;
-    IBCurrent = IBReadLevel();
+    IBReadState();
     for (UIView *bar in IBStatusBars.allObjects) {
         BOOL visible = bar.window != nil;
         if (IBCurrent == IBLevelOpen) {
@@ -212,6 +297,7 @@ static void IBIslandChanged(void) {
         } else if (previous != IBCurrent && visible) {
             IBPulse(bar);
         }
+        IBSpread(bar, visible);
     }
 }
 
@@ -221,8 +307,17 @@ static void IBStatusBarDidMoveToWindow(UIView *self, SEL _cmd) {
     IBOriginalStatusBarDidMoveToWindow(self, _cmd);
     if (self.window != nil) {
         [IBStatusBars addObject:self];
-        IBSetHidden(self, IBReadLevel() == IBLevelOpen, NO);
+        IBSetHidden(self, IBCurrent == IBLevelOpen, NO);
+        IBSpread(self, NO);
+        IBSpreadSoon(self, NO);
     }
+}
+
+static void (*IBOriginalStatusBarUpdate)(UIView *self, SEL _cmd, id data, id completion);
+
+static void IBStatusBarUpdate(UIView *self, SEL _cmd, id data, id completion) {
+    IBOriginalStatusBarUpdate(self, _cmd, data, completion);
+    IBSpreadSoon(self, YES);
 }
 
 #pragma mark - The island, in SpringBoard
@@ -238,7 +333,19 @@ static const CGFloat IBMaxHeight = 400; // taller is a full-screen container
 static NSHashTable<UIView *> *IBContainers;
 static int IBPublishToken = NOTIFY_TOKEN_INVALID;
 static IBLevel IBPublished = IBLevelIdle;
+static BOOL IBPublishedPressed = NO;
 static BOOL IBPolling = NO;
+
+static void IBPublish(IBLevel level, BOOL pressed) {
+    if (level == IBPublished && pressed == IBPublishedPressed) {
+        return;
+    }
+    IBPublished = level;
+    IBPublishedPressed = pressed;
+    notify_set_state(IBPublishToken, level | (pressed ? IBPressedFlag : 0));
+    notify_post(IBNotification);
+    os_log(IBLog(), "island level = %llu, pressed = %d", level, pressed);
+}
 
 static BOOL IBIsShown(UIView *view) {
     for (; view != nil; view = view.superview) {
@@ -342,6 +449,7 @@ static void IBPress(UIView *island) {
     IBPressBegan = CACurrentMediaTime();
     IBPressCount++;
     IBSpring(layer, stretch, IBPressDamping);
+    IBPublish(IBPublished, YES);
 }
 
 static void IBRelease(void) {
@@ -356,6 +464,7 @@ static void IBRelease(void) {
         // Unless pressed again meanwhile.
         if (count == IBPressCount) {
             IBSpring(window.layer, CATransform3DIdentity, IBReleaseDamping);
+            IBPublish(IBPublished, NO);
         }
     });
 }
@@ -473,10 +582,7 @@ static void IBUpdateIsland(void) {
         level = MAX(level, IBContainerLevel(container));
     }
     if (level != IBPublished) {
-        IBPublished = level;
-        notify_set_state(IBPublishToken, level);
-        notify_post(IBNotification);
-        os_log(IBLog(), "island level = %llu", level);
+        IBPublish(level, IBPublishedPressed);
         // A long press opened it; don't keep the big island stretched.
         if (level == IBLevelOpen) {
             IBRelease();
@@ -563,9 +669,11 @@ __attribute__((constructor)) static void IBInitialize(void) {
         notify_register_dispatch(IBNotification, &IBListenToken, dispatch_get_main_queue(), ^(int token) {
             IBIslandChanged();
         });
-        IBCurrent = IBReadLevel();
+        IBReadState();
         IBHook(statusBar, @selector(didMoveToWindow), (IMP)IBStatusBarDidMoveToWindow,
                (IMP *)&IBOriginalStatusBarDidMoveToWindow);
+        IBHook(statusBar, NSSelectorFromString(@"_updateWithData:completionHandler:"), (IMP)IBStatusBarUpdate,
+               (IMP *)&IBOriginalStatusBarUpdate);
 
         if ([NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"]) {
             IBWatchIsland();
