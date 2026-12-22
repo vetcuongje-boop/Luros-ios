@@ -7,6 +7,7 @@ VisibleIsland (làm cho XS Max, Dopamine roothide hoặc rootless).
   trên island cũng gọn theo.
 - Chạm vào island: rung một cái, island phồng ra (lần nào chạm cũng phồng), còn
   giờ, sóng, Wi-Fi, pin bật to lên một nhịp rồi về cỡ cũ. Thả tay thì island nảy về.
+  Đang tách đôi mà chạm vào chấm tròn thì cả cụm chỉ phồng vừa như chạm phần lớn.
 - Giữ rồi kéo island: island giãn theo ngón tay (kéo ngang tối đa khoảng 18 pt), icon
   nghiêng theo, có lực cản như dây chun (kéo càng xa càng nặng tay):
   - kéo sang phải: sóng, Wi-Fi, pin dạt ra theo trọn (tới sát mép màn hình thì dừng),
@@ -16,13 +17,14 @@ VisibleIsland (làm cho XS Max, Dopamine roothide hoặc rootless).
   - thả tay: icon nảy về, mờ nhẹ trong lúc nảy.
 - Có 1 hoạt động (nhạc, hẹn giờ...) thì hai bên nhích ra khoảng 3 pt, 2 hoạt động
   thì khoảng 5 pt. Lúc hoạt động vừa hiện hay tách đôi thì icon nảy thêm một nhịp và
-  mờ nhẹ.
+  mờ nhẹ (lúc tách đôi nảy mạnh hơn, tránh chấm tròn bật ra).
 - Icon không bao giờ bị island đè, kể cả khi island phồng, bị kéo hay hiện thông báo
-  rộng (gạt Đổ chuông/Im lặng...): icon tự dạt ra theo đúng bề rộng của island, vào
-  sát mép hơn bình thường; vẫn thiếu chỗ thì sóng, Wi-Fi ép sát nhau rồi ẩn, cuối
-  cùng mới đến pin, giờ.
-- Trung tâm điều khiển: lúc kéo xuống, thanh trạng thái giữ nguyên để iOS tự biến hình
-  như gốc; đóng xong icon mới cập nhật theo island.
+  rộng (gạt Đổ chuông/Im lặng...): icon tự dạt ra theo đúng bề rộng của island (đang
+  giữ thì đo liên tục, tính cả phần iOS tự kéo giãn), vào sát mép hơn bình thường;
+  vẫn thiếu chỗ thì sóng, Wi-Fi ép sát nhau rồi ẩn, cuối cùng mới đến pin, giờ.
+- Trung tâm điều khiển: thanh trạng thái biến hình như gốc, bản trong đó đặt icon đúng
+  chỗ như bên ngoài nên đóng lại không bị giật; đóng xong icon mới cập nhật theo
+  island.
 - Island bung ra thì icon hai bên trượt hẳn ra khỏi màn hình và mờ đi, thu lại thì
   trượt vào.
 - Đang chuyển app hay island đang đổi hình thì icon không chạy theo từng khung
@@ -35,8 +37,8 @@ VisibleIsland (làm cho XS Max, Dopamine roothide hoặc rootless).
 
 Chọn gói đúng với jailbreak đang dùng:
 
-- **RootHide**: [com.vetcuongje.island14_1.8_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.8_iphoneos-arm64e.deb)
-- **Rootless** (Dopamine thường): [com.vetcuongje.island14_1.8_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.8_iphoneos-arm64.deb)
+- **RootHide**: [com.vetcuongje.island14_1.9_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.9_iphoneos-arm64e.deb)
+- **Rootless** (Dopamine thường): [com.vetcuongje.island14_1.9_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.9_iphoneos-arm64.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài và respring. App đang mở thì tắt đi
@@ -47,7 +49,7 @@ ngay trong Sileo.
 
 ## Lưu ý
 
-- Bản 1.8 chưa được chạy thử trên máy thật.
+- Bản 1.9 chưa được chạy thử trên máy thật.
 - Hiện 3 hoạt động cùng lúc như iPhone 18 Pro thì iOS 16–18 không làm được.
 - App nằm trong danh sách đen của RootHide sẽ không có hiệu ứng.
 - Nên tắt "Giảm chuyển động" (Trợ năng) để island bung ra mượt như máy thật.

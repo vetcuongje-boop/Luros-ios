@@ -1,8 +1,8 @@
 Package: com.vetcuongje.island14
 Name: Island14
-Version: 1.8
+Version: 1.9
 Architecture: iphoneos-arm64e
-Description: Dynamic Island giống thật hơn cho máy tai thỏ dùng VisibleIsland: hẹp lại như iPhone 18 Pro, chạm vào là rung, island phồng ra và icon bật to lên; giữ rồi kéo thì icon nghiêng theo; icon luôn né island, kể cả thông báo rộng như im lặng/đổ chuông; mở Trung tâm điều khiển thì thanh trạng thái biến hình như gốc; bung ra thì icon trượt khỏi màn hình; quay màn hình không còn viên đỏ ở đồng hồ.
+Description: Dynamic Island giống thật hơn cho máy tai thỏ dùng VisibleIsland: hẹp lại như iPhone 18 Pro, chạm vào là rung, island phồng ra và icon bật to lên; giữ rồi kéo thì icon nghiêng theo; icon luôn né island theo đúng cỡ đang vẽ, kể cả thông báo rộng như im lặng/đổ chuông; mở và đóng Trung tâm điều khiển thì thanh trạng thái biến hình như gốc, không giật; bung ra thì icon trượt khỏi màn hình; quay màn hình không còn viên đỏ ở đồng hồ.
 Maintainer: vetcuongje
 Author: vetcuongje
 Section: Tweaks

@@ -13,11 +13,12 @@
 //  - While the island shows an activity, the items step aside a little, more
 //    once a second one splits it, bumped and softened on the way.
 //  - The items keep clear of the island however it is drawn: showing an
-//    activity or an alert, such as ring/silent, pressed or pulled. They move out
-//    of its way, squeeze together and only then give way. While it is open they
-//    slide off the screen and blur away.
+//    activity or an alert, such as ring/silent, pressed or pulled, along with
+//    what iOS stretches of it under a finger. They move out of its way, squeeze
+//    together and only then give way. While it is open they slide off the screen
+//    and blur away.
 //  - While Control Center is up they stay as they were, so that it can morph the
-//    status bar as it does on its own.
+//    status bar as it does on its own, and its copy of the bar matches theirs.
 //  - Recording the screen shows in the island alone: the status bar's red
 //    pill is gone, as on a real island.
 //
@@ -175,7 +176,8 @@ static CGRect IBUnpackIsland(uint64_t state) {
 // Tune the look here.
 static const CGFloat IBPushOne = 3;        // points both sides step aside for an activity
 static const CGFloat IBPushSplit = 5;      // and while a second one splits the island
-static const CGFloat IBKick = 3;           // further for a moment as it appears or splits
+static const CGFloat IBKick = 3;           // further for a moment as it appears
+static const CGFloat IBSplitKick = 6;      // and as it splits, clear of the circle popping out
 static const CGFloat IBPast = 4;           // while open, how far past the screen's sides they go
 static const CGFloat IBMostPullX = 18;     // the island gives at most this much to a pull
 static const CGFloat IBMostPullY = 9;
@@ -191,7 +193,8 @@ static const CGFloat IBCover = 6;          // an icon still covered by more than
 static const CGFloat IBLeftInset = 17;     // icons come no closer to the screen's sides,
 static const CGFloat IBRightInset = 12;    // which leaves the battery the same room as the clock needs
 static const CGFloat IBWidestItem = 120;   // anything wider is a backdrop, not an icon
-static const CGFloat IBSqueeze = 0.4;      // share of a gap between icons to give up
+static const CGFloat IBSqueeze = 0.4;      // share of a gap between icons to give up,
+static const CGFloat IBPullSqueeze = 0.6;  // and more while pulled, so that none has to go
 static const CGFloat IBGoneScale = 0.5;    // an icon with no room shrinks to this
 static const CGFloat IBGoneBlur = 6;
 static const NSTimeInterval IBGoneDuration = 0.25;
@@ -375,7 +378,8 @@ static NSString *const IBPopKickAnimation = @"island14.pop.kick";
 
 typedef NS_ENUM(NSInteger, IBStyle) {
     IBSettling,  // laid out anew
-    IBBumping,   // pushed as an activity appears or splits the island
+    IBBumping,   // pushed as an activity appears
+    IBSplitting, // pushed as a second one splits the island
     IBFollowing, // after a finger pulling the island
     IBReleasing, // springing back once let go
 };
@@ -469,13 +473,19 @@ static void IBMove(UIView *view, CGFloat offset, BOOL animated, IBStyle style) {
         [layer addAnimation:move forKey:[IBMovePrefix stringByAppendingFormat:@"%lu", (unsigned long)++moves]];
         // While the island is open, the whole bar is blurred already, and a
         // finger's steps are too small to blur.
-        BOOL far = style == IBBumping || fabs(offset - last.doubleValue) > IBMotionLeast;
+        BOOL bumped = style == IBBumping || style == IBSplitting;
+        BOOL far = bumped || fabs(offset - last.doubleValue) > IBMotionLeast;
         if (far && style != IBFollowing && IBCurrent != IBLevelOpen) {
             IBSoften(view);
         }
         if (style == IBBumping) {
             IBPulse(layer, IBKickAnimation, @"position.x", @[@0, @(copysign(IBKick, offset - old)), @0], YES);
         }
+    }
+    // The circle pops out past its place, so clear it by kicking outwards, even
+    // should the icon stay where it is.
+    if (animated && style == IBSplitting && offset != 0) {
+        IBPulse(layer, IBKickAnimation, @"position.x", @[@0, @(copysign(IBSplitKick, offset)), @0], YES);
     }
 }
 
@@ -561,7 +571,7 @@ static BOOL IBMayGo(UIView *icon) {
 // How much of the gap between an icon and the next one in can be squeezed out.
 static CGFloat IBSpare(UIView *outer, UIView *inner, UIView *statusBar) {
     CGFloat gap = CGRectGetMinX(IBFrameIn(outer, statusBar)) - CGRectGetMaxX(IBFrameIn(inner, statusBar));
-    return MAX(gap, 0) * IBSqueeze;
+    return MAX(gap, 0) * (IBPullX != 0 || IBPullY != 0 ? IBPullSqueeze : IBSqueeze);
 }
 
 // How far a side moves out from the middle: a little for an activity, a bit more
@@ -573,7 +583,7 @@ static CGFloat IBStepAside(CGFloat need, CGFloat lean) {
 }
 
 // The clock, left of the middle, only moves over.
-static void IBLayOutLeft(NSArray<UIView *> *icons, UIView *statusBar, CGRect island, CGFloat lean,
+static void IBLayOutLeft(NSArray<UIView *> *icons, UIView *statusBar, CGRect island, CGFloat lean, CGFloat side,
                          NSMapTable<UIView *, NSNumber *> *offsets, NSMutableSet<UIView *> *gone) {
     if (icons.count == 0) {
         return;
@@ -593,8 +603,9 @@ static void IBLayOutLeft(NSArray<UIView *> *icons, UIView *statusBar, CGRect isl
     // clear of the island it goes closer than usual.
     for (UIView *icon in icons) {
         CGRect frame = IBFrameIn(icon, statusBar);
-        CGFloat least = MIN(edge, MAX(CGRectGetMinX(frame) - need, IBPullEdge));
-        CGFloat moved = MIN(shift, MAX(CGRectGetMinX(frame) - least, 0));
+        CGFloat from = CGRectGetMinX(frame) - side;
+        CGFloat least = MIN(edge, MAX(from - need, IBPullEdge));
+        CGFloat moved = MIN(shift, MAX(from - least, 0));
         [offsets setObject:@(-moved) forKey:icon];
         if (IBSameRow(island, frame) && CGRectGetMaxX(frame) - moved > CGRectGetMinX(island) + IBCover) {
             [gone addObject:icon];
@@ -605,7 +616,7 @@ static void IBLayOutLeft(NSArray<UIView *> *icons, UIView *statusBar, CGRect isl
 // The icons right of the middle step aside, squeeze their gaps, and only then
 // do the signal and Wi-Fi give way, as on the 14 Pro. Even the battery does if
 // the island would still cover it, as a wide alert can.
-static void IBLayOutRight(NSArray<UIView *> *icons, UIView *statusBar, CGRect island, CGFloat lean,
+static void IBLayOutRight(NSArray<UIView *> *icons, UIView *statusBar, CGRect island, CGFloat lean, CGFloat side,
                           NSMapTable<UIView *, NSNumber *> *offsets, NSMutableSet<UIView *> *gone) {
     if (icons.count == 0) {
         return;
@@ -614,11 +625,10 @@ static void IBLayOutRight(NSArray<UIView *> *icons, UIView *statusBar, CGRect is
     NSArray<UIView *> *sorted = [icons sortedArrayUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
         return [@(CGRectGetMaxX(IBFrameIn(b, statusBar))) compare:@(CGRectGetMaxX(IBFrameIn(a, statusBar)))];
     }];
-    CGFloat width = CGRectGetWidth(statusBar.bounds);
     CGFloat edge = CGRectGetMaxX(IBFrameIn(sorted.firstObject, statusBar));
     // To keep clear of the island they go closer to the side than usual.
-    CGFloat tight = MAX(width - IBPullEdge - edge, 0);
-    CGFloat room = IBPullX != 0 || IBPullY != 0 ? tight : MAX(width - IBRightInset - edge, 0);
+    CGFloat tight = MAX(side - IBPullEdge - edge, 0);
+    CGFloat room = IBPullX != 0 || IBPullY != 0 ? tight : MAX(side - IBRightInset - edge, 0);
     NSMutableArray<UIView *> *row = [NSMutableArray array];
     for (UIView *icon in sorted) {
         if (IBSameRow(island, IBFrameIn(icon, statusBar))) {
@@ -663,6 +673,39 @@ static BOOL IBIsExpandedBar(UIView *statusBar) {
     return [statusBar respondsToSelector:@selector(mode)] && ((_UIStatusBar *)statusBar).mode == 1;
 }
 
+// Control Center morphs a copy of the status bar's right end into its header: a
+// bar of its own, narrower than the screen and starting part of the way along.
+static BOOL IBIsControlCenterCopy(UIView *statusBar) {
+    for (UIView *view = statusBar.superview; view != nil; view = view.superview) {
+        if ([NSStringFromClass(view.class) hasPrefix:@"CCUIStatusBar"]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+// Where the bar's left side is on screen, however it is zoomed or slid for now.
+// Ordinary bars span the screen. Control Center's copy is lined up by its
+// battery, which it draws just where theirs is.
+static CGFloat IBOrigin(UIView *statusBar, NSArray<UIView *> *icons, CGFloat screen) {
+    static CGFloat batteryEnd = 0; // on an ordinary bar
+    CGFloat width = CGRectGetWidth(statusBar.bounds);
+    for (UIView *icon in icons) {
+        if ([NSStringFromClass(icon.class) containsString:@"Battery"]) {
+            CGFloat end = CGRectGetMaxX(IBFrameIn(icon, statusBar));
+            if (IBIsControlCenterCopy(statusBar)) {
+                if (batteryEnd > 0) {
+                    return batteryEnd - end;
+                }
+            } else if (statusBar.window != nil && width < 500 && fabs(width - screen) < 1) {
+                batteryEnd = end;
+            }
+            break;
+        }
+    }
+    return (screen - width) / 2;
+}
+
 // Aside as far as the closed island and a finger ask, off the screen while it
 // is open, and back where UIKit put them otherwise.
 static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
@@ -673,10 +716,13 @@ static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
     }
     NSMutableArray<UIView *> *icons = [NSMutableArray array];
     IBCollectIcons(content, icons);
+    CGFloat screen = statusBar.window != nil ? CGRectGetWidth(statusBar.window.screen.bounds) : width;
+    CGFloat origin = IBOrigin(statusBar, icons, screen);
+    CGFloat leftSide = -origin, rightSide = screen - origin; // of the screen, in the bar
     NSMutableArray<UIView *> *left = [NSMutableArray array];
     NSMutableArray<UIView *> *right = [NSMutableArray array];
     for (UIView *icon in icons) {
-        [(CGRectGetMidX(IBFrameIn(icon, statusBar)) < width / 2 ? left : right) addObject:icon];
+        [(CGRectGetMidX(IBFrameIn(icon, statusBar)) + origin < screen / 2 ? left : right) addObject:icon];
     }
 
     NSMapTable<UIView *, NSNumber *> *offsets = [NSMapTable strongToStrongObjectsMapTable];
@@ -684,13 +730,13 @@ static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
     if (IBCurrent == IBLevelOpen) {
         // As it opens over the bar, each side slides off its edge of the screen
         // together, as beside a real island. Not in landscape.
-        if (width < 500) {
+        if (screen < 500) {
             CGFloat leftOut = 0, rightOut = 0;
             for (UIView *icon in left) {
-                leftOut = MAX(leftOut, CGRectGetMaxX(IBFrameIn(icon, statusBar)));
+                leftOut = MAX(leftOut, CGRectGetMaxX(IBFrameIn(icon, statusBar)) - leftSide);
             }
             for (UIView *icon in right) {
-                rightOut = MAX(rightOut, width - CGRectGetMinX(IBFrameIn(icon, statusBar)));
+                rightOut = MAX(rightOut, rightSide - CGRectGetMinX(IBFrameIn(icon, statusBar)));
             }
             for (UIView *icon in left) {
                 [offsets setObject:@(-leftOut - IBPast) forKey:icon];
@@ -700,26 +746,24 @@ static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
             }
         }
         gone = nil; // hidden ones stay hidden as the bar fades
-    } else if ((IBCurrent == IBLevelCompact || IBPressed) && width < 500) { // not in landscape
+    } else if ((IBCurrent == IBLevelCompact || IBPressed) && screen < 500) { // not in landscape
         CGRect island = CGRectZero;
         if (statusBar.window != nil && !CGRectIsEmpty(IBIsland)) {
-            // Measured from the middle and the top of the screen, so that a bar
-            // being zoomed or slid, as apps switch or into Control Center, is
-            // not misjudged.
-            CGFloat middle = CGRectGetMidX(statusBar.window.screen.bounds);
+            // Placed by the screen's middle and top, so that a bar being zoomed
+            // or slid, as apps switch or into Control Center, is not misjudged.
+            CGFloat middle = screen / 2;
             CGFloat minX = MAX(CGRectGetMinX(IBIsland), middle - IBWidestHalf);
             CGFloat maxX = MIN(CGRectGetMaxX(IBIsland), middle + IBWidestHalf);
             if (maxX > minX) {
-                island = CGRectMake(width / 2 + minX - middle, CGRectGetMinY(IBIsland), maxX - minX,
-                                    CGRectGetHeight(IBIsland));
+                island = CGRectMake(minX - origin, CGRectGetMinY(IBIsland), maxX - minX, CGRectGetHeight(IBIsland));
             }
         }
         // A pull leans each side out from the middle, or in if negative.
         CGFloat spread = IBPullY * IBPullSpread;
         CGFloat leanLeft = spread - (IBPullX < 0 ? IBPullX : IBPullX * IBPullFollow);
         CGFloat leanRight = spread + (IBPullX > 0 ? IBPullX : IBPullX * IBPullFollow);
-        IBLayOutLeft(left, statusBar, island, leanLeft, offsets, gone);
-        IBLayOutRight(right, statusBar, island, leanRight, offsets, gone);
+        IBLayOutLeft(left, statusBar, island, leanLeft, leftSide, offsets, gone);
+        IBLayOutRight(right, statusBar, island, leanRight, rightSide, offsets, gone);
     }
     IBApply(content, offsets, gone, animated, style);
 }
@@ -750,7 +794,9 @@ static void IBArrange(BOOL mayAnimate) {
         style = IBFollowing;
     } else if (IBCurrent != IBLevelOpen && pressed) {
         style = IBReleasing;
-    } else if (IBCurrent == IBLevelCompact && (level == IBLevelIdle || (IBSplit && !split))) {
+    } else if (IBCurrent == IBLevelCompact && IBSplit && !split) {
+        style = IBSplitting;
+    } else if (IBCurrent == IBLevelCompact && level == IBLevelIdle) {
         style = IBBumping;
     }
     for (UIView *bar in IBStatusBars.allObjects) {
@@ -845,6 +891,30 @@ static IMP IBImplementation(Class cls, SEL selector) {
     return method != NULL ? method_getImplementation(method) : NULL;
 }
 
+// Control Center lays its status bar out as it brings in its copies: place their
+// icons again each time, so the morph starts where the status bar left off.
+static void IBSpreadWithin(UIView *view) {
+    for (UIView *subview in view.subviews) {
+        if ([IBStatusBars containsObject:subview]) {
+            IBSpread(subview, NO, IBSettling);
+        } else {
+            IBSpreadWithin(subview);
+        }
+    }
+}
+
+static void IBHookControlCenterBar(Class cls) {
+    if (cls == Nil) {
+        return;
+    }
+    SEL layout = @selector(layoutSubviews);
+    IMP original = IBImplementation(cls, layout);
+    IBHook(cls, layout, imp_implementationWithBlock(^(UIView *view) {
+        ((void (*)(UIView *, SEL))original)(view, layout);
+        IBSpreadWithin(view);
+    }), NULL);
+}
+
 // Apps have UIKit's _UIStatusBar; SpringBoard's own bars are SystemStatusUI's
 // STUIStatusBar since iOS 17. Both work the same way.
 static void IBHookStatusBar(Class cls) {
@@ -867,6 +937,17 @@ static void IBHookStatusBar(Class cls) {
     IBHook(cls, update, imp_implementationWithBlock(^(UIView *bar, id data, id completion) {
         ((void (*)(UIView *, SEL, id, id))originalUpdate)(bar, update, data, completion);
         IBSpreadSoon(bar, YES);
+    }), NULL);
+    // Its items are first placed as it is laid out. Control Center's copies,
+    // the clock's made anew each time, need their offsets before they show.
+    SEL layout = @selector(layoutSubviews);
+    IMP originalLayout = IBImplementation(cls, layout);
+    IBHook(cls, layout, imp_implementationWithBlock(^(UIView *bar) {
+        ((void (*)(UIView *, SEL))originalLayout)(bar, layout);
+        if (IBInSpringBoard && bar.window != nil &&
+            ([NSStringFromClass(bar.window.class) containsString:@"ControlCenter"] || IBIsControlCenterCopy(bar))) {
+            IBSpread(bar, NO, IBSettling);
+        }
     }), NULL);
     // Every bit of data passes here before the bar shows it.
     SEL aggregated = NSSelectorFromString(@"_updateWithAggregatedData:");
@@ -1046,8 +1127,9 @@ static IBLevel IBContainerLevel(UIView *container) {
 }
 
 // Where the closed island is on screen, with every part of it, such as the
-// circle that splits off for a second activity, which *split tells of.
-static CGRect IBIslandPlace(BOOL *split) {
+// circle that splits off for a second activity, which *split tells of; and, if
+// asked, how wide its widest part is.
+static CGRect IBIslandPlace(BOOL *split, CGFloat *widest) {
     CGRect place = CGRectNull;
     NSMutableArray<NSValue *> *parts = [NSMutableArray array];
     *split = NO;
@@ -1068,6 +1150,9 @@ static CGRect IBIslandPlace(BOOL *split) {
         }
         [parts addObject:[NSValue valueWithCGRect:part]];
         place = CGRectUnion(place, part);
+        if (widest != NULL) {
+            *widest = MAX(*widest, CGRectGetWidth(part));
+        }
     }
     return CGRectIsNull(place) || CGRectGetWidth(place) > IBClosedMaxWidth ? CGRectZero : place;
 }
@@ -1115,8 +1200,9 @@ static const CGFloat IBDownWiden = 0.8;             // and wider, so what it sho
 static const NSTimeInterval IBPullDuration = 0.08;  // to catch up with the finger
 
 static UIWindow *IBPressedWindow;
-static CGRect IBPressedRect; // the island, in its window's layer
-static CGRect IBRestPlace;   // all of it on screen, not stretched
+static CGRect IBPressedRect; // all of the island, in its window's layer
+static CGFloat IBPressedMain; // the width of its widest part
+static CGRect IBPressPlace;  // all of it on screen, the press's stretch aside
 static CFTimeInterval IBPressBegan;
 static NSUInteger IBPressCount;
 static UITouch *IBTouch; // the finger pressing the island
@@ -1145,7 +1231,7 @@ static void IBSpring(CALayer *layer, CATransform3D from, CATransform3D transform
 static CATransform3D IBIslandTransform(CALayer *layer, CGRect island, CGFloat pullX, CGFloat pullY) {
     CGFloat width = CGRectGetWidth(island), height = CGRectGetHeight(island);
     CGFloat wider = fabs(pullX) * (1 - IBFarEdge) + pullY * IBDownWiden, taller = pullY * IBDownGrow;
-    CGFloat sx = 1 + MIN(IBStretchWidth / width, 0.1) + wider / width;
+    CGFloat sx = 1 + MIN(IBStretchWidth / IBPressedMain, 0.1) + wider / width;
     CGFloat sy = 1 + MIN(IBStretchHeight / height, 0.12) + taller / height;
     // A sublayerTransform scales about the anchor point; move it back so the
     // island's center stays put, then over and down with the pull.
@@ -1158,15 +1244,34 @@ static CATransform3D IBIslandTransform(CALayer *layer, CGRect island, CGFloat pu
                                      (sy - 1) * (anchorY - CGRectGetMidY(island)) + taller / 2, 0));
 }
 
+// The island's parts as they are right now, the press's stretch aside: dragged,
+// iOS stretches them itself, and grows the circle beside it too.
+static CGRect IBPartsNow(void) {
+    CALayer *layer = IBPressedWindow.layer;
+    CATransform3D stretch = layer.sublayerTransform;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    layer.sublayerTransform = CATransform3DIdentity;
+    BOOL split = NO;
+    CGRect place = IBIslandPlace(&split, NULL);
+    layer.sublayerTransform = stretch;
+    [CATransaction commit];
+    return place;
+}
+
 // Tells the bars where the pressed island is drawn, so they keep clear of it.
 static void IBSendPress(CATransform3D transform) {
     UIWindow *window = IBPressedWindow;
+    CGRect now = IBPartsNow();
+    if (!CGRectIsEmpty(now)) {
+        IBPressPlace = now;
+    }
     CALayer *layer = window.layer;
     CGRect bounds = layer.bounds;
     CGFloat anchorX = CGRectGetMinX(bounds) + layer.anchorPoint.x * CGRectGetWidth(bounds);
     CGFloat anchorY = CGRectGetMinY(bounds) + layer.anchorPoint.y * CGRectGetHeight(bounds);
     id<UICoordinateSpace> screen = window.screen.coordinateSpace;
-    CGRect rect = [window convertRect:IBRestPlace fromCoordinateSpace:screen];
+    CGRect rect = [window convertRect:IBPressPlace fromCoordinateSpace:screen];
     rect = CGRectOffset(rect, -anchorX, -anchorY);
     rect = CGRectApplyAffineTransform(rect, CATransform3DGetAffineTransform(transform));
     rect = CGRectOffset(rect, anchorX, anchorY);
@@ -1175,6 +1280,16 @@ static void IBSendPress(CATransform3D transform) {
 }
 
 static void IBRelease(void);
+
+// Held, the island is looked at frame by frame, and the bars told of any change.
+static void IBFollowPress(NSUInteger press) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(NSEC_PER_SEC / 60)), dispatch_get_main_queue(), ^{
+        if (press == IBPressCount && IBPressedWindow != nil) {
+            IBSendPress(IBPressedWindow.layer.sublayerTransform);
+            IBFollowPress(press);
+        }
+    });
+}
 
 // Should a lift go unseen, the island is not left stretched.
 static void IBWatchPress(NSUInteger press) {
@@ -1205,10 +1320,18 @@ static void IBPress(UIView *island) {
     CALayer *layer = window.layer;
     CATransform3D shown = IBShownTransform(layer);
     layer.sublayerTransform = CATransform3DIdentity; // to measure the island at rest
-    IBPressedRect = [island.layer convertRect:island.layer.bounds toLayer:layer];
-    CGRect there = [window convertRect:IBPressedRect toCoordinateSpace:window.screen.coordinateSpace];
-    CGRect place = IBUnpackIsland(IBSettled);
-    IBRestPlace = CGRectIsEmpty(place) ? there : CGRectUnion(place, there);
+    CGRect pressed = [island.layer convertRect:island.layer.bounds toLayer:layer];
+    id<UICoordinateSpace> screen = window.screen.coordinateSpace;
+    CGRect there = [window convertRect:pressed toCoordinateSpace:screen];
+    BOOL split = NO;
+    IBPressedMain = CGRectGetWidth(pressed);
+    CGRect place = IBIslandPlace(&split, &IBPressedMain);
+    IBPressPlace = CGRectIsEmpty(place) ? there : CGRectUnion(place, there);
+    // Across, all of it swells as one about its middle, by as much as its widest
+    // part would, however small the part pressed.
+    CGRect whole = CGRectMake(CGRectGetMinX(IBPressPlace), CGRectGetMinY(there), CGRectGetWidth(IBPressPlace),
+                              CGRectGetHeight(there));
+    IBPressedRect = [window convertRect:whole fromCoordinateSpace:screen];
     IBPressedWindow = window;
     IBPressBegan = CACurrentMediaTime();
     IBPressCount++;
@@ -1219,6 +1342,7 @@ static void IBPress(UIView *island) {
     // Swell afresh every time: from rest if a swell still shows.
     IBSpring(layer, shown.m11 < (1 + transform.m11) / 2 ? shown : CATransform3DIdentity, transform, IBPressDamping);
     IBWatchPress(IBPressCount);
+    IBFollowPress(IBPressCount);
 }
 
 // A rubber band: gives to the finger at first, then ever more reluctantly.
@@ -1351,7 +1475,7 @@ static void IBUpdateIsland(void) {
     uint64_t place = IBSeen & ~IBLevelMask;
     if (!IBStretched) {
         BOOL split = NO;
-        place = IBPackIsland(IBIslandPlace(&split));
+        place = IBPackIsland(IBIslandPlace(&split, NULL));
         place |= split ? IBSplitFlag : 0;
     }
     IBIslandIs(level | place);
@@ -1482,6 +1606,8 @@ __attribute__((constructor)) static void IBInitialize(void) {
             // Loaded only later otherwise; absent before iOS 17.
             dlopen("/System/Library/PrivateFrameworks/SystemStatusUI.framework/SystemStatusUI", RTLD_LAZY);
             IBHookStatusBar(objc_getClass("STUIStatusBar"));
+            dlopen("/System/Library/PrivateFrameworks/ControlCenterUI.framework/ControlCenterUI", RTLD_LAZY);
+            IBHookControlCenterBar(objc_getClass("CCUIStatusBar"));
             IBWatchIsland();
         }
     }
