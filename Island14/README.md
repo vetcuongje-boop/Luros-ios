@@ -1,0 +1,33 @@
+# Island14
+
+Tweak cho iPhone tai thỏ chạy iOS 16 đã bật Dynamic Island bằng VisibleIsland (làm
+cho XS Max, roothide Dopamine).
+
+- Giờ và icon sóng, Wi-Fi, pin dùng cỡ và khoảng cách của iPhone 14 Pro.
+- Thanh trạng thái mờ đi khi Dynamic Island bung ra, và nháy mờ khi island đổi
+  hình (ví dụ thoát YouTube đang phát), cả ở màn hình chính lẫn trong app.
+- Ẩn viên đỏ khi quay màn hình.
+
+## Tải và cài
+
+[Tải com.vetcuongje.island14_1.0_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.0_iphoneos-arm64e.deb)
+
+Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
+sang **Sileo** (hoặc mở bằng Filza) rồi cài và respring. App đang mở thì tắt đi
+mở lại.
+
+Gỡ: Sileo → Island14 → Gỡ → respring. Nếu SpringBoard crash vào safe mode thì gỡ
+ngay trong Sileo.
+
+## Lưu ý
+
+- Chưa được chạy thử trên máy thật.
+- App nằm trong danh sách đen của RootHide sẽ không có hiệu ứng.
+- Đã ẩn viên đỏ thì dừng quay bằng Trung tâm điều khiển.
+- Nên tắt "Giảm chuyển động" (Trợ năng) để island bung ra mượt như máy thật.
+
+## Build
+
+GitHub Actions (`.github/workflows/island14.yml`) build bằng Xcode cho arm64 và
+arm64e rồi commit file `.deb` vào `dist/`. Build tay trên macOS:
+`brew install dpkg && ./build.sh`.

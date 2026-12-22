@@ -284,10 +284,11 @@ static void IBPulse(UIView *statusBar) {
     blur.values = @[@0, @(IBPulseRadius), @0];
     CAKeyframeAnimation *fade = [CAKeyframeAnimation animationWithKeyPath:@"opacity"];
     fade.values = @[@1, @0.45, @1];
+    blur.duration = IBPulseDuration;
+    fade.duration = IBPulseDuration;
     CAAnimationGroup *pulse = [CAAnimationGroup animation];
     pulse.animations = @[blur, fade];
     pulse.duration = IBPulseDuration;
-    pulse.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
 
     NSUInteger count = [objc_getAssociatedObject(content, &IBPulseCountKey) unsignedIntegerValue] + 1;
     objc_setAssociatedObject(content, &IBPulseCountKey, @(count), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
