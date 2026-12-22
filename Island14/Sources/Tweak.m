@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: MIT
 //
-// Island14: makes a notched iPhone on iOS 16 running VisibleIsland look more
-// like an iPhone 14 Pro.
+// Island14: makes the Dynamic Island that VisibleIsland puts on a notched
+// iPhone (iOS 16) behave more like an iPhone 14 Pro's.
 //
-//  - The status bar gets the 14 Pro's clock size, icon size and spacing.
-//  - It blurs away while the Dynamic Island is open, and blurs briefly when
-//    the island changes shape, as when leaving YouTube while it plays.
-//  - The red pill shown while recording the screen is hidden.
+//  - Pressing the island stretches it, with a tap of haptics, and letting go
+//    springs it back.
+//  - The status bar blurs away while the island is open, and blurs briefly
+//    when the island changes shape, as when leaving YouTube while it plays.
 //
 // SpringBoard watches the island and publishes its level as the state of a
 // Darwin notification. Every app, SpringBoard included, animates its own
 // status bars from that. Only the Objective-C runtime is used, so nothing
 // links Substrate.
 #import <UIKit/UIKit.h>
+#import <UIKit/UIGestureRecognizerSubclass.h>
 #import <QuartzCore/QuartzCore.h>
 #import <notify.h>
 #import <objc/runtime.h>
@@ -20,23 +21,6 @@
 
 @interface _UIStatusBar : UIView
 @property (nonatomic, retain) UIView *foregroundView;
-@end
-
-@interface _UIStatusBarDataEntry : NSObject
-@property (nonatomic, getter=isEnabled) BOOL enabled;
-@end
-
-@interface _UIStatusBarDataBackgroundActivityEntry : _UIStatusBarDataEntry
-@property (nonatomic) long long type;
-@end
-
-@interface _UIStatusBarData : NSObject
-@property (nonatomic, copy) _UIStatusBarDataBackgroundActivityEntry *backgroundActivityEntry;
-@end
-
-@interface _UIStatusBarBackgroundActivityItem : NSObject
-- (UIColor *)_backgroundColorForActivityType:(long long)type;
-- (NSString *)_systemImageNameForActivityType:(long long)type;
 @end
 
 @interface CAFilter : NSObject
@@ -64,93 +48,6 @@ static void IBHook(Class cls, SEL selector, IMP replacement, IMP *original) {
     // Override in cls itself, never in the superclass it may inherit from.
     if (!class_addMethod(cls, selector, replacement, method_getTypeEncoding(method))) {
         method_setImplementation(class_getInstanceMethod(cls, selector), replacement);
-    }
-}
-
-#pragma mark - iPhone 14 Pro status bar
-
-// The 14 Pro's metrics from UIKit: 16 pt clock and 7.33 pt spacing. Its icons
-// are 1.26x; a touch less fits beside the wider notch. (Notched iPhones use
-// 14 pt, about 1.08x and 6 pt.)
-static const CGFloat IBClockFontSize = 16;
-static const CGFloat IBIconScale = 1.2;
-static const CGFloat IBItemSpacing = 7.33;
-
-static CGFloat IBBaseFontSize(id self, SEL _cmd) {
-    return IBClockFontSize;
-}
-
-static CGFloat IBNormalIconScale(id self, SEL _cmd) {
-    return IBIconScale;
-}
-
-static CGFloat IBSpacing(id self, SEL _cmd) {
-    return IBItemSpacing;
-}
-
-static NSDirectionalEdgeInsets (*IBOriginalEdgeInsets)(id self, SEL _cmd, CGFloat centering, BOOL trailing);
-
-// The item regions are sized for the small icons. Widen them around the same
-// center so no bigger icon is squeezed out.
-static NSDirectionalEdgeInsets IBEdgeInsets(id self, SEL _cmd, CGFloat centering, BOOL trailing) {
-    NSDirectionalEdgeInsets insets = IBOriginalEdgeInsets(self, _cmd, centering, trailing);
-    insets.leading -= 5;
-    insets.trailing -= 5;
-    return insets;
-}
-
-static void IBStyleStatusBars(void) {
-    const char *const providers[] = {
-        "_UIStatusBarVisualProvider_Split828",       "_UIStatusBarVisualProvider_Split1080",
-        "_UIStatusBarVisualProvider_Split1080_Wide", "_UIStatusBarVisualProvider_Split1125",
-        "_UIStatusBarVisualProvider_Split1170",      "_UIStatusBarVisualProvider_Split1170_Wide",
-        "_UIStatusBarVisualProvider_Split1242",      "_UIStatusBarVisualProvider_Split1284",
-        "_UIStatusBarVisualProvider_Split1284_Wide",
-    };
-    for (size_t index = 0; index < sizeof(providers) / sizeof(providers[0]); index++) {
-        Class provider = objc_getClass(providers[index]);
-        if (provider == Nil) {
-            continue;
-        }
-        IBHook(object_getClass(provider), @selector(baseFontSize), (IMP)IBBaseFontSize, NULL);
-        IBHook(provider, @selector(normalIconScale), (IMP)IBNormalIconScale, NULL);
-        IBHook(provider, @selector(itemSpacing), (IMP)IBSpacing, NULL);
-    }
-    IBHook(objc_getClass("_UIStatusBarVisualProvider_FixedSplit"),
-           @selector(_edgeInsetsFromCenteringEdgeInset:trailing:), (IMP)IBEdgeInsets, (IMP *)&IBOriginalEdgeInsets);
-}
-
-#pragma mark - No red pill while recording the screen
-
-static BOOL IBIsRecordingPill(_UIStatusBarBackgroundActivityItem *item, _UIStatusBarData *data) {
-    _UIStatusBarDataBackgroundActivityEntry *entry = data.backgroundActivityEntry;
-    if (!entry.enabled) {
-        return NO;
-    }
-    CGFloat red = 0, green = 0, blue = 0, alpha = 0;
-    UIColor *color = [item _backgroundColorForActivityType:entry.type];
-    if (![color getRed:&red green:&green blue:&blue alpha:&alpha] || red < 0.8 || green > 0.5 || blue > 0.5) {
-        return NO;
-    }
-    // Other red pills (a voice memo recording) stay unless the screen is too.
-    return UIScreen.mainScreen.isCaptured ||
-        [[item _systemImageNameForActivityType:entry.type] containsString:@"record"];
-}
-
-static BOOL (*IBOriginalCanEnable)(id self, SEL _cmd, id displayItem, id data);
-
-static BOOL IBCanEnable(id self, SEL _cmd, id displayItem, id data) {
-    if (IBIsRecordingPill(self, data)) {
-        return NO;
-    }
-    return IBOriginalCanEnable(self, _cmd, displayItem, data);
-}
-
-static void IBHideRecordingPill(void) {
-    Class item = objc_getClass("_UIStatusBarBackgroundActivityItem");
-    if ([item instancesRespondToSelector:@selector(_backgroundColorForActivityType:)] &&
-        [item instancesRespondToSelector:@selector(_systemImageNameForActivityType:)]) {
-        IBHook(item, @selector(canEnableDisplayItem:fromData:), (IMP)IBCanEnable, (IMP *)&IBOriginalCanEnable);
     }
 }
 
@@ -343,21 +240,232 @@ static int IBPublishToken = NOTIFY_TOKEN_INVALID;
 static IBLevel IBPublished = IBLevelIdle;
 static BOOL IBPolling = NO;
 
-static IBLevel IBContainerLevel(UIView *container) {
-    CGSize size = container.bounds.size;
-    if (container.window == nil || size.height > IBMaxHeight) {
-        return IBLevelIdle;
-    }
-    for (UIView *view = container; view != nil; view = view.superview) {
+static BOOL IBIsShown(UIView *view) {
+    for (; view != nil; view = view.superview) {
         if (view.hidden || view.alpha < 0.01) {
-            return IBLevelIdle;
+            return NO;
         }
     }
-    if (size.width >= IBOpenMinWidth || (size.width >= IBExpandedMinWidth && size.height >= IBExpandedMinHeight)) {
+    return YES;
+}
+
+static BOOL IBIsOpenSize(CGSize size) {
+    return size.width >= IBOpenMinWidth || (size.width >= IBExpandedMinWidth && size.height >= IBExpandedMinHeight);
+}
+
+static IBLevel IBContainerLevel(UIView *container) {
+    CGSize size = container.bounds.size;
+    if (container.window == nil || size.height > IBMaxHeight || !IBIsShown(container)) {
+        return IBLevelIdle;
+    }
+    if (IBIsOpenSize(size)) {
         return IBLevelOpen;
     }
     return size.width >= IBCompactMinWidth ? IBLevelCompact : IBLevelIdle;
 }
+
+// The closed island at a point of its window, with room for a fingertip. The
+// open island is left alone: its buttons are not the island's press.
+static UIView *IBIslandAt(UIWindow *window, CGPoint point) {
+    UIView *shown = nil;
+    UIView *hidden = nil;
+    for (UIView *container in IBContainers.allObjects) {
+        CGSize size = container.bounds.size;
+        if (container.window != window || size.width <= 0 || size.height <= 0 || size.height > IBMaxHeight) {
+            continue;
+        }
+        BOOL open = IBIsOpenSize(size);
+        CGRect area = open ? container.bounds : CGRectInset(container.bounds, -8, -6);
+        if (!CGRectContainsPoint(area, [window convertPoint:point toView:container])) {
+            continue;
+        }
+        if (!IBIsShown(container)) {
+            hidden = open ? hidden : container;
+        } else if (open) {
+            return nil;
+        } else {
+            shown = container;
+        }
+    }
+    return shown ?: hidden;
+}
+
+#pragma mark - The bounce on pressing the island
+
+// Tune the feel here.
+static const CGFloat IBStretchWidth = 11; // points the island grows by
+static const CGFloat IBStretchHeight = 4.5;
+static const CGFloat IBStiffness = 420;
+static const CGFloat IBPressDamping = 22;
+static const CGFloat IBReleaseDamping = 14; // lower bounces more
+static const NSTimeInterval IBShortestPress = 0.12; // so a quick tap shows
+
+static UIWindow *IBPressedWindow;
+static CFTimeInterval IBPressBegan;
+static NSUInteger IBPressCount;
+
+static void IBSpring(CALayer *layer, CATransform3D transform, CGFloat damping) {
+    CASpringAnimation *spring = [CASpringAnimation animationWithKeyPath:@"sublayerTransform"];
+    CALayer *current = layer.presentationLayer ?: layer;
+    spring.fromValue = [NSValue valueWithCATransform3D:current.sublayerTransform];
+    spring.toValue = [NSValue valueWithCATransform3D:transform];
+    spring.stiffness = IBStiffness;
+    spring.damping = damping;
+    spring.duration = spring.settlingDuration;
+    [layer addAnimation:spring forKey:@"island14.press"];
+    layer.sublayerTransform = transform;
+}
+
+static void IBPress(UIView *island) {
+    static UIImpactFeedbackGenerator *haptic;
+    if (haptic == nil) {
+        haptic = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+    }
+    [haptic impactOccurred];
+
+    // Stretch the whole island window around the island, so that everything
+    // drawing it, fill and content alike, moves together.
+    CALayer *layer = island.window.layer;
+    CGRect rect = [island.layer convertRect:island.layer.bounds toLayer:layer];
+    CGFloat sx = 1 + MIN(IBStretchWidth / CGRectGetWidth(rect), 0.1);
+    CGFloat sy = 1 + MIN(IBStretchHeight / CGRectGetHeight(rect), 0.12);
+    // A sublayerTransform scales about the anchor point; move it back so the
+    // island's center stays put.
+    CGRect bounds = layer.bounds;
+    CGFloat anchorX = CGRectGetMinX(bounds) + layer.anchorPoint.x * CGRectGetWidth(bounds);
+    CGFloat anchorY = CGRectGetMinY(bounds) + layer.anchorPoint.y * CGRectGetHeight(bounds);
+    CATransform3D stretch = CATransform3DConcat(
+        CATransform3DMakeScale(sx, sy, 1),
+        CATransform3DMakeTranslation((sx - 1) * (anchorX - CGRectGetMidX(rect)), (sy - 1) * (anchorY - CGRectGetMidY(rect)), 0));
+
+    IBPressedWindow = island.window;
+    IBPressBegan = CACurrentMediaTime();
+    IBPressCount++;
+    IBSpring(layer, stretch, IBPressDamping);
+}
+
+static void IBRelease(void) {
+    UIWindow *window = IBPressedWindow;
+    if (window == nil) {
+        return;
+    }
+    IBPressedWindow = nil;
+    NSTimeInterval wait = IBPressBegan + IBShortestPress - CACurrentMediaTime();
+    NSUInteger count = IBPressCount;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(MAX(wait, 0) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        // Unless pressed again meanwhile.
+        if (count == IBPressCount) {
+            IBSpring(window.layer, CATransform3DIdentity, IBReleaseDamping);
+        }
+    });
+}
+
+// The observer watches the island window's touches without ever recognizing
+// anything, so the island's own taps, long presses and swipes work as before.
+// Its class is made at run time, on top of UIGestureRecognizer.
+static __weak UITouch *IBTouch;
+static void (*IBOriginalTouchesBegan)(UIGestureRecognizer *self, SEL _cmd, NSSet<UITouch *> *touches, UIEvent *event);
+static void (*IBOriginalTouchesEnded)(UIGestureRecognizer *self, SEL _cmd, NSSet<UITouch *> *touches, UIEvent *event);
+static void (*IBOriginalTouchesCancelled)(UIGestureRecognizer *self, SEL _cmd, NSSet<UITouch *> *touches, UIEvent *event);
+static void (*IBOriginalReset)(UIGestureRecognizer *self, SEL _cmd);
+
+static BOOL IBNever(UIGestureRecognizer *self, SEL _cmd, UIGestureRecognizer *other) {
+    return NO;
+}
+
+static void IBTouchesBegan(UIGestureRecognizer *self, SEL _cmd, NSSet<UITouch *> *touches, UIEvent *event) {
+    IBOriginalTouchesBegan(self, _cmd, touches, event);
+    UIWindow *window = (UIWindow *)self.view;
+    for (UITouch *touch in touches) {
+        UIView *island = IBTouch == nil ? IBIslandAt(window, [touch locationInView:window]) : nil;
+        if (island != nil) {
+            IBTouch = touch;
+            IBPress(island);
+        }
+    }
+    if (IBTouch == nil) {
+        self.state = UIGestureRecognizerStateFailed;
+    }
+}
+
+static void IBFinishTouches(UIGestureRecognizer *observer, NSSet<UITouch *> *touches) {
+    UITouch *touch = IBTouch;
+    if (touch != nil && [touches containsObject:touch]) {
+        IBRelease();
+        observer.state = UIGestureRecognizerStateFailed;
+    }
+}
+
+static void IBTouchesEnded(UIGestureRecognizer *self, SEL _cmd, NSSet<UITouch *> *touches, UIEvent *event) {
+    IBOriginalTouchesEnded(self, _cmd, touches, event);
+    IBFinishTouches(self, touches);
+}
+
+static void IBTouchesCancelled(UIGestureRecognizer *self, SEL _cmd, NSSet<UITouch *> *touches, UIEvent *event) {
+    IBOriginalTouchesCancelled(self, _cmd, touches, event);
+    IBFinishTouches(self, touches);
+}
+
+static void IBReset(UIGestureRecognizer *self, SEL _cmd) {
+    IBOriginalReset(self, _cmd);
+    IBTouch = nil;
+    IBRelease();
+}
+
+static Class IBPressObserver(void) {
+    static Class observer;
+    if (observer == Nil) {
+        observer = objc_allocateClassPair(UIGestureRecognizer.class, "IBPressObserver", 0);
+        if (observer == Nil) {
+            return Nil;
+        }
+        objc_registerClassPair(observer);
+        IBHook(observer, @selector(canPreventGestureRecognizer:), (IMP)IBNever, NULL);
+        IBHook(observer, @selector(canBePreventedByGestureRecognizer:), (IMP)IBNever, NULL);
+        IBHook(observer, @selector(touchesBegan:withEvent:), (IMP)IBTouchesBegan, (IMP *)&IBOriginalTouchesBegan);
+        IBHook(observer, @selector(touchesEnded:withEvent:), (IMP)IBTouchesEnded, (IMP *)&IBOriginalTouchesEnded);
+        IBHook(observer, @selector(touchesCancelled:withEvent:), (IMP)IBTouchesCancelled,
+               (IMP *)&IBOriginalTouchesCancelled);
+        IBHook(observer, @selector(reset), (IMP)IBReset, (IMP *)&IBOriginalReset);
+    }
+    return observer;
+}
+
+static const char IBObserverKey;
+
+static void IBWatchTouches(UIWindow *window) {
+    // Only the island's own window: the bounce stretches all that it draws.
+    if (![NSStringFromClass(window.class) containsString:@"SystemAperture"] ||
+        objc_getAssociatedObject(window, &IBObserverKey) != nil) {
+        return;
+    }
+    UIGestureRecognizer *observer = [[IBPressObserver() alloc] initWithTarget:nil action:NULL];
+    if (observer == nil) {
+        return;
+    }
+    observer.cancelsTouchesInView = NO;
+    observer.delaysTouchesEnded = NO;
+    [window addGestureRecognizer:observer];
+    objc_setAssociatedObject(window, &IBObserverKey, observer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    os_log(IBLog(), "watching touches on %{public}@", window);
+}
+
+static UIView *(*IBOriginalWindowHitTest)(UIWindow *self, SEL _cmd, CGPoint point, UIEvent *event);
+
+// The empty island takes its own touches, as the real one does, rather than
+// letting them through to the app under it.
+static UIView *IBWindowHitTest(UIWindow *self, SEL _cmd, CGPoint point, UIEvent *event) {
+    UIView *view = IBOriginalWindowHitTest(self, _cmd, point, event);
+    if (view == nil) {
+        UIView *island = IBIslandAt(self, point);
+        if (island != nil && IBIsShown(island)) {
+            return island;
+        }
+    }
+    return view;
+}
+
+#pragma mark - Following the island
 
 static void IBUpdateIsland(void) {
     IBLevel level = IBLevelIdle;
@@ -369,6 +477,10 @@ static void IBUpdateIsland(void) {
         notify_set_state(IBPublishToken, level);
         notify_post(IBNotification);
         os_log(IBLog(), "island level = %llu", level);
+        // A long press opened it; don't keep the big island stretched.
+        if (level == IBLevelOpen) {
+            IBRelease();
+        }
     }
     // An open island can fade out without another resize, so look again soon.
     if (level == IBLevelOpen && !IBPolling) {
@@ -385,6 +497,7 @@ static void IBSawContainer(UIView *container) {
     // reference to one that is deallocating.
     if (container.window != nil) {
         [IBContainers addObject:container];
+        IBWatchTouches(container.window);
     }
     IBUpdateIsland();
 }
@@ -430,6 +543,8 @@ static void IBWatchIsland(void) {
     IBHook(container, @selector(setFrame:), (IMP)IBContainerSetFrame, (IMP *)&IBOriginalContainerSetFrame);
     IBHook(container, @selector(didMoveToWindow), (IMP)IBContainerDidMoveToWindow,
            (IMP *)&IBOriginalContainerDidMoveToWindow);
+    IBHook(objc_getClass("SBSystemApertureWindow"), @selector(hitTest:withEvent:), (IMP)IBWindowHitTest,
+           (IMP *)&IBOriginalWindowHitTest);
 }
 
 #pragma mark - Constructor
@@ -444,9 +559,6 @@ __attribute__((constructor)) static void IBInitialize(void) {
         if (statusBar == Nil) {
             return;
         }
-        IBStyleStatusBars();
-        IBHideRecordingPill();
-
         IBStatusBars = [NSHashTable weakObjectsHashTable];
         notify_register_dispatch(IBNotification, &IBListenToken, dispatch_get_main_queue(), ^(int token) {
             IBIslandChanged();
