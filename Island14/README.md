@@ -10,11 +10,11 @@ VisibleIsland (làm cho XS Max, Dopamine roothide hoặc rootless).
   Đang tách đôi mà chạm vào chấm tròn thì cả cụm chỉ phồng vừa như chạm phần lớn.
 - Giữ rồi kéo island: island giãn theo ngón tay (kéo ngang tối đa khoảng 18 pt), icon
   nghiêng theo, có lực cản như dây chun (kéo càng xa càng nặng tay):
-  - kéo sang phải: sóng, Wi-Fi, pin dạt ra theo trọn (tới sát mép màn hình thì dừng),
-    giờ đi theo chừng 1/3;
-  - kéo sang trái: ngược lại, giờ dạt ra, bên phải đi theo;
+  - kéo sang phải: sóng, Wi-Fi, pin dạt ra theo trọn (tới sát mép màn hình thì dừng)
+    và mờ dần, giờ đi theo chừng 1/3 và vẫn rõ;
+  - kéo sang trái: ngược lại, giờ dạt ra và mờ dần, bên phải đi theo và vẫn rõ;
   - kéo xuống: hai bên dạt đều ra ngoài và mờ dần, như island sắp bung;
-  - thả tay: icon nảy về, mờ nhẹ trong lúc nảy.
+  - thả tay: icon nảy về, bên nào đang mờ thì mờ nhẹ trong lúc nảy.
 - Có 1 hoạt động (nhạc, hẹn giờ...) thì hai bên nhích ra khoảng 3 pt, 2 hoạt động
   thì khoảng 5 pt. Lúc hoạt động vừa hiện hay tách đôi thì icon nảy thêm một nhịp và
   mờ nhẹ (lúc tách đôi nảy mạnh hơn, tránh chấm tròn bật ra).
@@ -37,8 +37,8 @@ VisibleIsland (làm cho XS Max, Dopamine roothide hoặc rootless).
 
 Chọn gói đúng với jailbreak đang dùng:
 
-- **RootHide**: [com.vetcuongje.island14_1.9_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.9_iphoneos-arm64e.deb)
-- **Rootless** (Dopamine thường): [com.vetcuongje.island14_1.9_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.9_iphoneos-arm64.deb)
+- **RootHide**: [com.vetcuongje.island14_1.9.1_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.9.1_iphoneos-arm64e.deb)
+- **Rootless** (Dopamine thường): [com.vetcuongje.island14_1.9.1_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.9.1_iphoneos-arm64.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài và respring. App đang mở thì tắt đi
@@ -49,7 +49,7 @@ ngay trong Sileo.
 
 ## Lưu ý
 
-- Bản 1.9 chưa được chạy thử trên máy thật.
+- Bản 1.9.1 chưa được chạy thử trên máy thật.
 - Hiện 3 hoạt động cùng lúc như iPhone 18 Pro thì iOS 16–18 không làm được.
 - App nằm trong danh sách đen của RootHide sẽ không có hiệu ứng.
 - Nên tắt "Giảm chuyển động" (Trợ năng) để island bung ra mượt như máy thật.

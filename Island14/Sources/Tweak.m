@@ -9,7 +9,8 @@
 //    bar items pop: bigger for a moment, then back. Letting go springs it back.
 //  - Pulling the pressed island left, right or down stretches it after the
 //    finger, and the items lean with it: the side pulled toward goes the whole
-//    way, the other follows a third; pulled down, both spread and soften.
+//    way and softens, the other follows a third and stays sharp; pulled down,
+//    both spread and soften.
 //  - While the island shows an activity, the items step aside a little, more
 //    once a second one splits it, bumped and softened on the way.
 //  - The items keep clear of the island however it is drawn: showing an
@@ -183,7 +184,7 @@ static const CGFloat IBMostPullX = 18;     // the island gives at most this much
 static const CGFloat IBMostPullY = 9;
 static const CGFloat IBPullFollow = 0.35;  // share of a sideways pull the far side follows
 static const CGFloat IBPullSpread = 0.7;   // share of a pull down both sides give way by
-static const CGFloat IBPullBlur = 2.5;     // how soft the bar gets, pulled all the way down
+static const CGFloat IBPullBlur = 2.5;     // how soft the icons get, pulled all the way
 static const CGFloat IBPullEdge = 5;       // pulled, or to keep clear, items go this close to the sides
 static const CGFloat IBPopScale = 1.18;    // how big they pop as the island is pressed
 static const CGFloat IBPopKick = 2;        // and how far out
@@ -329,37 +330,6 @@ static void IBSetHidden(UIView *statusBar, BOOL hidden, BOOL animated) {
     }
 }
 
-// Pulled down, the bar softens ahead of the island opening over it.
-static void IBSoftenBar(UIView *statusBar, BOOL animated) {
-    UIView *content = ((_UIStatusBar *)statusBar).foregroundView;
-    if (content == nil || IBIsHidden(content)) {
-        return;
-    }
-    CALayer *layer = content.layer;
-    CGFloat radius = IBPullY / IBMostPullY * IBPullBlur;
-    if (IBRadius(layer) == radius || !IBAddFilter(layer)) {
-        return;
-    }
-    if (radius > 0) {
-        // In steps as small as the finger's, so without animating.
-        [layer removeAnimationForKey:IBRadiusPath];
-        [layer setValue:@(radius) forKeyPath:IBRadiusPath];
-    } else if (animated) {
-        id shown = [(layer.presentationLayer ?: layer) valueForKeyPath:IBRadiusPath];
-        [CATransaction begin];
-        [CATransaction setCompletionBlock:^{
-            if (!IBIsHidden(content) && IBRadius(content.layer) == 0) {
-                IBRemoveFilter(content.layer);
-            }
-        }];
-        IBTween(layer, IBRadiusPath, IBRadiusPath, shown, @0, IBDuration, NO);
-        [layer setValue:@0 forKeyPath:IBRadiusPath];
-        [CATransaction commit];
-    } else {
-        IBRemoveFilter(layer);
-    }
-}
-
 #pragma mark Moving the icons
 
 static const char IBOffsetKey;
@@ -375,6 +345,8 @@ static NSString *const IBSoftFadeAnimation = @"island14.soft.fade";
 static NSString *const IBKickAnimation = @"island14.kick";
 static NSString *const IBPopAnimation = @"island14.pop";
 static NSString *const IBPopKickAnimation = @"island14.pop.kick";
+static const char IBPullBlurKey;
+static NSString *const IBPullBlurAnimation = @"island14.pull.blur";
 
 typedef NS_ENUM(NSInteger, IBStyle) {
     IBSettling,  // laid out anew
@@ -386,7 +358,8 @@ typedef NS_ENUM(NSInteger, IBStyle) {
 
 // A filtered layer renders offscreen, so drop ours once nothing blurs it.
 static void IBDropFilter(CALayer *layer) {
-    if ([layer animationForKey:IBBlurAnimation] == nil && [layer animationForKey:IBSoftBlurAnimation] == nil) {
+    if (IBRadius(layer) == 0 && [layer animationForKey:IBBlurAnimation] == nil &&
+        [layer animationForKey:IBSoftBlurAnimation] == nil && [layer animationForKey:IBPullBlurAnimation] == nil) {
         IBRemoveFilter(layer);
     }
 }
@@ -404,10 +377,11 @@ static void IBPulse(CALayer *layer, NSString *key, NSString *path, NSArray<NSNum
 }
 
 // An icon blurs, shrinks and dims a touch as it sets off, and sharpens as it
-// arrives.
-static void IBSoften(UIView *view) {
+// arrives; let go of a pull, it blurs on from how soft it was. Asked to stay
+// sharp, it only shrinks and dims.
+static void IBSoften(UIView *view, BOOL sharp, CGFloat from) {
     CALayer *layer = view.layer;
-    if ([objc_getAssociatedObject(view, &IBGoneKey) boolValue] || !IBAddFilter(layer)) {
+    if ([objc_getAssociatedObject(view, &IBGoneKey) boolValue] || (!sharp && !IBAddFilter(layer))) {
         return;
     }
     NSNumber *scale = [layer valueForKeyPath:@"transform.scale"];
@@ -415,17 +389,58 @@ static void IBSoften(UIView *view) {
     [CATransaction setCompletionBlock:^{
         IBDropFilter(layer);
     }];
-    IBPulse(layer, IBSoftBlurAnimation, IBRadiusPath, @[@0, @(IBMotionBlur), @0], NO);
+    if (!sharp) {
+        IBPulse(layer, IBSoftBlurAnimation, IBRadiusPath, @[@(from), @(MAX(IBMotionBlur, from)), @(IBRadius(layer))], NO);
+    }
     IBPulse(layer, IBSoftScaleAnimation, @"transform.scale",
             @[scale, @(scale.doubleValue * IBMotionScale), scale], NO);
     IBPulse(layer, IBSoftFadeAnimation, @"opacity", @[@0, @(-IBMotionFade), @0], YES);
     [CATransaction commit];
 }
 
+// How soft a finger's pull makes the icons of a side: the one pulled toward
+// softens, the other only as the pull is mostly downward.
+static CGFloat IBPullRadius(BOOL onLeft) {
+    CGFloat across = fabs(IBPullX) / IBMostPullX, down = IBPullY / IBMostPullY;
+    BOOL toward = onLeft ? IBPullX <= 0 : IBPullX >= 0;
+    return (toward ? MAX(across, down) : MAX(down - 2 * across, 0)) * IBPullBlur;
+}
+
+// Softens an icon that much. It follows the finger in steps as small as its
+// own, so without animating, and sharpens once let go.
+static void IBSetPullBlur(UIView *view, CGFloat radius, BOOL animated) {
+    CGFloat last = [objc_getAssociatedObject(view, &IBPullBlurKey) doubleValue];
+    CALayer *layer = view.layer;
+    if (radius == last || !IBAddFilter(layer)) {
+        return;
+    }
+    objc_setAssociatedObject(view, &IBPullBlurKey, @(radius), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id shown = [(layer.presentationLayer ?: layer) valueForKeyPath:IBRadiusPath];
+    [layer removeAnimationForKey:IBPullBlurAnimation];
+    [layer setValue:@(radius) forKeyPath:IBRadiusPath];
+    if (radius > 0) {
+        [layer removeAnimationForKey:IBSoftBlurAnimation]; // would show over it
+        return;
+    }
+    if (animated) {
+        [CATransaction begin];
+        [CATransaction setCompletionBlock:^{
+            IBDropFilter(layer);
+        }];
+        IBTween(layer, IBPullBlurAnimation, IBRadiusPath, shown, @0, IBDuration, NO);
+        [CATransaction commit];
+    } else {
+        IBDropFilter(layer);
+    }
+}
+
+static BOOL IBLetGo = NO; // of a pull, as the bars spring back
+
 // Keeps a view offset sideways from wherever UIKit lays it out, with a constant
 // additive animation, and gets it there with springs that add the difference on
-// top. Nothing reads where the layer is now, so no relayout can fling it.
-static void IBMove(UIView *view, CGFloat offset, BOOL animated, IBStyle style) {
+// top. Nothing reads where the layer is now, so no relayout can fling it. blur
+// is how soft a pull had it.
+static void IBMove(UIView *view, CGFloat offset, BOOL animated, IBStyle style, CGFloat blur) {
     CALayer *layer = view.layer;
     NSNumber *last = objc_getAssociatedObject(view, &IBOffsetKey);
     // A view UIKit has only just added goes straight to its place.
@@ -476,7 +491,9 @@ static void IBMove(UIView *view, CGFloat offset, BOOL animated, IBStyle style) {
         BOOL bumped = style == IBBumping || style == IBSplitting;
         BOOL far = bumped || fabs(offset - last.doubleValue) > IBMotionLeast;
         if (far && style != IBFollowing && IBCurrent != IBLevelOpen) {
-            IBSoften(view);
+            // The side a pull leaves sharp stays so, also as it springs back.
+            BOOL pulled = style == IBReleasing ? IBLetGo : IBPullX != 0 || IBPullY != 0;
+            IBSoften(view, pulled && blur == 0 && IBRadius(layer) == 0, blur);
         }
         if (style == IBBumping) {
             IBPulse(layer, IBKickAnimation, @"position.x", @[@0, @(copysign(IBKick, offset - old)), @0], YES);
@@ -512,25 +529,32 @@ static void IBSetGone(UIView *view, BOOL gone, BOOL animated) {
             scale, duration, gone);
     // Blurred only while it moves: a filtered layer renders offscreen.
     if (animated && IBAddFilter(layer)) {
+        CGFloat radius = IBRadius(layer);
         [CATransaction begin];
         [CATransaction setCompletionBlock:^{
             IBDropFilter(layer);
         }];
-        IBTween(layer, IBBlurAnimation, IBRadiusPath, @(gone ? 0 : IBGoneBlur), @(gone ? IBGoneBlur : 0), duration, NO);
+        IBTween(layer, IBBlurAnimation, IBRadiusPath, @(gone ? radius : IBGoneBlur), @(gone ? IBGoneBlur : radius),
+                duration, NO);
         [CATransaction commit];
     }
 }
 
-// Moves and hides every view under the bar as asked, so that none stays out of
-// place once no longer asked. Nothing is brought back or hidden if gone is nil.
-static void IBApply(UIView *view, NSMapTable<UIView *, NSNumber *> *offsets, NSSet<UIView *> *gone, BOOL animated,
-                    IBStyle style) {
+// Moves, softens and hides every view under the bar as asked, so that none stays
+// out of place once no longer asked. Nothing is brought back or hidden if gone
+// is nil.
+static void IBApply(UIView *view, NSMapTable<UIView *, NSNumber *> *offsets, NSMapTable<UIView *, NSNumber *> *blurs,
+                    NSSet<UIView *> *gone, BOOL animated, IBStyle style) {
     for (UIView *subview in view.subviews) {
-        IBMove(subview, [[offsets objectForKey:subview] doubleValue], animated, style);
+        CGFloat was = [objc_getAssociatedObject(subview, &IBPullBlurKey) doubleValue];
+        // While pressed the blur just follows; before IBMove, whose own blur is
+        // to show over this one.
+        IBSetPullBlur(subview, [[blurs objectForKey:subview] doubleValue], animated && !IBPressed);
+        IBMove(subview, [[offsets objectForKey:subview] doubleValue], animated, style, was);
         if (gone != nil) {
             IBSetGone(subview, [gone containsObject:subview], animated);
         }
-        IBApply(subview, offsets, gone, animated, style);
+        IBApply(subview, offsets, blurs, gone, animated, style);
     }
 }
 
@@ -724,6 +748,14 @@ static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
     for (UIView *icon in icons) {
         [(CGRectGetMidX(IBFrameIn(icon, statusBar)) + origin < screen / 2 ? left : right) addObject:icon];
     }
+    NSMapTable<UIView *, NSNumber *> *blurs = [NSMapTable strongToStrongObjectsMapTable];
+    CGFloat leftBlur = IBPullRadius(YES), rightBlur = IBPullRadius(NO);
+    for (UIView *icon in left) {
+        [blurs setObject:@(leftBlur) forKey:icon];
+    }
+    for (UIView *icon in right) {
+        [blurs setObject:@(rightBlur) forKey:icon];
+    }
 
     NSMapTable<UIView *, NSNumber *> *offsets = [NSMapTable strongToStrongObjectsMapTable];
     NSMutableSet<UIView *> *gone = [NSMutableSet set];
@@ -765,7 +797,7 @@ static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
         IBLayOutLeft(left, statusBar, island, leanLeft, leftSide, offsets, gone);
         IBLayOutRight(right, statusBar, island, leanRight, rightSide, offsets, gone);
     }
-    IBApply(content, offsets, gone, animated, style);
+    IBApply(content, offsets, blurs, gone, animated, style);
 }
 
 // Bars on screen animate, also while apps are being switched; those in the
@@ -787,13 +819,14 @@ static void IBSpreadSoon(UIView *statusBar, BOOL animated) {
 // Puts every bar the way the island now is.
 static void IBArrange(BOOL mayAnimate) {
     IBLevel level = IBCurrent;
-    BOOL split = IBSplit, pressed = IBPressed;
+    BOOL split = IBSplit, pressed = IBPressed, pulled = IBPullX != 0 || IBPullY != 0;
     IBReadState();
     IBStyle style = IBSettling;
     if (IBCurrent != IBLevelOpen && IBPressed) {
         style = IBFollowing;
     } else if (IBCurrent != IBLevelOpen && pressed) {
         style = IBReleasing;
+        IBLetGo = pulled;
     } else if (IBCurrent == IBLevelCompact && IBSplit && !split) {
         style = IBSplitting;
     } else if (IBCurrent == IBLevelCompact && level == IBLevelIdle) {
@@ -802,7 +835,6 @@ static void IBArrange(BOOL mayAnimate) {
     for (UIView *bar in IBStatusBars.allObjects) {
         BOOL animated = mayAnimate && IBMayAnimate(bar);
         IBSetHidden(bar, IBCurrent == IBLevelOpen && !IBIsExpandedBar(bar), animated);
-        IBSoftenBar(bar, animated);
         IBSpread(bar, animated, style);
     }
 }
