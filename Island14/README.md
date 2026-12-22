@@ -28,6 +28,6 @@ ngay trong Sileo.
 
 ## Build
 
-GitHub Actions (`.github/workflows/island14.yml`) build bằng Xcode cho arm64 và
-arm64e rồi commit file `.deb` vào `dist/`. Build tay trên macOS:
-`brew install dpkg && ./build.sh`.
+GitHub Actions (`.github/workflows/island14.yml`) build trên Linux cho arm64 và
+arm64e rồi commit file `.deb` vào `dist/`: clang của Swift (Apple) để biên dịch,
+ld64 và SDK iOS 16.5 của theos để liên kết.
