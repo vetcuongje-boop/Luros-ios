@@ -8,10 +8,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          set -x
           cd "$RUNNER_TEMP"
-          curl -fsSL -o tc.tar.xz https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz
-          curl -fsSL -o sdk.tar.xz https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz
-          mkdir tc sdk && tar -xf tc.tar.xz -C tc && tar -xf sdk.tar.xz -C sdk
-          find tc -maxdepth 4 -type d | head -20
-          find tc -path '*bin*' \( -name 'clang*' -o -name 'ld*' -o -name 'lipo*' -o -name 'ldid' -o -name 'otool' \) | head -40
+          {
+            curl -fsSL -o tc.tar.xz https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz
+            curl -fsSL -o sdk.tar.xz https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz
+            mkdir tc sdk && tar -xf tc.tar.xz -C tc && tar -xf sdk.tar.xz -C sdk
+            find tc sdk -maxdepth 3 -type d | head -20
+            find tc -path '*bin/*' \( -name 'clang*' -o -name 'ld*' -o -name '*lipo*' -o -name 'ldid' \) | head -30
+            B=$(dirname "$(find tc -path '*bin/clang' | head -1)"); SDK=$(find "$PWD/sdk" -maxdepth 2 -name '*.sdk' | head -1)
+            printf '#import <UIKit/UIKit.h>\nUIColor *f(void){return UIColor.redColor;}\n' > x.m
+            for a in arm64 arm64e; do "$B/clang" -v -target $a-apple-ios16.0 -isysroot "$SDK" -fobjc-arc -dynamiclib x.m -framework UIKit -o x-$a.dylib 2>&1 | tail -4; done
+            ls -l x-*.dylib; "$B/lipo" -create x-arm64.dylib x-arm64e.dylib -output x.dylib
+            python3 -c 'import struct,sys;d=open("x.dylib","rb").read();n=struct.unpack(">I",d[4:8])[0];[print("slice cpu=%#x sub=%#x"%struct.unpack(">II",d[8+20*i:16+20*i])) for i in range(n)]'
+          } > out.txt 2>&1 || true
+          msg=$(tail -c 3500 out.txt | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::notice title=probe::$msg"
