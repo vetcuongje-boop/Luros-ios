@@ -5,20 +5,23 @@
 //
 //  - The island is as small as the iPhone 18 Pro's: the region iOS takes the
 //    camera and sensors to be is narrowed, and everything compact hugs it.
-//  - Pressing the island stretches it, with a tap of haptics, and letting go
-//    springs it back.
-//  - While a second activity splits the island, the status bar items nudge
-//    outward, the same on both sides, softening as they move. With one they
-//    stay put. Only if the island would cover one do they move further, squeeze
-//    together and give way. While it is open they drift outward and blur away.
+//  - Pressing the island stretches it, with a tap of haptics, and the status
+//    bar items pop: bigger for a moment, then back. Letting go springs it back.
+//  - Pulling the pressed island left, right or down stretches it after the
+//    finger, and its edges push the items: the side pulled toward goes the
+//    whole way, the other follows a third; pulled down, both spread and soften.
+//  - While the island shows an activity, the items step aside a little, more
+//    once a second one splits it, bumped and softened on the way. Only if it
+//    would cover one do they move further, squeeze together and give way.
+//    While it is open they slide off the screen and blur away.
 //  - Recording the screen shows in the island alone: the status bar's red
 //    pill is gone, as on a real island.
 //
-// SpringBoard watches the island and publishes its level and place as the state
-// of a Darwin notification. Every app, SpringBoard included, animates its own
-// status bars from that: _UIStatusBar in apps, and STUIStatusBar in SpringBoard
-// since iOS 17. Only the Objective-C runtime is used, so nothing links
-// Substrate.
+// SpringBoard watches the island and publishes its level, place and pull as the
+// state of a Darwin notification. Every app, SpringBoard included, animates its
+// own status bars from that: _UIStatusBar in apps, and STUIStatusBar in
+// SpringBoard since iOS 17. Only the Objective-C runtime is used, so nothing
+// links Substrate.
 #import <UIKit/UIKit.h>
 #import <UIKit/UIGestureRecognizerSubclass.h>
 #import <QuartzCore/QuartzCore.h>
@@ -104,13 +107,31 @@ typedef NS_ENUM(uint64_t, IBLevel) {
 };
 
 static const char *const IBNotification = "com.vetcuongje.island14.level";
+static const char *const IBPopNotification = "com.vetcuongje.island14.pop"; // the island was pressed
 
-// The notification's state is the level in its low byte, a flag while the
-// island is touched, another while it is split in two, and then the closed
-// island's left, right, top and bottom edges on screen, in points, 12 bits each.
-static const uint64_t IBPressedFlag = 1 << 8;
-static const uint64_t IBSplitFlag = 1 << 9;
+// The notification's state is the level in its low two bits, a flag while the
+// island is split in two, how far a finger has pulled it across and down, in
+// half points, 6 bits each, and then the closed island's left, right, top and
+// bottom edges on screen, in points, 12 bits each.
+static const uint64_t IBLevelMask = 3;
+static const uint64_t IBSplitFlag = 1 << 2;
+static const unsigned IBPullXShift = 3, IBPullYShift = 9;
+static const uint64_t IBPullMask = 0xFFF << 3; // both
 static const unsigned IBLeftShift = 16, IBRightShift = 28, IBTopShift = 40, IBBottomShift = 52;
+
+static uint64_t IBPackPull(CGFloat x, CGFloat y) {
+    long across = lround(MIN(MAX(x, -15.5), 15.5) * 2), down = lround(MIN(MAX(y, 0), 31.5) * 2);
+    return (uint64_t)(across & 0x3F) << IBPullXShift | (uint64_t)(down & 0x3F) << IBPullYShift;
+}
+
+static CGFloat IBUnpackPullX(uint64_t state) {
+    long across = (state >> IBPullXShift) & 0x3F;
+    return (across < 32 ? across : across - 64) / 2.0;
+}
+
+static CGFloat IBUnpackPullY(uint64_t state) {
+    return ((state >> IBPullYShift) & 0x3F) / 2.0;
+}
 
 static uint64_t IBPackEdge(CGFloat edge, unsigned shift) {
     return (uint64_t)MIN(MAX(edge, 0), 0xFFF) << shift;
@@ -133,9 +154,18 @@ static CGRect IBUnpackIsland(uint64_t state) {
 }
 
 // Tune the look here.
-static const CGFloat IBPush = 4;           // points both sides nudge aside while the island is split
-static const CGFloat IBPushPressed = 2;    // and further while it is pressed
-static const CGFloat IBDriftOpen = 16;     // and while it is open, as they fade
+static const CGFloat IBPushOne = 3;        // points both sides step aside for an activity
+static const CGFloat IBPushSplit = 5;      // and while a second one splits the island
+static const CGFloat IBKick = 3;           // further for a moment as it appears or splits
+static const CGFloat IBPast = 4;           // while open, how far past the screen's sides they go
+static const CGFloat IBMostPullX = 10;     // the island gives at most this much to a pull
+static const CGFloat IBMostPullY = 9;
+static const CGFloat IBPullFollow = 0.35;  // share of a sideways pull the far side follows
+static const CGFloat IBPullSpread = 0.7;   // share of a pull down both sides give way by
+static const CGFloat IBPullBlur = 2.5;     // how soft the bar gets, pulled all the way down
+static const CGFloat IBPullEdge = 4;       // pulled, items stop this short of the screen's sides
+static const CGFloat IBPopScale = 1.18;    // how big they pop as the island is pressed
+static const CGFloat IBPopKick = 2;        // and how far out
 static const CGFloat IBWidestHalf = 110;   // the closed island never reaches further from the middle
 static const CGFloat IBGap = 5;            // kept between the island and an icon
 static const CGFloat IBLeftInset = 17;     // icons come no closer to the screen's sides,
@@ -147,14 +177,18 @@ static const CGFloat IBGoneBlur = 6;
 static const NSTimeInterval IBGoneDuration = 0.25;
 static const NSTimeInterval IBBackDuration = 0.45;
 static const CGFloat IBMoveStiffness = 220;
-static const CGFloat IBMoveDamping = 24;   // lower bounces more
-static const CGFloat IBMotionBlur = 3.5;   // how soft an icon gets on the move,
-static const CGFloat IBMotionScale = 0.92; // how small
-static const CGFloat IBMotionFade = 0.2;   // and how much of it fades
+static const CGFloat IBMoveDamping = 22;   // lower bounces more
+static const CGFloat IBFollowStiffness = 700; // after a finger
+static const CGFloat IBFollowDamping = 50;
+static const CGFloat IBBackStiffness = 300;   // springing back once let go
+static const CGFloat IBBackDamping = 17;
+static const CGFloat IBMotionBlur = 3;     // how soft an icon gets on the move,
+static const CGFloat IBMotionScale = 0.94; // how small
+static const CGFloat IBMotionFade = 0.15;  // and how much of it fades
 static const NSTimeInterval IBMotionDuration = 0.45;
 static const CGFloat IBMotionLeast = 2.5;  // shorter moves, as on a press, stay sharp
 static const CGFloat IBBlurRadius = 10;    // of the whole bar, while open
-static const NSTimeInterval IBDuration = 0.35;
+static const NSTimeInterval IBDuration = 0.4;
 
 static NSString *const IBFilterName = @"island14";
 static NSString *const IBRadiusPath = @"filters.island14.inputRadius";
@@ -164,8 +198,8 @@ static BOOL IBInSpringBoard = NO;
 static NSHashTable<UIView *> *IBStatusBars;
 static int IBListenToken = NOTIFY_TOKEN_INVALID;
 static IBLevel IBCurrent = IBLevelIdle;
-static BOOL IBPressed = NO;
 static BOOL IBSplit = NO;
+static CGFloat IBPullX = 0, IBPullY = 0; // how far the island is pulled
 static CGRect IBIsland; // on screen; empty if unknown
 
 static void IBReadState(void) {
@@ -173,9 +207,10 @@ static void IBReadState(void) {
     if (IBListenToken == NOTIFY_TOKEN_INVALID || notify_get_state(IBListenToken, &state) != NOTIFY_STATUS_OK) {
         state = IBLevelIdle;
     }
-    IBCurrent = state & (IBPressedFlag - 1);
-    IBPressed = (state & IBPressedFlag) != 0;
+    IBCurrent = state & IBLevelMask;
     IBSplit = (state & IBSplitFlag) != 0;
+    IBPullX = IBUnpackPullX(state);
+    IBPullY = IBUnpackPullY(state);
     IBIsland = IBUnpackIsland(state);
 }
 
@@ -205,6 +240,12 @@ static void IBRemoveFilter(CALayer *layer) {
         }
     }
     layer.filters = filters.count > 0 ? filters : nil;
+}
+
+// How blurred a layer is by our filter.
+static CGFloat IBRadius(CALayer *layer) {
+    BOOL filtered = [[layer.filters valueForKey:@"name"] containsObject:IBFilterName];
+    return filtered ? [[layer valueForKeyPath:IBRadiusPath] doubleValue] : 0;
 }
 
 static void IBTween(CALayer *layer, NSString *key, NSString *path, id from, id to, NSTimeInterval duration, BOOL keep) {
@@ -244,7 +285,7 @@ static void IBSetHidden(UIView *statusBar, BOOL hidden, BOOL animated) {
     // A filtered layer renders offscreen, even at radius 0, so drop the filter
     // once sharp again.
     void (^cleanUp)(BOOL) = ^(BOOL finished) {
-        if (!IBIsHidden(content)) {
+        if (!IBIsHidden(content) && IBRadius(content.layer) == 0) {
             IBRemoveFilter(content.layer);
         }
     };
@@ -262,6 +303,37 @@ static void IBSetHidden(UIView *statusBar, BOOL hidden, BOOL animated) {
     }
 }
 
+// Pulled down, the bar softens ahead of the island opening over it.
+static void IBSoftenBar(UIView *statusBar, BOOL animated) {
+    UIView *content = ((_UIStatusBar *)statusBar).foregroundView;
+    if (content == nil || IBIsHidden(content)) {
+        return;
+    }
+    CALayer *layer = content.layer;
+    CGFloat radius = IBPullY / IBMostPullY * IBPullBlur;
+    if (IBRadius(layer) == radius || !IBAddFilter(layer)) {
+        return;
+    }
+    if (radius > 0) {
+        // In steps as small as the finger's, so without animating.
+        [layer removeAnimationForKey:IBRadiusPath];
+        [layer setValue:@(radius) forKeyPath:IBRadiusPath];
+    } else if (animated) {
+        id shown = [(layer.presentationLayer ?: layer) valueForKeyPath:IBRadiusPath];
+        [CATransaction begin];
+        [CATransaction setCompletionBlock:^{
+            if (!IBIsHidden(content) && IBRadius(content.layer) == 0) {
+                IBRemoveFilter(content.layer);
+            }
+        }];
+        IBTween(layer, IBRadiusPath, IBRadiusPath, shown, @0, IBDuration, NO);
+        [layer setValue:@0 forKeyPath:IBRadiusPath];
+        [CATransaction commit];
+    } else {
+        IBRemoveFilter(layer);
+    }
+}
+
 #pragma mark Moving the icons
 
 static const char IBOffsetKey;
@@ -274,6 +346,16 @@ static NSString *const IBBlurAnimation = @"island14.blur";
 static NSString *const IBSoftBlurAnimation = @"island14.soft.blur";
 static NSString *const IBSoftScaleAnimation = @"island14.soft.scale";
 static NSString *const IBSoftFadeAnimation = @"island14.soft.fade";
+static NSString *const IBKickAnimation = @"island14.kick";
+static NSString *const IBPopAnimation = @"island14.pop";
+static NSString *const IBPopKickAnimation = @"island14.pop.kick";
+
+typedef NS_ENUM(NSInteger, IBStyle) {
+    IBSettling,  // laid out anew
+    IBBumping,   // pushed as an activity appears or splits the island
+    IBFollowing, // after a finger pulling the island
+    IBReleasing, // springing back once let go
+};
 
 // A filtered layer renders offscreen, so drop ours once nothing blurs it.
 static void IBDropFilter(CALayer *layer) {
@@ -316,7 +398,7 @@ static void IBSoften(UIView *view) {
 // Keeps a view offset sideways from wherever UIKit lays it out, with a constant
 // additive animation, and gets it there with springs that add the difference on
 // top. Nothing reads where the layer is now, so no relayout can fling it.
-static void IBMove(UIView *view, CGFloat offset, BOOL animated) {
+static void IBMove(UIView *view, CGFloat offset, BOOL animated, IBStyle style) {
     CALayer *layer = view.layer;
     NSNumber *last = objc_getAssociatedObject(view, &IBOffsetKey);
     // A view UIKit has only just added goes straight to its place.
@@ -356,13 +438,18 @@ static void IBMove(UIView *view, CGFloat offset, BOOL animated) {
         move.additive = YES;
         move.fromValue = @(old - offset);
         move.toValue = @0;
-        move.stiffness = IBMoveStiffness;
-        move.damping = IBMoveDamping;
+        move.stiffness = style == IBFollowing ? IBFollowStiffness : style == IBReleasing ? IBBackStiffness : IBMoveStiffness;
+        move.damping = style == IBFollowing ? IBFollowDamping : style == IBReleasing ? IBBackDamping : IBMoveDamping;
         move.duration = move.settlingDuration;
         [layer addAnimation:move forKey:[IBMovePrefix stringByAppendingFormat:@"%lu", (unsigned long)++moves]];
-        // While the island is open, the whole bar is blurred already.
-        if (IBCurrent != IBLevelOpen && fabs(offset - last.doubleValue) > IBMotionLeast) {
+        // While the island is open, the whole bar is blurred already, and a
+        // finger's steps are too small to blur.
+        BOOL far = style == IBBumping || fabs(offset - last.doubleValue) > IBMotionLeast;
+        if (far && style != IBFollowing && IBCurrent != IBLevelOpen) {
             IBSoften(view);
+        }
+        if (style == IBBumping) {
+            IBPulse(layer, IBKickAnimation, @"position.x", @[@0, @(copysign(IBKick, offset - old)), @0], YES);
         }
     }
 }
@@ -401,13 +488,14 @@ static void IBSetGone(UIView *view, BOOL gone, BOOL animated) {
 
 // Moves and hides every view under the bar as asked, so that none stays out of
 // place once no longer asked. Nothing is brought back or hidden if gone is nil.
-static void IBApply(UIView *view, NSMapTable<UIView *, NSNumber *> *offsets, NSSet<UIView *> *gone, BOOL animated) {
+static void IBApply(UIView *view, NSMapTable<UIView *, NSNumber *> *offsets, NSSet<UIView *> *gone, BOOL animated,
+                    IBStyle style) {
     for (UIView *subview in view.subviews) {
-        IBMove(subview, [[offsets objectForKey:subview] doubleValue], animated);
+        IBMove(subview, [[offsets objectForKey:subview] doubleValue], animated, style);
         if (gone != nil) {
             IBSetGone(subview, [gone containsObject:subview], animated);
         }
-        IBApply(subview, offsets, gone, animated);
+        IBApply(subview, offsets, gone, animated, style);
     }
 }
 
@@ -451,12 +539,12 @@ static CGFloat IBSpare(UIView *outer, UIView *inner, UIView *statusBar) {
     return MAX(gap, 0) * IBSqueeze;
 }
 
-// How far a side steps aside: a nudge, the same for both, while the island is
-// split, and otherwise only as far as it must so as not to cover an icon.
+// How far a side steps aside: a little for an activity, a bit more once a
+// second one splits the island, and further if it must so as not to cover an
+// icon.
 static CGFloat IBStepAside(CGFloat need, CGFloat room) {
-    CGFloat push = IBCurrent == IBLevelCompact && IBSplit ? IBPush : 0;
-    CGFloat step = MIN(MAX(need, push), MAX(room, 0));
-    return step > 0 && IBPressed ? step + IBPushPressed : step;
+    CGFloat push = IBCurrent == IBLevelCompact ? (IBSplit ? IBPushSplit : IBPushOne) : 0;
+    return MIN(MAX(need, push), MAX(room, 0));
 }
 
 // The clock, left of the middle, only moves over.
@@ -532,9 +620,30 @@ static void IBLayOutRight(NSArray<UIView *> *icons, UIView *statusBar, CGRect is
     }
 }
 
-// Aside as far as the closed island asks, drifting outward while it is open,
-// and back where UIKit put them otherwise.
-static void IBSpread(UIView *statusBar, BOOL animated) {
+// Pulled by a finger, the island's edges push the items: the side it is pulled
+// toward goes the whole way and the other follows part of it, so the row seems
+// to lean. Pulled down, both sides give way, as they will when it opens.
+static void IBPullAside(NSArray<UIView *> *left, NSArray<UIView *> *right, UIView *statusBar,
+                        NSMapTable<UIView *, NSNumber *> *offsets) {
+    CGFloat spread = IBPullY * IBPullSpread;
+    CGFloat toLeft = (IBPullX < 0 ? IBPullX : IBPullX * IBPullFollow) - spread;
+    CGFloat toRight = (IBPullX > 0 ? IBPullX : IBPullX * IBPullFollow) + spread;
+    CGFloat width = CGRectGetWidth(statusBar.bounds);
+    for (UIView *icon in left) {
+        CGFloat offset = [[offsets objectForKey:icon] doubleValue] + toLeft;
+        CGFloat least = MIN(IBPullEdge - CGRectGetMinX(IBFrameIn(icon, statusBar)), 0);
+        [offsets setObject:@(MAX(offset, least)) forKey:icon];
+    }
+    for (UIView *icon in right) {
+        CGFloat offset = [[offsets objectForKey:icon] doubleValue] + toRight;
+        CGFloat most = MAX(width - IBPullEdge - CGRectGetMaxX(IBFrameIn(icon, statusBar)), 0);
+        [offsets setObject:@(MIN(offset, most)) forKey:icon];
+    }
+}
+
+// Aside as far as the closed island and a finger ask, off the screen while it
+// is open, and back where UIKit put them otherwise.
+static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
     UIView *content = ((_UIStatusBar *)statusBar).foregroundView;
     CGFloat width = CGRectGetWidth(statusBar.bounds);
     if (content == nil || width <= 0) {
@@ -550,15 +659,27 @@ static void IBSpread(UIView *statusBar, BOOL animated) {
 
     NSMapTable<UIView *, NSNumber *> *offsets = [NSMapTable strongToStrongObjectsMapTable];
     NSMutableSet<UIView *> *gone = [NSMutableSet set];
+    BOOL pulled = IBPullX != 0 || IBPullY != 0;
     if (IBCurrent == IBLevelOpen) {
-        for (UIView *icon in left) {
-            [offsets setObject:@(-IBDriftOpen) forKey:icon];
-        }
-        for (UIView *icon in right) {
-            [offsets setObject:@(IBDriftOpen) forKey:icon];
+        // As it opens over the bar, each side slides off its edge of the screen
+        // together, as beside a real island. Not in landscape.
+        if (width < 500) {
+            CGFloat leftOut = 0, rightOut = 0;
+            for (UIView *icon in left) {
+                leftOut = MAX(leftOut, CGRectGetMaxX(IBFrameIn(icon, statusBar)));
+            }
+            for (UIView *icon in right) {
+                rightOut = MAX(rightOut, width - CGRectGetMinX(IBFrameIn(icon, statusBar)));
+            }
+            for (UIView *icon in left) {
+                [offsets setObject:@(-leftOut - IBPast) forKey:icon];
+            }
+            for (UIView *icon in right) {
+                [offsets setObject:@(rightOut + IBPast) forKey:icon];
+            }
         }
         gone = nil; // hidden ones stay hidden as the bar fades
-    } else if ((IBCurrent == IBLevelCompact || IBPressed) && width < 500) { // not in landscape
+    } else if ((IBCurrent == IBLevelCompact || pulled) && width < 500) { // not in landscape
         CGRect island = CGRectZero;
         if (IBCurrent == IBLevelCompact && statusBar.window != nil && !CGRectIsEmpty(IBIsland)) {
             // Across, measured from the middle of the screen, so that a bar
@@ -575,8 +696,11 @@ static void IBSpread(UIView *statusBar, BOOL animated) {
         }
         IBLayOutLeft(left, statusBar, island, offsets);
         IBLayOutRight(right, statusBar, island, offsets, gone);
+        if (pulled) {
+            IBPullAside(left, right, statusBar, offsets);
+        }
     }
-    IBApply(content, offsets, gone, animated);
+    IBApply(content, offsets, gone, animated, style);
 }
 
 // Bars on screen animate, also while apps are being switched; those in the
@@ -590,17 +714,56 @@ static BOOL IBMayAnimate(UIView *statusBar) {
 static void IBSpreadSoon(UIView *statusBar, BOOL animated) {
     dispatch_async(dispatch_get_main_queue(), ^{
         [statusBar layoutIfNeeded];
-        IBSpread(statusBar, animated && IBMayAnimate(statusBar));
+        IBSpread(statusBar, animated && IBMayAnimate(statusBar), IBSettling);
     });
 }
 
 // Puts every bar the way the island now is.
 static void IBArrange(BOOL mayAnimate) {
+    IBLevel level = IBCurrent;
+    BOOL split = IBSplit, pulled = IBPullX != 0 || IBPullY != 0;
     IBReadState();
+    IBStyle style = IBSettling;
+    if (IBCurrent != IBLevelOpen && (IBPullX != 0 || IBPullY != 0)) {
+        style = IBFollowing;
+    } else if (IBCurrent != IBLevelOpen && pulled) {
+        style = IBReleasing;
+    } else if (IBCurrent == IBLevelCompact && (level == IBLevelIdle || (IBSplit && !split))) {
+        style = IBBumping;
+    }
     for (UIView *bar in IBStatusBars.allObjects) {
         BOOL animated = mayAnimate && IBMayAnimate(bar);
         IBSetHidden(bar, IBCurrent == IBLevelOpen, animated);
-        IBSpread(bar, animated);
+        IBSoftenBar(bar, animated);
+        IBSpread(bar, animated, style);
+    }
+}
+
+// As the island is pressed the items pop, bigger for a moment and nudged out,
+// then settle back.
+static void IBPop(UIView *statusBar) {
+    UIView *content = ((_UIStatusBar *)statusBar).foregroundView;
+    CGFloat width = CGRectGetWidth(statusBar.bounds);
+    if (content == nil || width >= 500 || IBIsHidden(content)) {
+        return;
+    }
+    NSMutableArray<UIView *> *icons = [NSMutableArray array];
+    IBCollectIcons(content, icons);
+    CAMediaTimingFunction *easeOut = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+    CAMediaTimingFunction *easeBoth = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    for (UIView *icon in icons) {
+        CAKeyframeAnimation *pop = [CAKeyframeAnimation animationWithKeyPath:@"transform"];
+        pop.values = @[[NSValue valueWithCATransform3D:CATransform3DIdentity],
+                       [NSValue valueWithCATransform3D:CATransform3DMakeScale(IBPopScale, IBPopScale, 1)],
+                       [NSValue valueWithCATransform3D:CATransform3DMakeScale(0.97, 0.97, 1)],
+                       [NSValue valueWithCATransform3D:CATransform3DIdentity]];
+        pop.keyTimes = @[@0, @0.3, @0.65, @1];
+        pop.timingFunctions = @[easeOut, easeBoth, easeBoth];
+        pop.duration = IBMotionDuration;
+        pop.additive = YES; // on top of the item's own transform
+        [icon.layer addAnimation:pop forKey:IBPopAnimation];
+        CGFloat away = CGRectGetMidX(IBFrameIn(icon, statusBar)) < width / 2 ? -IBPopKick : IBPopKick;
+        IBPulse(icon.layer, IBPopKickAnimation, @"position.x", @[@0, @(away), @0], YES);
     }
 }
 
@@ -673,7 +836,7 @@ static void IBHookStatusBar(Class cls) {
         if (bar.window != nil) {
             [IBStatusBars addObject:bar];
             IBSetHidden(bar, IBCurrent == IBLevelOpen, NO);
-            IBSpread(bar, NO);
+            IBSpread(bar, NO, IBSettling);
             IBSpreadSoon(bar, NO);
         }
     }), NULL);
@@ -729,22 +892,25 @@ static uint64_t IBSettled = IBLevelIdle; // the level and place apps were told
 static uint64_t IBSeen = IBLevelIdle;    // and those now
 static uint64_t IBSent = IBLevelIdle;
 static NSUInteger IBChanges = 0;
+static uint64_t IBPulled = 0;  // how far a finger has pulled the island, packed
 static BOOL IBStretched = NO;  // drawn bigger for a press
-static BOOL IBPressedNow = NO; // and apps were told it is pressed
 static NSUInteger IBLooks = 0;
 static BOOL IBUpdatePending = NO;
 
 static void IBSend(void) {
-    uint64_t state = IBSettled | (IBPressedNow ? IBPressedFlag : 0);
+    uint64_t state = IBSettled | IBPulled;
     if (state == IBSent) {
         return;
     }
+    BOOL pullOnly = ((state ^ IBSent) & ~IBPullMask) == 0;
     IBSent = state;
     notify_set_state(IBPublishToken, state);
     notify_post(IBNotification);
-    CGRect island = IBUnpackIsland(state);
-    os_log(IBLog(), "island level = %llu, pressed = %d, split = %d, x = %.0f to %.0f", state & (IBPressedFlag - 1),
-           IBPressedNow, (state & IBSplitFlag) != 0, CGRectGetMinX(island), CGRectGetMaxX(island));
+    if (!pullOnly) {
+        CGRect island = IBUnpackIsland(state);
+        os_log(IBLog(), "island level = %llu, split = %d, x = %.0f to %.0f", state & IBLevelMask,
+               (state & IBSplitFlag) != 0, CGRectGetMinX(island), CGRectGetMaxX(island));
+    }
 }
 
 static void IBSettle(uint64_t state) {
@@ -761,7 +927,7 @@ static void IBIslandIs(uint64_t state) {
     }
     IBSeen = state;
     NSUInteger change = ++IBChanges;
-    uint64_t level = state & (IBPressedFlag - 1), settled = IBSettled & (IBPressedFlag - 1);
+    uint64_t level = state & IBLevelMask, settled = IBSettled & IBLevelMask;
     if (level > settled || (level == settled && (state & ~IBSettled & IBSplitFlag) != 0)) {
         IBSettle(state);
     } else if (state != IBSettled) {
@@ -859,10 +1025,15 @@ static const CGFloat IBStiffness = 420;
 static const CGFloat IBPressDamping = 22;
 static const CGFloat IBReleaseDamping = 14; // lower bounces more
 static const NSTimeInterval IBShortestPress = 0.12; // so a quick tap shows
-static const NSTimeInterval IBPressNotice = 0.1;    // the icons move if held longer
-static const CGFloat IBSwipeSlop = 12;              // moving this far is a swipe
+static const CGFloat IBPullSlack = 3;               // moves shorter than this don't pull
+static const CGFloat IBPullEase = 0.8;              // how readily the island gives to a pull
+static const CGFloat IBFarEdge = 0.3;               // share of a sideways pull its far edge moves
+static const CGFloat IBDownGrow = 0.6;              // share of a pull down it grows taller by
+static const CGFloat IBDownWiden = 0.8;             // and wider, so what it shows keeps its shape
+static const NSTimeInterval IBPullDuration = 0.08;  // to catch up with the finger
 
 static UIWindow *IBPressedWindow;
+static CGRect IBPressedRect; // the island, in its window's layer
 static CFTimeInterval IBPressBegan;
 static NSUInteger IBPressCount;
 
@@ -878,39 +1049,73 @@ static void IBSpring(CALayer *layer, CATransform3D transform, CGFloat damping) {
     layer.sublayerTransform = transform;
 }
 
+// The island window drawn bigger about the island, and pulled after the finger:
+// sideways, the edge pulled toward goes the whole way and the far one part of
+// it; down, it grows a little, the top staying where it is.
+static CATransform3D IBIslandTransform(CALayer *layer, CGRect island, CGFloat pullX, CGFloat pullY) {
+    CGFloat width = CGRectGetWidth(island), height = CGRectGetHeight(island);
+    CGFloat wider = fabs(pullX) * (1 - IBFarEdge) + pullY * IBDownWiden, taller = pullY * IBDownGrow;
+    CGFloat sx = 1 + MIN(IBStretchWidth / width, 0.1) + wider / width;
+    CGFloat sy = 1 + MIN(IBStretchHeight / height, 0.12) + taller / height;
+    // A sublayerTransform scales about the anchor point; move it back so the
+    // island's center stays put, then over and down with the pull.
+    CGRect bounds = layer.bounds;
+    CGFloat anchorX = CGRectGetMinX(bounds) + layer.anchorPoint.x * CGRectGetWidth(bounds);
+    CGFloat anchorY = CGRectGetMinY(bounds) + layer.anchorPoint.y * CGRectGetHeight(bounds);
+    return CATransform3DConcat(
+        CATransform3DMakeScale(sx, sy, 1),
+        CATransform3DMakeTranslation((sx - 1) * (anchorX - CGRectGetMidX(island)) + pullX * (1 + IBFarEdge) / 2,
+                                     (sy - 1) * (anchorY - CGRectGetMidY(island)) + taller / 2, 0));
+}
+
 static void IBPress(UIView *island) {
     static UIImpactFeedbackGenerator *haptic;
     if (haptic == nil) {
-        haptic = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+        haptic = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
     }
     [haptic impactOccurred];
+    notify_post(IBPopNotification); // the status bar items pop
 
     // Stretch the whole island window around the island, so that everything
     // drawing it, fill and content alike, moves together.
     CALayer *layer = island.window.layer;
-    CGRect rect = [island.layer convertRect:island.layer.bounds toLayer:layer];
-    CGFloat sx = 1 + MIN(IBStretchWidth / CGRectGetWidth(rect), 0.1);
-    CGFloat sy = 1 + MIN(IBStretchHeight / CGRectGetHeight(rect), 0.12);
-    // A sublayerTransform scales about the anchor point; move it back so the
-    // island's center stays put.
-    CGRect bounds = layer.bounds;
-    CGFloat anchorX = CGRectGetMinX(bounds) + layer.anchorPoint.x * CGRectGetWidth(bounds);
-    CGFloat anchorY = CGRectGetMinY(bounds) + layer.anchorPoint.y * CGRectGetHeight(bounds);
-    CATransform3D stretch = CATransform3DConcat(
-        CATransform3DMakeScale(sx, sy, 1),
-        CATransform3DMakeTranslation((sx - 1) * (anchorX - CGRectGetMidX(rect)), (sy - 1) * (anchorY - CGRectGetMidY(rect)), 0));
-
+    IBPressedRect = [island.layer convertRect:island.layer.bounds toLayer:layer];
     IBPressedWindow = island.window;
     IBPressBegan = CACurrentMediaTime();
-    NSUInteger count = ++IBPressCount;
+    IBPressCount++;
     IBStretched = YES;
-    IBSpring(layer, stretch, IBPressDamping);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(IBPressNotice * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (count == IBPressCount && IBPressedWindow != nil) {
-            IBPressedNow = YES;
-            IBSend();
-        }
-    });
+    IBPulled = 0;
+    IBSend();
+    IBSpring(layer, IBIslandTransform(layer, IBPressedRect, 0, 0), IBPressDamping);
+}
+
+// A rubber band: gives to the finger at first, then ever more reluctantly.
+static CGFloat IBRubber(CGFloat distance, CGFloat most) {
+    CGFloat over = MAX(fabs(distance) - IBPullSlack, 0);
+    return copysign(most * (1 - 1 / (over * IBPullEase / most + 1)), distance);
+}
+
+// The pressed island follows the finger, and so do the status bars.
+static void IBPull(CGFloat dx, CGFloat dy) {
+    UIWindow *window = IBPressedWindow;
+    if (window == nil) {
+        return;
+    }
+    uint64_t pull = IBPackPull(IBRubber(dx, IBMostPullX), IBRubber(MAX(dy, 0), IBMostPullY));
+    if (pull == IBPulled) {
+        return;
+    }
+    IBPulled = pull;
+    CALayer *layer = window.layer;
+    CATransform3D transform = IBIslandTransform(layer, IBPressedRect, IBUnpackPullX(pull), IBUnpackPullY(pull));
+    CABasicAnimation *follow = [CABasicAnimation animationWithKeyPath:@"sublayerTransform"];
+    follow.fromValue = [NSValue valueWithCATransform3D:(layer.presentationLayer ?: layer).sublayerTransform];
+    follow.toValue = [NSValue valueWithCATransform3D:transform];
+    follow.duration = IBPullDuration;
+    follow.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+    [layer addAnimation:follow forKey:@"island14.press"];
+    layer.sublayerTransform = transform;
+    IBSend();
 }
 
 static void IBUpdateIslandSoon(void);
@@ -928,7 +1133,7 @@ static void IBRelease(void) {
         if (count == IBPressCount) {
             IBSpring(window.layer, CATransform3DIdentity, IBReleaseDamping);
             IBStretched = NO;
-            IBPressedNow = NO;
+            IBPulled = 0;
             IBSend();
             IBUpdateIslandSoon();
         }
@@ -966,15 +1171,13 @@ static void IBTouchesBegan(UIGestureRecognizer *self, SEL _cmd, NSSet<UITouch *>
     }
 }
 
-// A swipe across the island is not a press.
+// Dragging the pressed island pulls it.
 static void IBTouchesMoved(UIGestureRecognizer *self, SEL _cmd, NSSet<UITouch *> *touches, UIEvent *event) {
     IBOriginalTouchesMoved(self, _cmd, touches, event);
     UITouch *touch = IBTouch;
     if (touch != nil && [touches containsObject:touch]) {
         CGPoint point = [touch locationInView:self.view];
-        if (hypot(point.x - IBTouchStart.x, point.y - IBTouchStart.y) > IBSwipeSlop) {
-            IBRelease();
-        }
+        IBPull(point.x - IBTouchStart.x, point.y - IBTouchStart.y);
     }
 }
 
@@ -1063,9 +1266,9 @@ static void IBUpdateIsland(void) {
     for (UIView *container in IBContainers.allObjects) {
         level = MAX(level, IBContainerLevel(container));
     }
-    BOOL opened = level == IBLevelOpen && (IBSeen & (IBPressedFlag - 1)) != IBLevelOpen;
+    BOOL opened = level == IBLevelOpen && (IBSeen & IBLevelMask) != IBLevelOpen;
     // A press stretches the island, so its place is read only untouched.
-    uint64_t place = IBSeen & ~(IBSplitFlag - 1);
+    uint64_t place = IBSeen & ~IBLevelMask;
     if (!IBStretched) {
         BOOL split = NO;
         place = IBPackIsland(IBIslandPlace(&split));
@@ -1174,6 +1377,14 @@ __attribute__((constructor)) static void IBInitialize(void) {
         IBInSpringBoard = [NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"];
         notify_register_dispatch(IBNotification, &IBListenToken, dispatch_get_main_queue(), ^(int token) {
             IBArrange(YES);
+        });
+        static int popToken;
+        notify_register_dispatch(IBPopNotification, &popToken, dispatch_get_main_queue(), ^(int token) {
+            for (UIView *bar in IBStatusBars.allObjects) {
+                if (IBMayAnimate(bar)) {
+                    IBPop(bar);
+                }
+            }
         });
         // An app loses its animations while away, offsets included.
         for (NSNotificationName name in @[UIApplicationWillEnterForegroundNotification, UIApplicationDidBecomeActiveNotification]) {
