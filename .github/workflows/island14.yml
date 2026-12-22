@@ -5,6 +5,18 @@ on:
     paths: [.github/workflows/island14.yml]
 jobs:
   probe:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
-      - run: xcodebuild -version && xcrun simctl list runtimes
+      - run: |
+          if command -v xcodebuild >/dev/null; then
+            xcodebuild -version
+            xcrun --sdk iphoneos --show-sdk-version
+            printf 'int x;\n' > x.c
+            xcrun --sdk iphoneos clang -arch arm64 -arch arm64e -miphoneos-version-min=16.0 -dynamiclib x.c -o x.dylib
+            lipo -info x.dylib
+            otool -hv -arch arm64e x.dylib
+          fi
