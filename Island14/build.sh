@@ -19,7 +19,7 @@ for arch in arm64 arm64e; do
         -c Sources/Tweak.m -o "$work/$arch.o"
     "$TOOLCHAIN/ld" -dynamic -dylib -arch "$arch" -platform_version ios 16.0 16.5 -syslibroot "$SDK" \
         -install_name /Library/MobileSubstrate/DynamicLibraries/Island14.dylib \
-        -framework Foundation -framework UIKit -framework QuartzCore -lobjc -lSystem \
+        -framework Foundation -framework UIKit -framework QuartzCore -framework CoreGraphics -lobjc -lSystem \
         -o "$work/$arch.dylib" "$work/$arch.o"
 done
 "$TOOLCHAIN/lipo" -create "$work/arm64.dylib" "$work/arm64e.dylib" -output "$libraries/Island14.dylib"
