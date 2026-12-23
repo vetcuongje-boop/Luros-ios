@@ -895,7 +895,7 @@ static void IBFollowStep(CADisplayLink *link) {
 }
 
 static void IBFollowDodge(void) {
-    if (IBOff || IBNewFeaturesOff() || !IBSettingBool(kIBStateAnim)) {
+    if (IBNewFeaturesOff() || !IBSettingBool(kIBStateAnim)) {
         return;
     }
     IBFollowingUntil = CACurrentMediaTime() + 0.7;
@@ -1254,7 +1254,7 @@ static IBLevel IBContainerLevel(UIView *container) {
 static CGRect IBScalePlace(CGRect rect) {
     CGFloat scale = IBIslandScale();
     CGPoint shift = IBIslandShift();
-    if (IBOff || IBLandscape || (scale == 1 && shift.x == 0 && shift.y == 0)) {
+    if (IBNewFeaturesOff() || IBIsLandscape() || (scale == 1 && shift.x == 0 && shift.y == 0)) {
         return rect;
     }
     CGFloat w = CGRectGetWidth(rect) * scale, h = CGRectGetHeight(rect) * scale;
