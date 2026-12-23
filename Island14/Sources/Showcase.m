@@ -239,7 +239,7 @@ static CGRect IBBaseIsland(void) {
     return CGRectMake(centerX - width / 2, IBStockTop + shift.y, width, height);
 }
 
-static void IBPublishState(IBShowLevel level, BOOL split, CGRect island) {
+static void IBPublishState(uint64_t level, BOOL split, CGRect island) {
     uint64_t state = (uint64_t)level;
     if (split) {
         state |= 1 << 2; // IBSplitFlag
@@ -400,9 +400,9 @@ static void IBStep(CADisplayLink *link) {
     // island; pass the shape we are drawing so they dodge it frame by frame,
     // never moving back into the island's space while it is wider than stock.
     BOOL wide = pill.size.width > W * 1.28 || pill.size.height > H * 1.45;
-    IBShowLevel level = wide ? IBShowLevelOpen
+    uint64_t level = wide ? 2
                        : (f.content == IBShowContentIdleDot || f.content == IBShowContentNone)
-                             ? IBShowLevelIdle : IBShowLevelCompact;
+                             ? 0 : 1;
     CGRect area = wide || hasCompanion ? CGRectUnion(pill, base) : pill;
     if (hasCompanion) {
         area = CGRectUnion(area, companion);
