@@ -442,8 +442,10 @@ static void IBKeyLineMode(UIView *self, SEL _cmd, NSInteger mode) {
 
 // The liquid effect that merges and splits the island's shapes; on a notch it
 // shows as black blobs, such as when an app playing video is swiped away.
+static NSUInteger IBGooAsked = 0; // for the report
 static void (*IBOriginalSetBlob)(id self, SEL _cmd, BOOL enabled);
 static void IBSetBlob(id self, SEL _cmd, BOOL enabled) {
+    IBGooAsked += enabled;
     IBOriginalSetBlob(self, _cmd, enabled && !IBSettingBool(kIBNoGoo));
 }
 
@@ -575,6 +577,10 @@ void IBReportExtras(NSMutableString *report) {
     [report appendFormat:@"Tính năng mới tự tắt: %@\n", IBOff ? @"có" : @"không"];
     [report appendString:IBHookReport ?: @""];
     [report appendFormat:@"Khoá Face ID: %@\n", IBLockFile ?: @"chưa thấy"];
+    [report appendFormat:@"Cửa sổ island: %lu (%@), màn che: %lu, banner: %lu, iOS muốn hiệu ứng lỏng: %lu lần\n",
+                         (unsigned long)IBApertureWindows.allObjects.count, IBHidden ? @"đang ẩn" : @"đang hiện",
+                         (unsigned long)IBCurtains.allObjects.count, (unsigned long)IBBanners.allObjects.count,
+                         (unsigned long)IBGooAsked];
     IBReportOverlays(report);
 }
 

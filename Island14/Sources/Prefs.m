@@ -567,7 +567,15 @@ static void IBRespring(void) {
     [self reloadSpecifiers];
 }
 
+// SpringBoard writes it anew first, so it has what happened since it started.
 - (void)copyReport {
+    notify_post(IB_REPORT_NOTIFICATION);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{
+        [self copyWrittenReport];
+    });
+}
+
+- (void)copyWrittenReport {
     NSString *report = [NSString stringWithContentsOfFile:@"/var/mobile/Documents/Island14.txt"
                                                  encoding:NSUTF8StringEncoding
                                                     error:NULL];

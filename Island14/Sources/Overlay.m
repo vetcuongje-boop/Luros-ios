@@ -22,6 +22,7 @@ static BOOL IBTorchOn = NO;
 static CGFloat IBTorchLevel = 0; // 0 to 1
 static BOOL IBSensorActive = NO; // camera or mic
 static BOOL IBSensorMic = NO;
+static NSUInteger IBTorchNews = 0, IBSensorNews = 0, IBBatteryNews = 0; // for the report
 
 static void IBTouchFeedback(void) {
     if (!IBSettingBool(kIBHaptic)) {
@@ -653,6 +654,7 @@ CGRect IBOverlayRect(NSInteger *level, BOOL *split) {
 
 - (void)flashlightLevelDidChange:(NSUInteger)level {
     dispatch_async(dispatch_get_main_queue(), ^{
+        IBTorchNews++;
         BOOL on = level > 0;
         // A change under a finger in the open panel is the panel's own.
         if (on && !(IBOpen == IBPanelFlashlight && IBTorchOn)) {
@@ -689,6 +691,7 @@ static uintptr_t (*IBOriginalIndicatorVisible)(id self, SEL _cmd, BOOL visible);
 static uintptr_t IBIndicatorVisible(id self, SEL _cmd, BOOL visible) {
     uintptr_t result = IBOriginalIndicatorVisible(self, _cmd, visible);
     IBSensorActive = visible;
+    IBSensorNews += visible;
     IBUpdateOverlays();
     IBCheckHidden();
     return result;
@@ -775,6 +778,8 @@ static BOOL IBMayShowBattery(id item) {
 
 static void (*IBOriginalActivateAlert)(id self, SEL _cmd, id item);
 static void IBActivateAlert(id self, SEL _cmd, id item) {
+    Class low = objc_getClass("SBLowPowerAlertItem");
+    IBBatteryNews += low != Nil && [item isKindOfClass:low];
     if (IBMayShowBattery(item)) {
         IBShowBattery(item);
         return;
@@ -813,4 +818,7 @@ void IBReportOverlays(NSMutableString *report) {
     Class alert = objc_getClass("SBLowPowerAlertItem");
     BOOL native = [alert instancesRespondToSelector:NSSelectorFromString(@"_createSystemApertureElement")];
     [report appendFormat:@"Pin yếu: %@\n", native ? @"iOS tự hiện trên island" : @"tweak vẽ"];
+    [report appendFormat:@"Đã nghe: đèn pin %lu lần (đang %@, %ld%%), mic/camera %lu lần, pin yếu %lu lần\n",
+                         (unsigned long)IBTorchNews, IBTorchOn ? @"bật" : @"tắt", lround(IBTorchLevel * 100),
+                         (unsigned long)IBSensorNews, (unsigned long)IBBatteryNews];
 }

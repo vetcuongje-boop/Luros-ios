@@ -7,6 +7,7 @@
 
 #define IB_DOMAIN CFSTR("com.vetcuongje.island14")
 #define IB_PREFS_NOTIFICATION "com.vetcuongje.island14/prefs"
+#define IB_REPORT_NOTIFICATION "com.vetcuongje.island14/report" // write it anew
 // {"pending": launches not yet proven stable, "tripped": the newer features are
 // off after a crash}
 #define IB_GUARD_PATH @"/var/mobile/Library/Preferences/com.vetcuongje.island14.guard.plist"

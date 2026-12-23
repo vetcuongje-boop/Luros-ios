@@ -1798,6 +1798,11 @@ __attribute__((constructor)) static void IBInitialize(void) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
                 IBWriteReport();
             });
+            // Settings asks for it again when copying it.
+            static int reportToken;
+            notify_register_dispatch(IB_REPORT_NOTIFICATION, &reportToken, dispatch_get_main_queue(), ^(int token) {
+                IBWriteReport();
+            });
         }
     }
 }
