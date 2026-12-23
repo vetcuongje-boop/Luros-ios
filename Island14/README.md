@@ -143,8 +143,8 @@ Island14 để xem trong Cài đặt lẫn chạy trên island thật (Cài đ�
 
 Chọn gói đúng với jailbreak đang dùng:
 
-- **RootHide**: [com.vetcuongje.island14_3.3_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_3.3_iphoneos-arm64e.deb)
-- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_3.3_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_3.3_iphoneos-arm64.deb)
+- **RootHide**: [com.vetcuongje.island14_3.4_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.4_iphoneos-arm64e.deb)
+- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_3.4_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.4_iphoneos-arm64.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài (cài đè lên 2.1 được, Sileo tự cài thêm
