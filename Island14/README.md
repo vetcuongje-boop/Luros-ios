@@ -67,7 +67,8 @@ ngay trong Sileo.
 
 ## Nhờ anh em test
 
-Bản 2.1 **chưa chạy thử trên máy thật**. Cài xong thử giúp:
+Bản 2.1 đã chạy trên một máy thật: cài thì có island như VisibleIsland, gỡ thì
+island tự tắt. Cài xong thử giúp:
 
 1. Respring có lên được không (vào safe mode thì gỡ, respring rồi báo lại).
 2. Bật hẹn giờ, mở nhạc rồi ra Màn hình chính: island có hiện không. Chưa có thì
@@ -82,7 +83,6 @@ Phân tích & Cải tiến → Dữ liệu phân tích).
 
 ## Lưu ý
 
-- Bản 2.1 chưa được chạy thử trên máy thật.
 - Hai sửa cho quay màn hình viết theo mã iOS 17.6 và 18.2; với iOS 16 thì chưa xem
   được mã nên có thể chưa ăn. Vòng vẫn kẹt thì khoá rồi mở máy.
 - Hiện 3 hoạt động cùng lúc như iPhone 18 Pro thì iOS 16–18 không làm được.
