@@ -6,7 +6,7 @@ on:
     branches: [arena/2ff97284-luros-ios]
     paths:
       - Island14/Sources/**
-      - Island14/Island14.plist
+      - Island14/*.plist
       - Island14/control
       - Island14/build.sh
       - .github/workflows/island14.yml
