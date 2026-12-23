@@ -27,3 +27,16 @@ typedef NS_ENUM(NSInteger, IBShowContent) {
 // scale is the island's width / IBStockWidth, so Settings' smaller preview can
 // use the very same drawing. time drives the waveforms and the play/pause icon.
 void IBShowDrawContent(CGContextRef context, CGRect rect, IBShowContent content, CFTimeInterval time, CGFloat scale);
+
+// The dot inside a split companion circle, the small orange mic dot, and the
+// Do Not Disturb card that slides down with the island.
+typedef NS_ENUM(NSInteger, IBShowCompanion) {
+    IBShowCompanionNone = 0,
+    IBShowCompanionRed,
+    IBShowCompanionGreen,
+    IBShowCompanionBlue,
+};
+
+void IBShowDrawShape(CGContextRef context, CGRect pill, CGRect companion,
+                     IBShowCompanion companionKind, BOOL hasCompanion,
+                     BOOL orangeDot, BOOL dndBanner, CGFloat scale, UIColor *fill);

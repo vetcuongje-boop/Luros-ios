@@ -28,13 +28,6 @@ typedef NS_ENUM(NSInteger, IBShowShape) {
     IBShapePill,    // small compact icon
 };
 
-typedef NS_ENUM(NSInteger, IBShowCompanion) {
-    IBCompanionNone = 0,
-    IBCompanionRed,
-    IBCompanionGreen,
-    IBCompanionBlue,
-};
-
 typedef NS_ENUM(uint64_t, IBShowLevel) {
     IBShowLevelIdle = 0,
     IBShowLevelCompact = 1,
@@ -179,48 +172,9 @@ static const IBShow IBShowSequenceOrder[] = {
 }
 
 - (void)drawRect:(CGRect)rect {
-    CGContextRef context = UIGraphicsGetCurrentContext();
-    if (context == NULL) {
-        return;
-    }
-    CGFloat scale = self.scale > 0 ? self.scale : 1;
-    UIColor *black = IBIslandColor() ?: UIColor.blackColor;
-    CGFloat opacity = IBIslandOpacity();
-    UIColor *fill = [black colorWithAlphaComponent:opacity];
-
-    IBShowFillRound(context, self.pill, self.pill.size.height / 2, fill);
-    if (self.hasCompanion) {
-        IBShowFillRound(context, self.companion, self.companion.size.height / 2, fill);
-        UIColor *dot = self.companionKind == IBCompanionGreen ? IBShowGreen()
-                     : self.companionKind == IBCompanionBlue ? IBShowRGB(41, 151, 255)
-                                                             : IBShowRed();
-        CGFloat r = 4.8 * scale;
-        IBShowFillRound(context, CGRectMake(CGRectGetMidX(self.companion) - r,
-                                            CGRectGetMidY(self.companion) - r, 2 * r, 2 * r), r, dot);
-    }
-    if (self.orangeDot) {
-        CGFloat x = (self.hasCompanion ? CGRectGetMaxX(self.companion) : CGRectGetMaxX(self.pill)) + 12 * scale;
-        IBShowOrangeDot(context, x, CGRectGetMidY(self.pill), scale);
-    }
-    if (self.dndBanner) {
-        // The Do Not Disturb card that slides down with the island in the video.
-        CGFloat w = 270 * scale, h = 66 * scale;
-        CGRect card = CGRectMake(CGRectGetMidX(self.pill) - w / 2, CGRectGetMaxY(self.pill) + 16 * scale, w, h);
-        IBShowFillRound(context, card, 22 * scale, IBShowRGB(110, 118, 132));
-        IBShowSymbol(@"moon.fill", UIColor.whiteColor,
-                     CGRectMake(card.origin.x + 20 * scale, card.origin.y + 17 * scale, 26 * scale, 26 * scale));
-        IBShowText(@"Do Not Disturb", IBShowWhite(), 16 * scale, UIFontWeightSemibold,
-                   card.origin.x + 56 * scale, card.origin.y + 21 * scale, NO);
-        IBShowText(@"Send notifications", IBShowRGB(220, 224, 232), 12 * scale, UIFontWeightRegular,
-                   card.origin.x + 56 * scale, card.origin.y + 42 * scale, NO);
-        IBShowFillRound(context, CGRectMake(CGRectGetMaxX(card) - 38 * scale,
-                                            card.origin.y + card.size.height / 2 - 15 * scale,
-                                            30 * scale, 30 * scale), 15 * scale,
-                        IBShowRGB(150, 158, 172));
-        IBShowSymbol(@"ellipsis", IBShowWhite(),
-                     CGRectMake(CGRectGetMaxX(card) - 34 * scale,
-                                card.origin.y + card.size.height / 2 - 9 * scale, 22 * scale, 18 * scale));
-    }
+    UIColor *fill = [IBIslandColor() ?: UIColor.blackColor colorWithAlphaComponent:IBIslandOpacity()];
+    IBShowDrawShape(UIGraphicsGetCurrentContext(), self.pill, self.companion, self.companionKind,
+                    self.hasCompanion, self.orangeDot, self.dndBanner, self.scale, fill);
 }
 
 @end

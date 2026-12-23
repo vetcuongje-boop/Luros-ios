@@ -454,3 +454,47 @@ void IBShowDrawContent(CGContextRef context, CGRect rect, IBShowContent content,
     }
 }
 
+
+#pragma mark - The island's shape and companion dots
+
+void IBShowDrawShape(CGContextRef context, CGRect pill, CGRect companion,
+                     IBShowCompanion companionKind, BOOL hasCompanion,
+                     BOOL orangeDot, BOOL dndBanner, CGFloat scale, UIColor *fill) {
+    if (context == NULL) {
+        return;
+    }
+    CGFloat s = scale > 0 ? scale : 1;
+    IBShowFillRound(context, pill, pill.size.height / 2, fill);
+    if (hasCompanion) {
+        IBShowFillRound(context, companion, companion.size.height / 2, fill);
+        UIColor *dot = companionKind == IBCompanionGreen ? IBShowGreen()
+                     : companionKind == IBCompanionBlue ? IBShowRGB(41, 151, 255)
+                                                        : IBShowRed();
+        CGFloat r = 4.8 * s;
+        IBShowFillRound(context, CGRectMake(CGRectGetMidX(companion) - r,
+                                            CGRectGetMidY(companion) - r, 2 * r, 2 * r), r, dot);
+    }
+    if (orangeDot) {
+        CGFloat x = (hasCompanion ? CGRectGetMaxX(companion) : CGRectGetMaxX(pill)) + 12 * s;
+        IBShowOrangeDot(context, x, CGRectGetMidY(pill), s);
+    }
+    if (dndBanner) {
+        // The Do Not Disturb card that slides down with the island in the video.
+        CGFloat w = 270 * s, h = 66 * s;
+        CGRect card = CGRectMake(CGRectGetMidX(pill) - w / 2, CGRectGetMaxY(pill) + 16 * s, w, h);
+        IBShowFillRound(context, card, 22 * s, IBShowRGB(110, 118, 132));
+        IBShowSymbol(@"moon.fill", UIColor.whiteColor,
+                     CGRectMake(card.origin.x + 20 * s, card.origin.y + 17 * s, 26 * s, 26 * s));
+        IBShowText(@"Do Not Disturb", IBShowWhite(), 16 * s, UIFontWeightSemibold,
+                   card.origin.x + 56 * s, card.origin.y + 21 * s, NO);
+        IBShowText(@"Send notifications", IBShowRGB(220, 224, 232), 12 * s, UIFontWeightRegular,
+                   card.origin.x + 56 * s, card.origin.y + 42 * s, NO);
+        IBShowFillRound(context, CGRectMake(CGRectGetMaxX(card) - 38 * s,
+                                            card.origin.y + card.size.height / 2 - 15 * s,
+                                            30 * s, 30 * s), 15 * s,
+                        IBShowRGB(150, 158, 172));
+        IBShowSymbol(@"ellipsis", IBShowWhite(),
+                     CGRectMake(CGRectGetMaxX(card) - 34 * s,
+                                card.origin.y + card.size.height / 2 - 9 * s, 22 * s, 18 * s));
+    }
+}
