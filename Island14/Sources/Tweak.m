@@ -32,10 +32,11 @@
 // STUIStatusBar in SpringBoard since iOS 17. Only the Objective-C runtime is
 // used, so nothing links Substrate.
 //
-// What Settings changes about the island, and what the tweak draws itself, are
-// in Extras.m and Overlay.m.
+// What Settings changes about the island is in Extras.m, the rainbow ring and
+// its demo in Rainbow.m, and the camera and mic dot in Dot.m.
 #import "Extras.h"
 #import "Keys.h"
+#import "Recorders.h"
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
@@ -1017,7 +1018,8 @@ static const NSTimeInterval IBLongestHold = 20; // for Control Center
 
 // iOS draws the bare island over the region it takes the camera and sensors to
 // be, and everything compact wraps around that. The iPhone 18 Pro's region is
-// about three quarters as wide as the 14 Pro's: the default in Settings.
+// narrower than the 14 Pro's, about four fifths of it by estimate: the default in
+// Settings.
 static CGFloat IBBareWidth = 125; // of the island, as iOS lays it out
 
 static CGSize (*IBOriginalSensorRegionSize)(id self, SEL _cmd);
@@ -1214,11 +1216,6 @@ BOOL IBIslandHasContent(void) {
     return NO;
 }
 
-CGRect IBIslandShownRect(void) {
-    BOOL split = NO;
-    return IBIslandPlace(&split, NULL);
-}
-
 // The closed island at a point of its window, with room for a fingertip. The
 // open island is left alone: its buttons are not the island's press.
 static UIView *IBIslandAt(UIWindow *window, CGPoint point) {
@@ -1413,6 +1410,30 @@ static void IBPress(UIView *island) {
     IBFollowPress(IBPressCount);
 }
 
+// For the demo: presses the closed island as a tap would, no finger to lift.
+void IBDemoSwell(void) {
+    if (IBTouch != nil || IBPressedWindow != nil) {
+        return;
+    }
+    UIView *chosen = nil;
+    for (UIView *container in IBContainers.allObjects) {
+        CGSize size = container.bounds.size;
+        if (container.window != IBIslandWindow() || size.width < 20 || size.height < 20 ||
+            size.height > IBClosedMaxHeight || IBIsOpenSize(size)) {
+            continue;
+        }
+        if (chosen == nil || (IBIsShown(container) && !IBIsShown(chosen))) {
+            chosen = container;
+        }
+    }
+    if (chosen == nil || !IBIsShown(chosen)) { // while empty, the curtain draws it
+        chosen = IBIslandCurtain() ?: chosen;
+    }
+    if (chosen != nil) {
+        IBPress(chosen); // IBWatchPress lets go of it
+    }
+}
+
 // A rubber band: gives to the finger at first, then ever more reluctantly.
 static CGFloat IBRubber(CGFloat distance, CGFloat most) {
     CGFloat over = MAX(fabs(distance) - IBPullSlack, 0);
@@ -1550,19 +1571,10 @@ static void IBUpdateIsland(void) {
         place |= split ? IBSplitFlag : 0;
     }
     IBCheckHidden();
-    IBOverlaysFollowIsland();
+    IBRainbowSoon(); // shapes may have come or gone
     BOOL icons = IBSettingBool(kIBIcons);
     BOOL elsewhere = IBIslandIsHidden() || IBSettingBool(kIBBelowNotch);
     uint64_t told = !icons || elsewhere ? IBLevelIdle : level | place;
-    NSInteger over = 0;
-    BOOL beside = NO;
-    CGRect overlay = IBOverlayRect(&over, &beside);
-    if (icons && !CGRectIsNull(overlay) && !IBSettingBool(kIBBelowNotch)) {
-        CGRect island = IBUnpackIsland(told);
-        uint64_t most = MAX(told & IBLevelMask, over > 1 ? IBLevelOpen : IBLevelCompact);
-        CGRect both = CGRectIsEmpty(island) || most == IBLevelOpen ? overlay : CGRectUnion(island, overlay);
-        told = most | IBPackIsland(both) | (told & IBSplitFlag) | (beside ? IBSplitFlag : 0);
-    }
     IBIslandIs(told);
     // A long press opened it; don't keep the big island stretched.
     if (opened) {
@@ -1689,12 +1701,46 @@ static void IBEndRecording(NSString *session, NSTimeInterval delay) {
     });
 }
 
+// What the report says of ReplayKitAngel, which tells it by notify state.
+typedef NS_OPTIONS(uint64_t, IBAngel) {
+    IBAngelLoaded = 1 << 0,
+    IBAngelManager = 1 << 1,
+    IBAngelPause = 1 << 2,
+    IBAngelResume = 1 << 3,
+    IBAngelSaved = 1 << 4,
+    IBAngelStopped = 1 << 5,
+    IBAngelStop = 1 << 6,
+};
+
+static void IBTellSpringBoard(uint64_t angel) {
+    static int token = NOTIFY_TOKEN_INVALID; // kept registered, to keep the state
+    if (token != NOTIFY_TOKEN_INVALID || notify_register_check(IB_ANGEL_NOTIFICATION, &token) == NOTIFY_STATUS_OK) {
+        notify_set_state(token, angel);
+    }
+}
+
 static void IBHookRecording(void) {
+    uint64_t found = IBAngelLoaded;
     Class angel = objc_getClass("RPAngelConnectionManager");
     if (angel == Nil) {
         os_log_error(IBLog(), "no RPAngelConnectionManager on this iOS");
+        IBTellSpringBoard(found);
         return;
     }
+    found |= IBAngelManager;
+    NSDictionary *selectors = @{
+        @"pauseCurrentSystemSession" : @(IBAngelPause),
+        @"resumeCurrentSystemSession" : @(IBAngelResume),
+        @"showSavedToPhotosBannerWithPhotosURL:identifier:sessionID:completionHandler:" : @(IBAngelSaved),
+        @"stopRecordingCalled" : @(IBAngelStopped),
+        @"stopCurrentSession" : @(IBAngelStop),
+    };
+    for (NSString *name in selectors) {
+        if ([angel instancesRespondToSelector:NSSelectorFromString(name)]) {
+            found |= [selectors[name] unsignedLongLongValue];
+        }
+    }
+    IBTellSpringBoard(found);
 
     // Keep recording while the island is open, so it goes into the video.
     static BOOL kept; // a pause was kept from happening
@@ -1720,7 +1766,14 @@ static void IBHookRecording(void) {
         ((void (*)(id, SEL, id, id, id, id))originalSaved)(manager, saved, url, identifier, session, done);
         IBEndRecording(session, 10);
     }), &originalSaved);
-    // In case it is never told the video is saved.
+    // In case it is never told the video is saved, however it was stopped.
+    SEL stop = NSSelectorFromString(@"stopCurrentSession");
+    static IMP originalStop;
+    IBHook(angel, stop, imp_implementationWithBlock(^(id manager) {
+        NSString *session = IBRecordingSession();
+        ((void (*)(id, SEL))originalStop)(manager, stop);
+        IBEndRecording(session, 30);
+    }), &originalStop);
     SEL stopped = NSSelectorFromString(@"stopRecordingCalled");
     static IMP originalStopped;
     IBHook(angel, stopped, imp_implementationWithBlock(^(id manager) {
@@ -1728,6 +1781,28 @@ static void IBHookRecording(void) {
         ((void (*)(id, SEL))originalStopped)(manager, stopped);
         IBEndRecording(session, 30);
     }), &originalStopped);
+}
+
+#pragma mark - The recorders, in SpringBoard
+
+static NSMutableString *IBRestarted; // for the report
+
+static void IBRestartRecorders(void) {
+    IBRestarted = [NSMutableString string];
+    IBEndRecorders(^(const char *name, int pid, int error) {
+        [IBRestarted appendFormat:@"%s %d%@; ", name, pid,
+                                  error == 0 ? @"" : [NSString stringWithFormat:@" lỗi %d", error]];
+    });
+}
+
+static NSString *IBAngelReport(void) {
+    int token = NOTIFY_TOKEN_INVALID;
+    uint64_t found = 0;
+    if (notify_register_check(IB_ANGEL_NOTIFICATION, &token) == NOTIFY_STATUS_OK) {
+        notify_get_state(token, &found);
+        notify_cancel(token);
+    }
+    return found == 0 ? @"chưa chạy" : [NSString stringWithFormat:@"%#llx (đủ là 0x7f)", found];
 }
 
 #pragma mark - The report testers send
@@ -1744,6 +1819,8 @@ static void IBWriteReport(void) {
                                                   NSProcessInfo.processInfo.operatingSystemVersionString,
                                                   subtype != NULL ? subtype() : 0];
     IBReportExtras(report);
+    [report appendFormat:@"ReplayKitAngel: %@; khởi động lại lúc mở: %@\n", IBAngelReport(),
+                         IBRestarted.length > 0 ? IBRestarted : @"không có gì đang chạy"];
     [report writeToFile:@"/var/mobile/Documents/Island14.txt" atomically:YES encoding:NSUTF8StringEncoding error:NULL];
 }
 
@@ -1795,6 +1872,12 @@ __attribute__((constructor)) static void IBInitialize(void) {
             IBHookControlCenterBar(objc_getClass("CCUIStatusBar"));
             IBStartExtras();
             IBWatchIsland();
+            // Held so ReplayKitAngel's state outlives it, for the report.
+            static int angelToken;
+            notify_register_check(IB_ANGEL_NOTIFICATION, &angelToken);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                IBRestartRecorders();
+            });
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
                 IBWriteReport();
             });

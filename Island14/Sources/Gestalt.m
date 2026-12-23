@@ -5,6 +5,7 @@
 // screen back as it was before the package. Cache.m does the work.
 #import "Cache.h"
 #import "Keys.h"
+#import "Recorders.h"
 #import <stdio.h>
 
 // Settings' switch for the island, of the user the settings belong to.
@@ -36,6 +37,9 @@ int main(int argc, char *argv[]) {
         NSString *message = nil;
         BOOL done = IBSetIslandCache(on, &message);
         fprintf(done ? stdout : stderr, "Island14: %s\n", message.UTF8String);
+        if (done) {
+            IBEndRecorders(NULL);
+        }
         return done ? 0 : 1;
     }
 }

@@ -5,6 +5,7 @@
 // package does when installed (Cache.m).
 #import "Cache.h"
 #import "Keys.h"
+#import "Rainbow.h"
 #import <UIKit/UIKit.h>
 #import <notify.h>
 #import <objc/message.h>
@@ -56,10 +57,15 @@ typedef NS_ENUM(NSInteger, PSCellType) {
 
 static NSString *const IBChangedNotification = @"IBSettingsChanged"; // within Settings
 
-static id IBRead(NSString *key) {
-    CFPreferencesAppSynchronize(IB_DOMAIN);
+// As this process has it, without asking cfprefsd; only Settings writes these.
+static id IBValue(NSString *key) {
     id value = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, IB_DOMAIN));
     return value ?: IBDefaults()[key];
+}
+
+static id IBRead(NSString *key) {
+    CFPreferencesAppSynchronize(IB_DOMAIN);
+    return IBValue(key);
 }
 
 static void IBWrite(NSString *key, id value) {
@@ -116,20 +122,103 @@ static UIImage *IBSwatch(UIColor *color) {
 
 // This phone's top, with the island as the settings draw it.
 @interface IBPreview : UIView
+- (void)demo;
 @end
 
-@implementation IBPreview
+@implementation IBPreview {
+    CALayer *_around; // the ring's, all but the notch
+    CALayer *_ring;
+    CADisplayLink *_demo; // while it runs
+    CFTimeInterval _demoBegan;
+    int _demoSwells; // felt so far
+}
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         self.backgroundColor = UIColor.clearColor;
         self.contentMode = UIViewContentModeRedraw;
+        _around = [CALayer layer];
+        _ring = IBRainbowLayer();
+        [_around addSublayer:_ring];
+        [self.layer addSublayer:_around];
         [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(setNeedsDisplay)
                                                    name:IBChangedNotification
                                                  object:nil];
+        // Core Animation drops the ring's turning while the app is away.
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(setNeedsDisplay)
+                                                   name:UIApplicationWillEnterForegroundNotification
+                                                 object:nil];
     }
     return self;
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (self.window == nil) {
+        [_demo invalidate];
+        _demo = nil;
+    }
+    [self setNeedsDisplay];
+}
+
+// Swells and runs the ring for a few seconds, as the island does in its demo.
+- (void)demo {
+    [_demo invalidate];
+    _demoBegan = CACurrentMediaTime();
+    _demoSwells = 0;
+    _demo = [CADisplayLink displayLinkWithTarget:self selector:@selector(demoStep)];
+    [_demo addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
+- (void)demoStep {
+    CFTimeInterval time = CACurrentMediaTime() - _demoBegan;
+    if (time >= IBDemoLength) {
+        [_demo invalidate];
+        _demo = nil;
+    } else if (_demoSwells < IBDemoSwells && time >= IBDemoSwellAt(_demoSwells)) {
+        _demoSwells++;
+        if ([IBValue(kIBHaptic) boolValue]) {
+            static UIImpactFeedbackGenerator *haptic;
+            haptic = haptic ?: [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
+            [haptic impactOccurred];
+        }
+    }
+    [self setNeedsDisplay];
+}
+
+// How much bigger the island is drawn now: a quick swell that springs back.
+- (CGFloat)swell {
+    if (_demo == nil) {
+        return 1;
+    }
+    CFTimeInterval time = CACurrentMediaTime() - _demoBegan;
+    for (int i = 0; i < IBDemoSwells; i++) {
+        CFTimeInterval into = time - IBDemoSwellAt(i);
+        if (into > 0 && into < 0.9) {
+            return 1 + 0.22 * exp(-4 * into) * sin(10 * into);
+        }
+    }
+    return 1;
+}
+
+// The ring runs round island, but not over the notch, as on the phone.
+- (void)placeRing:(CGRect)island notch:(CGRect)notch shown:(BOOL)shown {
+    CAShapeLayer *mask = [CAShapeLayer layer];
+    UIBezierPath *path = [UIBezierPath bezierPathWithRect:self.bounds];
+    [path appendPath:[UIBezierPath bezierPathWithRoundedRect:notch
+                                           byRoundingCorners:UIRectCornerBottomLeft | UIRectCornerBottomRight
+                                                 cornerRadii:CGSizeMake(notch.size.height * 2 / 3, notch.size.height * 2 / 3)]];
+    mask.path = path.CGPath;
+    mask.fillRule = kCAFillRuleEvenOdd;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _around.frame = self.bounds;
+    _around.mask = mask;
+    _around.hidden = !shown;
+    [CATransaction commit];
+    IBRainbowPlace(_ring, island, island.size.height / 2);
 }
 
 - (void)drawRect:(CGRect)rect {
@@ -169,20 +258,22 @@ static UIImage *IBSwatch(UIColor *color) {
     [battery drawAtPoint:CGPointMake(CGRectGetMaxX(card) - 36 * s - battery.size.width, top + 15 * s)];
 
     // The island, if on.
-    BOOL belowNotch = [IBRead(kIBBelowNotch) boolValue];
-    CGFloat down = IBShiftDown(belowNotch, [IBRead(kIBOffsetY) doubleValue]);
-    CGFloat across = [IBRead(kIBOffsetX) doubleValue];
-    CGFloat scale = [IBRead(kIBScale) doubleValue] / 100;
-    CGFloat width = IBStockWidth * [IBRead(kIBWidth) doubleValue] / 100 * scale;
+    BOOL belowNotch = [IBValue(kIBBelowNotch) boolValue];
+    CGFloat down = IBShiftDown(belowNotch, [IBValue(kIBOffsetY) doubleValue]);
+    CGFloat across = [IBValue(kIBOffsetX) doubleValue];
+    CGFloat scale = [IBValue(kIBScale) doubleValue] / 100;
+    CGFloat width = IBStockWidth * [IBValue(kIBWidth) doubleValue] / 100 * scale;
     CGFloat height = IBStockHeight * scale;
     CGRect island = CGRectMake(middle + (across - width / 2) * s, top + (IBStockTop + down) * s, width * s, height * s);
-    BOOL on = [IBRead(kIBIsland) boolValue];
+    CGFloat more = [self swell] - 1;
+    island = CGRectInset(island, -more * island.size.width / 2, -more * island.size.height / 2);
+    BOOL on = [IBValue(kIBIsland) boolValue];
     if (on) {
-        UIColor *color = IBColorFrom(IBRead(kIBColor));
+        UIColor *color = IBColorFrom(IBValue(kIBColor));
         UIBezierPath *pill = [UIBezierPath bezierPathWithRoundedRect:island cornerRadius:island.size.height / 2];
-        [[color colorWithAlphaComponent:[IBRead(kIBOpacity) doubleValue] / 100] setFill];
+        [[color colorWithAlphaComponent:[IBValue(kIBOpacity) doubleValue] / 100] setFill];
         [pill fill];
-        if (![IBRead(kIBNoOutline) boolValue]) {
+        if (![IBValue(kIBNoOutline) boolValue]) {
             [[UIColor colorWithWhite:1 alpha:0.35] setStroke];
             pill.lineWidth = 1;
             [pill stroke];
@@ -191,6 +282,7 @@ static UIImage *IBSwatch(UIColor *color) {
 
     // The notch, over the island where they overlap, as the real one is.
     CGRect cut = CGRectMake(middle - notch.width * s / 2, top, notch.width * s, notch.height * s);
+    [self placeRing:island notch:cut shown:on && (_demo != nil || [IBValue(kIBRainbow) boolValue])];
     [UIColor.blackColor setFill];
     [[UIBezierPath bezierPathWithRoundedRect:cut
                            byRoundingCorners:UIRectCornerBottomLeft | UIRectCornerBottomRight
@@ -198,19 +290,16 @@ static UIImage *IBSwatch(UIColor *color) {
     [[UIColor colorWithRed:0.1 green:0.12 blue:0.2 alpha:1] setFill];
     [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(middle + 38 * s, top + 9 * s, 11 * s, 11 * s)] fill];
 
-    if ([IBRead(kIBDotVisible) boolValue]) {
-        CGPoint center = CGPointMake(middle + (across + 31) * s,
-                                     top + MAX(IBStockTop + down + IBStockHeight / 2, notch.height + 8) * s);
-        [UIColor.systemOrangeColor setFill];
-        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - 3.5 * s, center.y - 3.5 * s, 7 * s, 7 * s)] fill];
-        if ([IBRead(kIBDotRing) boolValue]) {
-            UIBezierPath *ring = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - 6 * s, center.y - 6 * s,
-                                                                                   12 * s, 12 * s)];
-            [UIColor.whiteColor setStroke];
-            ring.lineWidth = 1.25 * s;
-            [ring stroke];
-        }
-    }
+    // The mic's dot, below the notch.
+    CGPoint center = CGPointMake(middle + (across + 31) * s,
+                                 top + MAX(IBStockTop + down + IBStockHeight / 2, notch.height + 8) * s);
+    [UIColor.systemOrangeColor setFill];
+    [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - 3.5 * s, center.y - 3.5 * s, 7 * s, 7 * s)] fill];
+    UIBezierPath *ring = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - 6 * s, center.y - 6 * s,
+                                                                           12 * s, 12 * s)];
+    [UIColor.whiteColor setStroke];
+    ring.lineWidth = 1.25 * s;
+    [ring stroke];
 
     CGContextRestoreGState(context);
     [[UIColor colorWithWhite:0 alpha:0.85] setStroke];
@@ -278,6 +367,7 @@ static UIImage *IBSwatch(UIColor *color) {
 
 - (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
     [super refreshCellContentsWithSpecifier:specifier];
+    self.userInteractionEnabled = YES;
     self.textLabel.text = nil;
     _key = [specifier propertyForKey:@"key"];
     _unit = [specifier propertyForKey:@"unit"];
@@ -370,6 +460,8 @@ static void IBRespring(void) {
                                                            cell:PSStaticTextCell
                                                            edit:nil];
     [slider setProperty:IBSliderCell.class forKey:@"cellClass"];
+    // Settings turns off cells without a setter or action, which froze these.
+    [slider setProperty:@YES forKey:@"enabled"];
     [slider setProperty:@84 forKey:@"height"];
     [slider setProperty:title forKey:@"title"];
     [slider setProperty:key forKey:@"key"];
@@ -417,7 +509,9 @@ static void IBRespring(void) {
                                 @"Tắt đi thì iPhone trở lại như chưa cài."]];
     [list addObject:[self toggle:@"Dynamic Island" key:kIBIsland icon:@"capsule.fill" color:black]];
 
-    [list addObject:[self group:@"Hình dáng" footer:@"Đổi độ rộng xong nên Respring. 100% là rộng như iPhone 14 Pro."]];
+    [list addObject:[self group:@"Hình dáng"
+                         footer:@"Đổi độ rộng xong nên Respring. 100% là rộng như iPhone 14 Pro, 80% là ước lượng "
+                                @"island của iPhone 18 Pro."]];
     [list addObject:[self slider:@"Độ rộng" key:kIBWidth from:50 to:120 unit:@"%"]];
     [list addObject:[self slider:@"Kích thước" key:kIBScale from:70 to:140 unit:@"%"]];
     [list addObject:[self slider:@"Độ mờ (độ đậm của island)" key:kIBOpacity from:10 to:100 unit:@"%"]];
@@ -441,27 +535,22 @@ static void IBRespring(void) {
     [list addObject:[self toggle:@"Ẩn khi xoay ngang" key:kIBHideLandscape icon:@"rotate.right.fill"
                            color:UIColor.systemTealColor]];
 
-    [list addObject:[self group:@"Hiệu ứng"
-                         footer:@"“Tắt hiệu ứng chất lỏng” bỏ vệt đen nhoè khi island tách/gộp, ví dụ lúc vuốt thoát "
-                                @"YouTube đang phát."]];
+    [list addObject:[self group:@"Viền cầu vồng"
+                         footer:@"Hai nút demo cho island phồng ra và chạy viền vài giây, kể cả khi đang tắt viền. "
+                                @"Đang bật “Ẩn khi không có gì” thì viền chỉ hiện khi island có nội dung."]];
+    [list addObject:[self toggle:@"Viền cầu vồng" key:kIBRainbow icon:@"circle.dashed" color:UIColor.systemPurpleColor]];
+    [list addObject:[self button:@"Demo trên hình xem trước" action:@selector(demoPreview)
+                            icon:IBRowIcon(@"play.rectangle.fill", UIColor.systemIndigoColor)]];
+    [list addObject:[self button:@"Demo trên island thật" action:@selector(demoIsland)
+                            icon:IBRowIcon(@"sparkles", UIColor.systemOrangeColor)]];
+
+    [list addObject:[self group:@"Hiệu ứng" footer:@"Chấm mic/camera luôn được vẽ thêm bên dưới tai thỏ, mic có "
+                                                   @"viền trắng."]];
     [list addObject:[self toggle:@"Chạm thì phồng ra" key:kIBBounce icon:@"hand.tap.fill" color:UIColor.systemBlueColor]];
     [list addObject:[self toggle:@"Rung khi chạm" key:kIBHaptic icon:@"iphone.radiowaves.left.and.right"
                            color:UIColor.systemPinkColor]];
     [list addObject:[self toggle:@"Icon né island" key:kIBIcons icon:@"arrow.left.and.right"
                            color:UIColor.systemGreenColor]];
-    [list addObject:[self toggle:@"Tắt hiệu ứng chất lỏng" key:kIBNoGoo icon:@"drop.fill"
-                           color:UIColor.systemCyanColor]];
-
-    [list addObject:[self group:@"Trên island"
-                         footer:@"Đèn pin: chạm vào island đèn pin để mở, vuốt lên/xuống chỉnh sáng (iOS 17–18 có "
-                                @"sẵn đèn pin trên island nên tweak không vẽ thêm). XS Max không chỉnh được độ rộng "
-                                @"chùm sáng vì phần cứng không có. Chấm mic/camera của iOS bị tai thỏ che, nên tweak "
-                                @"vẽ thêm một chấm bên dưới; nếu thấy hai chấm thì tắt nó đi."]];
-    [list addObject:[self toggle:@"Đèn pin" key:kIBFlashlight icon:@"flashlight.on.fill" color:UIColor.systemOrangeColor]];
-    [list addObject:[self toggle:@"Pin yếu" key:kIBBattery icon:@"battery.25" color:UIColor.systemRedColor]];
-    [list addObject:[self toggle:@"Chấm mic/camera dưới tai thỏ" key:kIBDotVisible icon:@"circle.fill"
-                           color:UIColor.systemOrangeColor]];
-    [list addObject:[self toggle:@"Viền trắng cho chấm mic" key:kIBDotRing icon:@"mic.fill" color:UIColor.systemOrangeColor]];
 
     [list addObject:[self group:@"Thông báo"
                          footer:@"Đưa thông báo (banner) xuống dưới tai thỏ, giống Fix Notification Banner của "
@@ -548,6 +637,17 @@ static void IBRespring(void) {
 
 - (void)respring {
     IBRespring();
+}
+
+// Up to the preview, which is the table's header, and plays it there.
+- (void)demoPreview {
+    UITableView *table = self.table;
+    [table setContentOffset:CGPointMake(0, -table.adjustedContentInset.top) animated:YES];
+    [(IBPreview *)table.tableHeaderView demo];
+}
+
+- (void)demoIsland {
+    notify_post(IB_DEMO_NOTIFICATION);
 }
 
 - (void)rearm {

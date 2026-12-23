@@ -8,6 +8,8 @@
 #define IB_DOMAIN CFSTR("com.vetcuongje.island14")
 #define IB_PREFS_NOTIFICATION "com.vetcuongje.island14/prefs"
 #define IB_REPORT_NOTIFICATION "com.vetcuongje.island14/report" // write it anew
+#define IB_DEMO_NOTIFICATION "com.vetcuongje.island14/demo"     // show the effects
+#define IB_ANGEL_NOTIFICATION "com.vetcuongje.island14/angel"   // state: what ReplayKitAngel hooked
 // {"pending": launches not yet proven stable, "tripped": the newer features are
 // off after a crash}
 #define IB_GUARD_PATH @"/var/mobile/Library/Preferences/com.vetcuongje.island14.guard.plist"
@@ -26,22 +28,17 @@ static NSString *const kIBOffsetY = @"offsetY";
 static NSString *const kIBBounce = @"bounce";               // swells on touch
 static NSString *const kIBHaptic = @"haptic";
 static NSString *const kIBIcons = @"icons";                 // status bar keeps clear
-static NSString *const kIBNoGoo = @"noGoo";                 // no liquid effect
-static NSString *const kIBFlashlight = @"flashlight";       // flashlight in the island
-static NSString *const kIBBattery = @"battery";             // low battery in the island
-static NSString *const kIBDotVisible = @"dotVisible";       // mic/camera dot below the notch
-static NSString *const kIBDotRing = @"dotRing";             // white ring around it
+static NSString *const kIBRainbow = @"rainbow";             // a rainbow ring around it
 static NSString *const kIBBanner = @"banner";               // banners moved down
 static NSString *const kIBBannerX = @"bannerX";             // and by these
 static NSString *const kIBBannerY = @"bannerY";             // further
 
 static inline NSDictionary<NSString *, id> *IBDefaults(void) {
     return @{
-        kIBIsland : @YES, kIBWidth : @75, kIBScale : @100, kIBOpacity : @100, kIBColor : @"",
-        kIBNoOutline : @NO, kIBHideIdle : @NO, kIBHideLandscape : @YES, kIBBelowNotch : @NO, kIBOffsetX : @0,
-        kIBOffsetY : @0, kIBBounce : @YES, kIBHaptic : @YES, kIBIcons : @YES, kIBNoGoo : @YES,
-        kIBFlashlight : @YES, kIBBattery : @YES, kIBDotVisible : @YES, kIBDotRing : @YES, kIBBanner : @NO,
-        kIBBannerX : @0, kIBBannerY : @0,
+        kIBIsland : @YES, kIBWidth : @80, kIBScale : @100, kIBOpacity : @100, kIBColor : @"",
+        kIBNoOutline : @NO, kIBHideIdle : @YES, kIBHideLandscape : @YES, kIBBelowNotch : @NO, kIBOffsetX : @0,
+        kIBOffsetY : @0, kIBBounce : @YES, kIBHaptic : @YES, kIBIcons : @YES, kIBRainbow : @YES,
+        kIBBanner : @NO, kIBBannerX : @0, kIBBannerY : @0,
     };
 }
 

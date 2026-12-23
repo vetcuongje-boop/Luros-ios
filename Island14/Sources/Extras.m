@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 //
 // What Settings changes about the island, in SpringBoard: its place, size and
-// look, when it hides, iOS's liquid effect, the banners, and the Face ID lock
-// that the island's subtype makes iOS load from a file this phone may lack.
+// look, when it hides, the banners, and the Face ID lock that the island's
+// subtype makes iOS load from a file this phone may lack. And what it takes
+// away: iOS's liquid effect, and the cover that lands below the island.
 //
 // Everything here hooks only methods that are there with the types expected,
 // and after two SpringBoard launches in a row that did not last, none of it is
@@ -237,8 +238,8 @@ static void IBWatchOrientation(void) {
 
 #pragma mark - Where it is and whether it shows
 
-static NSHashTable<UIWindow *> *IBApertureWindows;
-static NSHashTable<UIView *> *IBCurtains;
+static NSHashTable<UIWindow *> *IBApertureWindows; // those with the island's shapes
+static NSHashTable<UIView *> *IBCurtains;          // iOS's black covers over the sensors
 static BOOL IBHidden = NO;
 
 CATransform3D IBBaseTransform(CALayer *layer) {
@@ -271,8 +272,22 @@ static void IBSetMasked(UIView *view, BOOL masked) {
     }
 }
 
+// Whether iOS draws the island's windows smaller than the rest, as it does where
+// the display is zoomed, as with this subtype on an XS Max.
+static BOOL IBZoomed(UIScreen *screen) {
+    return fabs(screen.nativeScale - screen.scale) > 0.001;
+}
+
 static void IBCurtain(UIView *curtain) {
-    IBSetMasked(curtain, !IBOff && (IBHidden || IBCustomized()));
+    // A second cover sits in a window of its own above everything, one that
+    // takes no touches and holds none of the island's shapes. Where the display
+    // is zoomed it lands lower than the island, as a black blob below it, and
+    // there are no sensors under a notch phone's island to cover. The window
+    // also shows iOS's camera and mic dot, so only the cover goes.
+    UIWindow *window = curtain.window;
+    BOOL above = window != nil && ![IBApertureWindows containsObject:window] &&
+                 (!window.userInteractionEnabled || IBApertureWindows.count > 0);
+    IBSetMasked(curtain, !IBOff && (IBHidden || IBCustomized() || (above && IBZoomed(window.screen))));
 }
 
 static void IBPlaceWindow(UIWindow *window) {
@@ -288,30 +303,43 @@ static void IBPlaceWindow(UIWindow *window) {
     }
 }
 
+// Whether iOS counts anything, an activity or its mic and camera dot, as showing
+// in the island: unknown until it first says.
+static NSInteger IBSystemContent = -1;
+
 static BOOL IBWantsHidden(void) {
-    if (IBOff || IBIslandPressed() || IBDotNeedsIsland()) {
+    if (IBOff || IBDemoRunning() || IBIslandPressed() || IBDotNeedsIsland()) {
         return NO;
     }
     if (IBLandscape && IBSettingBool(kIBHideLandscape)) {
         return YES;
     }
-    return IBSettingBool(kIBHideIdle) && !IBIslandHasContent();
+    // Both ways of telling must agree that it shows something.
+    return IBSettingBool(kIBHideIdle) && (IBSystemContent == 0 || !IBIslandHasContent());
 }
 
 BOOL IBIslandIsHidden(void) {
     return IBHidden;
 }
 
+// The window's layer, and all that its controller shows.
+static void IBMaskWindow(UIWindow *window, BOOL masked) {
+    IBSetMasked(window, masked);
+    if (window.rootViewController.viewIfLoaded != nil) {
+        IBSetMasked(window.rootViewController.view, masked);
+    }
+}
+
 static void IBSetHiddenIsland(BOOL hidden) {
     IBHidden = hidden;
     for (UIWindow *window in IBApertureWindows.allObjects) {
-        IBSetMasked(window, hidden);
+        IBMaskWindow(window, hidden);
     }
     for (UIView *curtain in IBCurtains.allObjects) {
         IBCurtain(curtain);
     }
     IBUpdateIslandSoon();
-    IBUpdateOverlays();
+    IBRainbowSoon();
 }
 
 // Shows it at once; hides it a little later, once it has had time to shrink.
@@ -347,6 +375,16 @@ static UIView *IBIvarView(id object, const char *name) {
 static void (*IBOriginalKeyLineMode)(UIView *self, SEL _cmd, NSInteger mode);
 static const char IBKeyLineKey; // the line iOS asked for last
 
+CGFloat IBIslandRadius(UIView *container) {
+    for (NSString *name in @[ @"_blobEnablingBlackFillView", @"_contentClippingView" ]) {
+        CGFloat radius = IBIvarView(container, name.UTF8String).layer.cornerRadius;
+        if (radius > 0) {
+            return radius;
+        }
+    }
+    return container.layer.cornerRadius;
+}
+
 static void IBPaint(UIView *container) {
     static const char IBPaintedKey;
     UIColor *color = IBIslandColor();
@@ -379,7 +417,7 @@ static void IBPaint(UIView *container) {
 static void IBRemoveGoo(UIView *container) {
     UIView *parent = IBIvarView(container, "_backgroundGroupingView").superview;
     NSArray *filters = parent.layer.filters;
-    if (filters.count < 2 || !IBSettingBool(kIBNoGoo)) {
+    if (filters.count < 2) {
         return;
     }
     SEL type = NSSelectorFromString(@"type");
@@ -403,16 +441,48 @@ void IBContainerAppeared(UIView *container) {
         BOOL added = ![IBApertureWindows containsObject:window];
         if (added) {
             [IBApertureWindows addObject:window];
-            IBSetMasked(window, IBHidden);
+            IBMaskWindow(window, IBHidden);
         }
         if (!IBIslandPressed()) {
             IBPlaceWindow(window);
         }
         if (added) {
-            IBUpdateOverlays();
+            for (UIView *curtain in IBCurtains.allObjects) {
+                IBCurtain(curtain);
+            }
+            IBUpdateDot();
         }
     }
     IBCheckHidden();
+    IBRainbowSoon();
+}
+
+// Before any of its shapes has been seen, the window of the cover it draws the
+// empty island with, which takes touches.
+UIWindow *IBIslandWindow(void) {
+    for (UIWindow *window in IBApertureWindows.allObjects) {
+        if (window.screen == UIScreen.mainScreen) {
+            return window;
+        }
+    }
+    for (UIView *curtain in IBCurtains.allObjects) {
+        UIWindow *window = curtain.window;
+        if (window.userInteractionEnabled && window.screen == UIScreen.mainScreen) {
+            return window;
+        }
+    }
+    return IBApertureWindows.anyObject;
+}
+
+UIView *IBIslandCurtain(void) {
+    UIWindow *island = IBIslandWindow();
+    for (UIView *curtain in IBCurtains.allObjects) {
+        CGSize size = curtain.bounds.size;
+        if (island != nil && curtain.window == island && size.width >= 20 && size.height >= 20 && size.height <= 60) {
+            return curtain;
+        }
+    }
+    return nil;
 }
 
 CGFloat IBApertureLevel(void) {
@@ -441,19 +511,25 @@ static void IBKeyLineMode(UIView *self, SEL _cmd, NSInteger mode) {
 }
 
 // The liquid effect that merges and splits the island's shapes; on a notch it
-// shows as black blobs, such as when an app playing video is swiped away.
+// shows as black blobs, such as when an app playing video is swiped away, so it
+// stays off.
 static NSUInteger IBGooAsked = 0; // for the report
 static void (*IBOriginalSetBlob)(id self, SEL _cmd, BOOL enabled);
 static void IBSetBlob(id self, SEL _cmd, BOOL enabled) {
     IBGooAsked += enabled;
-    IBOriginalSetBlob(self, _cmd, enabled && !IBSettingBool(kIBNoGoo));
+    IBOriginalSetBlob(self, _cmd, NO);
 }
 
 static void (*IBOriginalAddBlob)(id self, SEL _cmd);
 static void IBAddBlob(id self, SEL _cmd) {
-    if (!IBSettingBool(kIBNoGoo)) {
-        IBOriginalAddBlob(self, _cmd);
-    }
+}
+
+static void (*IBOriginalContainsContent)(id self, SEL _cmd, id controller, BOOL contains);
+static void IBContainsContent(id self, SEL _cmd, id controller, BOOL contains) {
+    IBOriginalContainsContent(self, _cmd, controller, contains);
+    IBSystemContent = contains;
+    IBCheckHidden();
+    IBRainbowSoon();
 }
 
 static void (*IBOriginalCurtainLayout)(UIView *self, SEL _cmd);
@@ -461,6 +537,8 @@ static void IBCurtainLayout(UIView *self, SEL _cmd) {
     IBOriginalCurtainLayout(self, _cmd);
     [IBCurtains addObject:self];
     IBCurtain(self);
+    IBCheckHidden(); // idle at startup, nothing else might ask
+    IBRainbowSoon();
 }
 
 #pragma mark - Banners below the island
@@ -561,7 +639,8 @@ static void IBApplyAll(void) {
         IBPlaceBanner(banner);
     }
     IBCheckHidden();
-    IBUpdateOverlays();
+    IBUpdateDot();
+    IBRainbowSoon();
     IBUpdateIslandSoon();
     IBRepublish();
 }
@@ -577,11 +656,39 @@ void IBReportExtras(NSMutableString *report) {
     [report appendFormat:@"Tính năng mới tự tắt: %@\n", IBOff ? @"có" : @"không"];
     [report appendString:IBHookReport ?: @""];
     [report appendFormat:@"Khoá Face ID: %@\n", IBLockFile ?: @"chưa thấy"];
-    [report appendFormat:@"Cửa sổ island: %lu (%@), màn che: %lu, banner: %lu, iOS muốn hiệu ứng lỏng: %lu lần\n",
-                         (unsigned long)IBApertureWindows.allObjects.count, IBHidden ? @"đang ẩn" : @"đang hiện",
+    [report appendFormat:@"Island %@ (muốn ẩn: %@), iOS thấy có nội dung: %@, theo kích thước: %@\n",
+                         IBHidden ? @"đang ẩn" : @"đang hiện", IBWantsHidden() ? @"có" : @"không",
+                         IBSystemContent < 0 ? @"chưa rõ" : IBSystemContent ? @"có" : @"không",
+                         IBIslandHasContent() ? @"có" : @"không"];
+    for (UIView *container in IBIslandContainers()) {
+        CGRect on = [container convertRect:container.bounds toCoordinateSpace:UIScreen.mainScreen.coordinateSpace];
+        [report appendFormat:@"  khối %@ %@ alpha %.2f%@ trong %p\n", NSStringFromCGRect(on),
+                             NSStringFromCGSize(container.bounds.size), container.alpha,
+                             container.hidden ? @" ẩn" : @"", container.window];
+    }
+    NSMutableSet<UIWindow *> *windows = [NSMutableSet setWithArray:IBApertureWindows.allObjects];
+    for (UIView *curtain in IBCurtains.allObjects) {
+        if (curtain.window != nil) {
+            [windows addObject:curtain.window];
+        }
+    }
+    for (UIWindow *window in windows) {
+        [report appendFormat:@"  cửa sổ %p %@ scale %.3f bounds %@ tâm %@%@%@\n", window,
+                             [IBApertureWindows containsObject:window] ? @"island" : @"che",
+                             window.transform.a, NSStringFromCGSize(window.bounds.size),
+                             NSStringFromCGPoint(window.center), window.layer.mask != nil ? @", đã ẩn" : @"",
+                             window.userInteractionEnabled ? @"" : @", không chạm"];
+    }
+    for (UIView *curtain in IBCurtains.allObjects) {
+        CGRect on = [curtain convertRect:curtain.bounds toCoordinateSpace:UIScreen.mainScreen.coordinateSpace];
+        [report appendFormat:@"  màn che %@ trong %p%@\n", NSStringFromCGRect(on), curtain.window,
+                             curtain.layer.mask != nil ? @", đã che" : @""];
+    }
+    [report appendFormat:@"Màn hình: scale %.3f, nativeScale %.3f; màn che: %lu, banner: %lu, iOS muốn hiệu ứng lỏng: %lu lần\n",
+                         UIScreen.mainScreen.scale, UIScreen.mainScreen.nativeScale,
                          (unsigned long)IBCurtains.allObjects.count, (unsigned long)IBBanners.allObjects.count,
                          (unsigned long)IBGooAsked];
-    IBReportOverlays(report);
+    IBReportDot(report);
 }
 
 void IBStartExtras(void) {
@@ -592,6 +699,10 @@ void IBStartExtras(void) {
     notify_register_dispatch(IB_PREFS_NOTIFICATION, &token, dispatch_get_main_queue(), ^(int t) {
         IBLoadSettings();
         IBApplyAll();
+    });
+    static int demoToken;
+    notify_register_dispatch(IB_DEMO_NOTIFICATION, &demoToken, dispatch_get_main_queue(), ^(int t) {
+        IBRunDemo();
     });
     if (IBOff) {
         os_log_error(IBLog(), "the newer features are off after two short SpringBoard launches");
@@ -607,13 +718,17 @@ void IBStartExtras(void) {
               (IMP *)&IBOriginalAddBlob);
     IBTryHook("_SBSystemApertureMagiciansCurtainView", "layoutSubviews", "v", (IMP)IBCurtainLayout,
               (IMP *)&IBOriginalCurtainLayout);
+    IBTryHook("SBSystemApertureController", "systemApertureViewController:containsAnyContent:", "v:@B",
+              (IMP)IBContainsContent, (IMP *)&IBOriginalContainsContent);
     IBTryHook("SBBannerWindow", "setHidden:", "v:B", (IMP)IBBannerHidden, (IMP *)&IBOriginalBannerHidden);
     IBTryHook("SBBannerWindow", "layoutSubviews", "v", (IMP)IBBannerLayout, (IMP *)&IBOriginalBannerLayout);
     IBTryHook("SBUIProudLockIconView", "fileNameForCurrentDevice", "@", (IMP)IBLockName, (IMP *)&IBOriginalLockName);
-    IBHookOverlays();
+    IBHookDot();
     // SpringBoard's app is not there yet while tweaks load.
     dispatch_async(dispatch_get_main_queue(), ^{
         IBWatchOrientation();
-        IBStartOverlays();
+        IBStartDot();
+        IBCheckHidden();
+        IBRainbowSoon();
     });
 }
