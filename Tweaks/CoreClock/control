@@ -1,0 +1,9 @@
+Package: com.vetcuongje.coreclock
+Name: CoreClock
+Version: 1.0.0
+Architecture: iphoneos-arm64e
+Depends: mobilesubstrate
+Section: Tweaks
+Maintainer: vetcuongje-boop
+Author: vetcuongje-boop
+Description: Floating panel with the clock (MHz) and load of every CPU core and the GPU.
