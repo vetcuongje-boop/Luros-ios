@@ -1,0 +1,8 @@
+#!/bin/sh
+# Puts the screen back when Island14 is removed, not upgraded, unless
+# VisibleIsland is there to keep the island.
+# build.sh writes the prefix of rootless jailbreaks into the paths.
+if [ "$1" = remove ] && [ ! -e @JB@/Library/MobileSubstrate/DynamicLibraries/VisibleIsland.dylib ]; then
+    @JB@/usr/libexec/island14-gestalt off
+fi
+exit 0

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Turns the island on, the way VisibleIsland does; the respring brings it up.
+# build.sh writes the prefix of rootless jailbreaks into the paths.
+if [ "$1" = configure ]; then
+    @JB@/usr/libexec/island14-gestalt apply ||
+        echo "Island14: chưa bật được island, gửi dòng ở trên cho người làm tweak"
+fi
+exit 0
