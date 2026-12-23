@@ -49,69 +49,69 @@ typedef struct {
     { at, morph, shape, content, companion, orange, dnd, level }
 
 static const IBShowBeat IBShowRingBeats[] = {
-    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
-    IB_BEAT(0.80, 0.42, IBShapeAlert, IBShowContentRing, IBCompanionNone, NO, NO, IBShowLevelCompact),
-    IB_BEAT(2.40, 0.28, IBShapeAlert, IBShowContentSilent, IBCompanionNone, NO, NO, IBShowLevelCompact),
-    IB_BEAT(3.60, 0.24, IBShapeAlert, IBShowContentNone, IBCompanionNone, NO, NO, IBShowLevelCompact),
-    IB_BEAT(3.95, 0.38, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.80, 0.42, IBShapeAlert, IBShowContentRing, IBShowCompanionNone, NO, NO, IBShowLevelCompact),
+    IB_BEAT(2.40, 0.28, IBShapeAlert, IBShowContentSilent, IBShowCompanionNone, NO, NO, IBShowLevelCompact),
+    IB_BEAT(3.60, 0.24, IBShapeAlert, IBShowContentNone, IBShowCompanionNone, NO, NO, IBShowLevelCompact),
+    IB_BEAT(3.95, 0.38, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
 };
 static const CFTimeInterval IBShowRingDuration = 5.2;
 
 static const IBShowBeat IBShowSilentBeats[] = {
-    IB_BEAT(0.00, 0.32, IBShapeAlert, IBShowContentSilent, IBCompanionNone, NO, NO, IBShowLevelCompact),
-    IB_BEAT(1.20, 0.24, IBShapeAlert, IBShowContentNone, IBCompanionNone, NO, NO, IBShowLevelCompact),
-    IB_BEAT(1.55, 0.38, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.00, 0.32, IBShapeAlert, IBShowContentSilent, IBShowCompanionNone, NO, NO, IBShowLevelCompact),
+    IB_BEAT(1.20, 0.24, IBShapeAlert, IBShowContentNone, IBShowCompanionNone, NO, NO, IBShowLevelCompact),
+    IB_BEAT(1.55, 0.38, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
 };
 static const CFTimeInterval IBShowSilentDuration = 2.8;
 
 static const IBShowBeat IBShowDNDBeats[] = {
-    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
-    IB_BEAT(0.55, 0.40, IBShapeAlert, IBShowContentDND, IBCompanionNone, NO, YES, IBShowLevelCompact),
-    IB_BEAT(3.30, 0.24, IBShapeAlert, IBShowContentNone, IBCompanionNone, NO, YES, IBShowLevelCompact),
-    IB_BEAT(3.65, 0.40, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.55, 0.40, IBShapeAlert, IBShowContentDND, IBShowCompanionNone, NO, YES, IBShowLevelCompact),
+    IB_BEAT(3.30, 0.24, IBShapeAlert, IBShowContentNone, IBShowCompanionNone, NO, YES, IBShowLevelCompact),
+    IB_BEAT(3.65, 0.40, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
 };
 static const CFTimeInterval IBShowDNDDuration = 4.6;
 
 static const IBShowBeat IBShowVoiceMemoBeats[] = {
-    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
-    IB_BEAT(0.55, 0.45, IBShapeWide, IBShowContentVoiceMemo, IBCompanionNone, YES, NO, IBShowLevelOpen),
-    IB_BEAT(3.20, 0.40, IBShapeCompact, IBShowContentMemoCompact, IBCompanionRed, YES, NO, IBShowLevelCompact),
-    IB_BEAT(5.10, 0.35, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.55, 0.45, IBShapeWide, IBShowContentVoiceMemo, IBShowCompanionNone, YES, NO, IBShowLevelOpen),
+    IB_BEAT(3.20, 0.40, IBShapeCompact, IBShowContentMemoCompact, IBShowCompanionRed, YES, NO, IBShowLevelCompact),
+    IB_BEAT(5.10, 0.35, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
 };
 static const CFTimeInterval IBShowVoiceMemoDuration = 5.8;
 
 static const IBShowBeat IBShowSavedBeats[] = {
-    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
-    IB_BEAT(0.50, 0.38, IBShapeCompact, IBShowContentSavedCompact, IBCompanionRed, YES, NO, IBShowLevelCompact),
-    IB_BEAT(1.90, 0.40, IBShapeCompact, IBShowContentSavedWide, IBCompanionNone, NO, NO, IBShowLevelCompact),
-    IB_BEAT(3.15, 0.38, IBShapeCompact, IBShowContentSavedCompact, IBCompanionRed, NO, NO, IBShowLevelCompact),
-    IB_BEAT(4.90, 0.35, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.50, 0.38, IBShapeCompact, IBShowContentSavedCompact, IBShowCompanionRed, YES, NO, IBShowLevelCompact),
+    IB_BEAT(1.90, 0.40, IBShapeCompact, IBShowContentSavedWide, IBShowCompanionNone, NO, NO, IBShowLevelCompact),
+    IB_BEAT(3.15, 0.38, IBShapeCompact, IBShowContentSavedCompact, IBShowCompanionRed, NO, NO, IBShowLevelCompact),
+    IB_BEAT(4.90, 0.35, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
 };
 static const CFTimeInterval IBShowSavedDuration = 5.6;
 
 static const IBShowBeat IBShowSiriBeats[] = {
-    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
-    IB_BEAT(0.55, 0.45, IBShapeWide, IBShowContentSiri, IBCompanionNone, YES, NO, IBShowLevelOpen),
-    IB_BEAT(3.80, 0.40, IBShapePill, IBShowContentSiriCompact, IBCompanionRed, YES, NO, IBShowLevelCompact),
-    IB_BEAT(7.80, 0.40, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.55, 0.45, IBShapeWide, IBShowContentSiri, IBShowCompanionNone, YES, NO, IBShowLevelOpen),
+    IB_BEAT(3.80, 0.40, IBShapePill, IBShowContentSiriCompact, IBShowCompanionRed, YES, NO, IBShowLevelCompact),
+    IB_BEAT(7.80, 0.40, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
 };
 static const CFTimeInterval IBShowSiriDuration = 8.6;
 
 static const IBShowBeat IBShowMusicBeats[] = {
-    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
-    IB_BEAT(0.55, 0.45, IBShapeWide, IBShowContentMusic, IBCompanionNone, NO, NO, IBShowLevelOpen),
-    IB_BEAT(4.10, 0.24, IBShapeWide, IBShowContentNone, IBCompanionNone, NO, NO, IBShowLevelOpen),
-    IB_BEAT(4.50, 0.38, IBShapePill, IBShowContentIdleDot, IBCompanionRed, NO, NO, IBShowLevelCompact),
-    IB_BEAT(5.30, 0.30, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.55, 0.45, IBShapeWide, IBShowContentMusic, IBShowCompanionNone, NO, NO, IBShowLevelOpen),
+    IB_BEAT(4.10, 0.24, IBShapeWide, IBShowContentNone, IBShowCompanionNone, NO, NO, IBShowLevelOpen),
+    IB_BEAT(4.50, 0.38, IBShapePill, IBShowContentIdleDot, IBShowCompanionRed, NO, NO, IBShowLevelCompact),
+    IB_BEAT(5.30, 0.30, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
 };
 static const CFTimeInterval IBShowMusicDuration = 5.8;
 
 static const IBShowBeat IBShowTranslateBeats[] = {
-    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
-    IB_BEAT(0.55, 0.45, IBShapeWide, IBShowContentTranslateListening, IBCompanionNone, YES, NO, IBShowLevelOpen),
-    IB_BEAT(3.40, 0.28, IBShapeWide, IBShowContentTranslateSwapped, IBCompanionNone, YES, NO, IBShowLevelOpen),
-    IB_BEAT(5.20, 0.38, IBShapeWide, IBShowContentTranslateText, IBCompanionNone, YES, NO, IBShowLevelOpen),
-    IB_BEAT(12.40, 0.35, IBShapeIdle, IBShowContentIdleDot, IBCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(0.55, 0.45, IBShapeWide, IBShowContentTranslateListening, IBShowCompanionNone, YES, NO, IBShowLevelOpen),
+    IB_BEAT(3.40, 0.28, IBShapeWide, IBShowContentTranslateSwapped, IBShowCompanionNone, YES, NO, IBShowLevelOpen),
+    IB_BEAT(5.20, 0.38, IBShapeWide, IBShowContentTranslateText, IBShowCompanionNone, YES, NO, IBShowLevelOpen),
+    IB_BEAT(12.40, 0.35, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
 };
 static const CFTimeInterval IBShowTranslateDuration = 13.6;
 
@@ -311,8 +311,8 @@ static CGFloat IBEase(CFTimeInterval progress, BOOL expanding) {
     return 1 - exp(-6.0 * p) * (1 + 0.8 * p);
 }
 
-static CGFloat IBCompanionColorAlpha(IBShowCompanion kind) {
-    return kind == IBCompanionNone ? 0 : 1;
+static CGFloat IBShowCompanionColorAlpha(IBShowCompanion kind) {
+    return kind == IBShowCompanionNone ? 0 : 1;
 }
 
 static void IBPublishState(IBShowLevel level, BOOL split, CGRect island) {
@@ -419,13 +419,13 @@ static void IBStep(CADisplayLink *link) {
     CGRect pill = CGRectMake(centerX - width / 2, top, width, height);
 
     // The separate circle pops out beside the pill when an activity splits it.
-    CGFloat companionProgress = index == 0 ? IBCompanionColorAlpha(current.companion)
-                                           : IBCompanionColorAlpha(current.companion) * IBEase(progress, YES);
+    CGFloat companionProgress = index == 0 ? IBShowCompanionColorAlpha(current.companion)
+                                           : IBShowCompanionColorAlpha(current.companion) * IBEase(progress, YES);
     CGFloat companionSize = base.size.height * 1.05;
     CGRect companion = CGRectMake(CGRectGetMaxX(pill) + base.size.width * 0.08,
                                   CGRectGetMidY(pill) - companionSize / 2,
                                   companionSize, companionSize);
-    BOOL hasCompanion = companionProgress > 0.05 && current.companion != IBCompanionNone;
+    BOOL hasCompanion = companionProgress > 0.05 && current.companion != IBShowCompanionNone;
 
     IBCanvas.pill = pill;
     IBCanvas.companion = companion;
