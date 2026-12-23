@@ -1,6 +1,6 @@
 Package: com.vetcuongje.island14
 Name: Island14
-Version: 3.0
+Version: 3.0.1
 Architecture: iphoneos-arm64e
 Description: Dynamic Island cho iPhone tai thỏ, không cần VisibleIsland, chỉnh trong Cài đặt: rộng, to, màu, độ mờ, dời xuống dưới tai thỏ, ẩn, banner. Chạm vào island là rung và phồng ra, icon thanh trạng thái né island, đèn pin ngay trên island, chấm mic viền trắng, hết vệt đen nhoè, sửa animation Face ID. Gỡ ra là trả lại như cũ.
 Maintainer: vetcuongje

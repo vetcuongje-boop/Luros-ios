@@ -23,6 +23,7 @@ static CGFloat IBTorchLevel = 0; // 0 to 1
 static BOOL IBSensorActive = NO; // camera or mic
 static BOOL IBSensorMic = NO;
 static NSUInteger IBTorchNews = 0, IBSensorNews = 0, IBBatteryNews = 0; // for the report
+static BOOL IBNativeTorch = NO; // iOS 17 and later show the flashlight in the island
 
 static void IBTouchFeedback(void) {
     if (!IBSettingBool(kIBHaptic)) {
@@ -597,7 +598,7 @@ void IBUpdateOverlays(void) {
     if (updating || IBTarget == nil) {
         return;
     }
-    BOOL torch = IBTorchOn && IBSettingBool(kIBFlashlight) && !IBIsLandscape();
+    BOOL torch = IBTorchOn && !IBNativeTorch && IBSettingBool(kIBFlashlight) && !IBIsLandscape();
     BOOL wanted = torch || IBOpen != IBPanelNone || IBDotWanted();
     if (!wanted && IBWindow == nil) {
         return;
@@ -684,6 +685,19 @@ CGRect IBOverlayRect(NSInteger *level, BOOL *split) {
 }
 
 @end
+
+// iOS makes one of these when it shows the flashlight itself; then this does not.
+static void (*IBOriginalTorchDelegate)(id self, SEL _cmd, id delegate);
+static void IBTorchDelegate(id self, SEL _cmd, id delegate) {
+    IBNativeTorch = YES;
+    IBOriginalTorchDelegate(self, _cmd, delegate);
+}
+
+static void (*IBOriginalDynamicTorchDelegate)(id self, SEL _cmd, id delegate);
+static void IBDynamicTorchDelegate(id self, SEL _cmd, id delegate) {
+    IBNativeTorch = YES;
+    IBOriginalDynamicTorchDelegate(self, _cmd, delegate);
+}
 
 #pragma mark - Camera and mic
 
@@ -790,6 +804,14 @@ static void IBActivateAlert(id self, SEL _cmd, id item) {
 #pragma mark - Starting
 
 void IBHookOverlays(void) {
+    if (objc_getClass("SBFlashlightActivityElement") != Nil) { // not on iOS 16
+        IBTryHook("SBFlashlightActivityElement", "setDelegate:", "v:@", (IMP)IBTorchDelegate,
+                  (IMP *)&IBOriginalTorchDelegate);
+    }
+    if (objc_getClass("SBDynamicFlashlightActivityElement") != Nil) {
+        IBTryHook("SBDynamicFlashlightActivityElement", "setDelegate:", "v:@", (IMP)IBDynamicTorchDelegate,
+                  (IMP *)&IBOriginalDynamicTorchDelegate);
+    }
     IBTryHook("SBRecordingIndicatorManager", "setIndicatorVisible:", "*:B", (IMP)IBIndicatorVisible,
               (IMP *)&IBOriginalIndicatorVisible);
     IBTryHook("SBRecordingIndicatorViewController", "updateIndicatorType:", "*:q", (IMP)IBIndicatorType,
@@ -812,7 +834,8 @@ void IBStartOverlays(void) {
 void IBReportOverlays(NSMutableString *report) {
     id controller = IBTorchController();
     [report appendFormat:@"Đèn pin: %@, %@\n", controller != nil ? @"có bộ điều khiển" : @"không thấy bộ điều khiển",
-                         [controller respondsToSelector:NSSelectorFromString(@"_setFlashlightLevel:")]
+                         IBNativeTorch ? @"iOS tự hiện trên island"
+                         : [controller respondsToSelector:NSSelectorFromString(@"_setFlashlightLevel:")]
                              ? @"chỉnh liên tục"
                              : @"chỉnh 4 mức"];
     Class alert = objc_getClass("SBLowPowerAlertItem");

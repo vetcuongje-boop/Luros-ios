@@ -1,7 +1,16 @@
 # Island14
 
-Dynamic Island cho iPhone tai thỏ (X đến 14 / 14 Plus, 16e) chạy iOS 16 đến 18,
-Dopamine roothide hoặc rootless. Không cần cài VisibleIsland.
+Dynamic Island cho iPhone tai thỏ chạy iOS 16 đến 18, jailbreak rootless hoặc
+RootHide. Không cần cài VisibleIsland.
+
+| Máy | iOS | Jailbreak rootless |
+| --- | --- | --- |
+| iPhone X | 16 | Dopamine, palera1n |
+| XS, XS Max, XR, 11, 11 Pro, 11 Pro Max | 16 – 18.7.1 | Dopamine |
+| 12, 13, 14 (mọi cỡ) | 16 – 17.3.1 | Dopamine |
+
+Mới thử trên máy thật một máy: XS Max, iOS 16.3, RootHide (bản 2.1). Bản rootless và
+iOS 17/18 chưa được thử.
 
 ## Island
 
@@ -38,7 +47,8 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
 
 ## Trên island
 
-- **Đèn pin**: bật đèn pin (Trung tâm điều khiển, màn khoá) thì island dài ra, hiện
+- **Đèn pin** (iOS 16; iOS 17–18 đã có sẵn đèn pin trên island nên tweak không vẽ
+  thêm): bật đèn pin (Trung tâm điều khiển, màn khoá) thì island dài ra, hiện
   icon đèn và % sáng (đang có nhạc, hẹn giờ... thì thành một chấm tròn bên cạnh).
   Chạm hoặc giữ vào đó để mở bảng đèn pin: vuốt lên/xuống chỉnh sáng liên tục, có
   nút tắt; để yên 6 giây thì tự thu lại. iOS 18 chỉnh được cả độ rộng chùm sáng
@@ -90,8 +100,8 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
 
 Chọn gói đúng với jailbreak đang dùng:
 
-- **RootHide**: [com.vetcuongje.island14_3.0_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_3.0_iphoneos-arm64e.deb)
-- **Rootless** (Dopamine thường): [com.vetcuongje.island14_3.0_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_3.0_iphoneos-arm64.deb)
+- **RootHide**: [com.vetcuongje.island14_3.0.1_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_3.0.1_iphoneos-arm64e.deb)
+- **Rootless** (Dopamine thường): [com.vetcuongje.island14_3.0.1_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_3.0.1_iphoneos-arm64.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài (cài đè lên 2.1 được, Sileo tự cài thêm

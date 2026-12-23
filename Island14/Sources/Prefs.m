@@ -453,9 +453,10 @@ static void IBRespring(void) {
                            color:UIColor.systemCyanColor]];
 
     [list addObject:[self group:@"Trên island"
-                         footer:@"Đèn pin: chạm vào island đèn pin để mở, vuốt lên/xuống chỉnh sáng. XS Max không chỉnh "
-                                @"được độ rộng chùm sáng (phần cứng không có). Chấm mic/camera của iOS bị tai thỏ "
-                                @"che, nên tweak vẽ thêm một chấm bên dưới; nếu thấy hai chấm thì tắt nó đi."]];
+                         footer:@"Đèn pin: chạm vào island đèn pin để mở, vuốt lên/xuống chỉnh sáng (iOS 17–18 có "
+                                @"sẵn đèn pin trên island nên tweak không vẽ thêm). XS Max không chỉnh được độ rộng "
+                                @"chùm sáng vì phần cứng không có. Chấm mic/camera của iOS bị tai thỏ che, nên tweak "
+                                @"vẽ thêm một chấm bên dưới; nếu thấy hai chấm thì tắt nó đi."]];
     [list addObject:[self toggle:@"Đèn pin" key:kIBFlashlight icon:@"flashlight.on.fill" color:UIColor.systemOrangeColor]];
     [list addObject:[self toggle:@"Pin yếu" key:kIBBattery icon:@"battery.25" color:UIColor.systemRedColor]];
     [list addObject:[self toggle:@"Chấm mic/camera dưới tai thỏ" key:kIBDotVisible icon:@"circle.fill"
