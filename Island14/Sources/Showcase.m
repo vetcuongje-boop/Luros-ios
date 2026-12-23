@@ -15,6 +15,7 @@
 #import "Extras.h"
 #import "Keys.h"
 #import "ShowDraw.h"
+#import "Rainbow.h"
 #import "ShowFrames.h"
 #import "Showcase.h"
 #import <QuartzCore/QuartzCore.h>
@@ -90,6 +91,9 @@ static IBShowCompanion IBCompanionKind(IBShowContent content) {
 #pragma mark - Canvas and content views
 
 @interface IBShowCanvas : UIView
+@property (nonatomic, strong) CALayer *pillRing;
+@property (nonatomic, strong) CALayer *companionRing;
+@property (nonatomic) BOOL rainbow;
 @property (nonatomic) CGRect pill;
 @property (nonatomic) CGRect companion;
 @property (nonatomic) BOOL hasCompanion;
@@ -106,6 +110,10 @@ static IBShowCompanion IBCompanionKind(IBShowContent content) {
     if ((self = [super initWithFrame:frame])) {
         self.backgroundColor = UIColor.clearColor;
         self.userInteractionEnabled = NO;
+        self.pillRing = [CALayer layer];
+        self.companionRing = [CALayer layer];
+        [self.layer addSublayer:self.pillRing];
+        [self.layer addSublayer:self.companionRing];
     }
     return self;
 }
@@ -281,6 +289,8 @@ static void IBStopShow(BOOL restore) {
     IBShownContent = IBPrevContent = IBShowContentNone;
     IBLastWide = NO;
     IBWindow.hidden = YES;
+    IBCanvas.pillRing.hidden = YES;
+    IBCanvas.companionRing.hidden = YES;
     IBSetBlur(IBContentA, 0);
     IBSetBlur(IBContentB, 0);
     IBContentA.alpha = 0;
@@ -343,6 +353,32 @@ static void IBStep(CADisplayLink *link) {
     IBCanvas.orangePoint = orangePoint;
     IBCanvas.dndBanner = f.banner != 0;
     IBCanvas.scale = scale;
+    // Keep the user's rainbow border around the measured island too, since
+    // iOS's own island is masked away while these frames are playing.
+    BOOL rainbow = IBSettingBool(kIBRainbow) && !IBNewFeaturesOff();
+    IBCanvas.rainbow = rainbow;
+    if (rainbow) {
+        NSArray *colors = IBRainbowColors(IBSetting(kIBRingStyle), IBSetting(kIBRingColor));
+        if (![IBCanvas.pillRing.sublayers.firstObject.colors isEqualToArray:colors]) {
+            [IBCanvas.pillRing removeFromSuperlayer];
+            [IBCanvas.companionRing removeFromSuperlayer];
+            IBCanvas.pillRing = IBRainbowLayer(colors);
+            IBCanvas.companionRing = IBRainbowLayer(colors);
+            [IBCanvas.layer addSublayer:IBCanvas.pillRing];
+            [IBCanvas.layer addSublayer:IBCanvas.companionRing];
+        }
+        IBRainbowPlace(IBCanvas.pillRing, pill, pill.size.height / 2);
+        IBCanvas.pillRing.hidden = NO;
+        if (hasCompanion) {
+            IBRainbowPlace(IBCanvas.companionRing, companion, companion.size.height / 2);
+            IBCanvas.companionRing.hidden = NO;
+        } else {
+            IBCanvas.companionRing.hidden = YES;
+        }
+    } else {
+        IBCanvas.pillRing.hidden = YES;
+        IBCanvas.companionRing.hidden = YES;
+    }
     [IBCanvas setNeedsDisplay];
 
     // Content comes into focus as the shape changes: blur out the old, then
@@ -403,7 +439,10 @@ static void IBStep(CADisplayLink *link) {
     uint64_t level = wide ? 2
                        : (f.content == IBShowContentIdleDot || f.content == IBShowContentNone)
                              ? 0 : 1;
-    CGRect area = wide || hasCompanion ? CGRectUnion(pill, base) : pill;
+    // Publish the whole shape we are drawing, including the bare island and
+    // its companion, so the clock, signal, Wi-Fi and battery dodge its exact
+    // edges every single frame and are never covered by it.
+    CGRect area = CGRectUnion(pill, base);
     if (hasCompanion) {
         area = CGRectUnion(area, companion);
     }
@@ -433,9 +472,9 @@ void IBPlayShow(IBShow show) {
     IBLastPlayed = show;
     IBLastPlayedAt = CACurrentMediaTime();
     IBSceneBegan = IBLastPlayedAt;
-    IBWindow.windowLevel = IBApertureLevel() + 2;
+    IBWindow.windowLevel = IBStatusBarLevel() - 1;
     IBWindow.hidden = NO;
-    IBCheckHidden(); // keep the real island visible behind the recreation
+    IBSetHiddenIsland(YES); // iOS's island is masked; ours draws in its place
     [IBTicker invalidate];
     static IBShowFollower *follower;
     follower = follower ?: [[IBShowFollower alloc] init];

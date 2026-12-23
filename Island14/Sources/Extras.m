@@ -316,8 +316,13 @@ static void IBPlaceWindow(UIWindow *window) {
 static NSInteger IBSystemContent = -1;
 
 static BOOL IBWantsHidden(void) {
-    if (IBOff || IBDemoRunning() || IBShowcaseRunning() || IBIslandPressed() || IBDotNeedsIsland()) {
+    if (IBOff || IBDemoRunning() || IBIslandPressed() || IBDotNeedsIsland()) {
         return NO;
+    }
+    // While the measured video island is on screen we draw the island ourselves
+    // beneath the status bar icons, so iOS's own island must not draw over it.
+    if (IBShowcaseRunning()) {
+        return YES;
     }
     if (IBLandscape && IBSettingBool(kIBHideLandscape)) {
         return YES;
@@ -342,7 +347,7 @@ static void IBMaskWindow(UIWindow *window, BOOL masked) {
     }
 }
 
-static void IBSetHiddenIsland(BOOL hidden) {
+void IBSetHiddenIsland(BOOL hidden) {
     IBHidden = hidden;
     for (UIWindow *window in IBApertureWindows.allObjects) {
         IBMaskWindow(window, hidden);
@@ -542,6 +547,30 @@ UIView *IBIslandCurtain(void) {
 CGFloat IBApertureLevel(void) {
     UIWindow *window = IBApertureWindows.anyObject;
     return window != nil ? window.windowLevel : UIWindowLevelStatusBar + 100;
+}
+
+// Level of the window that draws the clock, signal, Wi-Fi and battery, so
+// anything we paint stays beneath those icons instead of covering them.
+CGFloat IBStatusBarLevel(void) {
+    static CGFloat level = 0;
+    if (level != 0) {
+        return level;
+    }
+    for (UIWindow *window in UIApplication.sharedApplication.windows) {
+        UIView *root = window.rootViewController.viewIfLoaded;
+        NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:root ?: window];
+        while (stack.count > 0) {
+            UIView *view = stack.lastObject;
+            [stack removeLastObject];
+            if ([NSStringFromClass(view.class) containsString:@"StatusBar"]) {
+                level = window.windowLevel > 0 ? window.windowLevel : UIWindowLevelStatusBar;
+                return level;
+            }
+            [stack addObjectsFromArray:view.subviews];
+        }
+    }
+    level = UIWindowLevelStatusBar;
+    return level;
 }
 
 UIWindowScene *IBIslandScene(void) {

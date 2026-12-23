@@ -190,10 +190,10 @@ static CGRect IBUnpackIsland(uint64_t state) {
 }
 
 // Tune the look here.
-static const CGFloat IBPushOne = 3;        // points both sides step aside for an activity
-static const CGFloat IBPushSplit = 5;      // and while a second one splits the island
-static const CGFloat IBKick = 3;           // further for a moment as it appears
-static const CGFloat IBSplitKick = 6;      // and as it splits, clear of the circle popping out
+static const CGFloat IBPushOne = 4;        // points both sides step aside for an activity
+static const CGFloat IBPushSplit = 7;      // and while a second one splits the island
+static const CGFloat IBKick = 4;           // further for a moment as it appears
+static const CGFloat IBSplitKick = 8;      // and as it splits, clear of the circle popping out
 static const CGFloat IBPast = 4;           // while open, how far past the screen's sides they go
 static const CGFloat IBMostPullX = 18;     // the island gives at most this much to a pull
 static const CGFloat IBMostPullY = 9;
@@ -203,30 +203,30 @@ static const CGFloat IBPullBlur = 2.5;     // how soft the icons get, pulled all
 static const CGFloat IBPullEdge = 5;       // pulled, or to keep clear, items go this close to the sides
 static const CGFloat IBPopScale = 1.18;    // how big they pop as the island is pressed
 static const CGFloat IBPopKick = 2;        // and how far out
-static const CGFloat IBWidestHalf = 180;   // the closed island never reaches further from the middle
-static const CGFloat IBGap = 5;            // kept between the island and an icon
-static const CGFloat IBCover = 6;          // an icon still covered by more than this gives way,
-static const CGFloat IBBlurCover = 2;      // or this, when those under the island blur away
-static const CGFloat IBLeftInset = 17;     // icons come no closer to the screen's sides,
-static const CGFloat IBRightInset = 12;    // which leaves the battery the same room as the clock needs
+static const CGFloat IBWidestHalf = 210;   // the closed island never reaches further from the middle
+static const CGFloat IBGap = 8;            // kept between the island and an icon
+static const CGFloat IBCover = 0;          // an icon still covered by more than this gives way,
+static const CGFloat IBBlurCover = 0;      // or this, when those under the island blur away
+static const CGFloat IBLeftInset = 8;     // icons come no closer to the screen's sides,
+static const CGFloat IBRightInset = 8;    // which leaves the battery the same room as the clock needs
 static const CGFloat IBWidestItem = 120;   // anything wider is a backdrop, not an icon
 static const CGFloat IBSqueeze = 0.4;      // share of a gap between icons to give up,
 static const CGFloat IBPullSqueeze = 0.6;  // and more while pulled, so that none has to go
 static const CGFloat IBGoneScale = 0.5;    // an icon with no room shrinks to this
 static const CGFloat IBGoneBlur = 8;
-static const NSTimeInterval IBGoneDuration = 0.3;
-static const NSTimeInterval IBBackDuration = 0.45;
-static const CGFloat IBMoveStiffness = 220;
-static const CGFloat IBMoveDamping = 22;   // lower bounces more
+static const NSTimeInterval IBGoneDuration = 0.22;
+static const NSTimeInterval IBBackDuration = 0.38;
+static const CGFloat IBMoveStiffness = 300;
+static const CGFloat IBMoveDamping = 23;   // lower bounces more
 static const CGFloat IBFollowStiffness = 700; // after a finger
 static const CGFloat IBFollowDamping = 50;
-static const CGFloat IBBackStiffness = 300;   // springing back once let go
-static const CGFloat IBBackDamping = 17;
-static const CGFloat IBMotionBlur = 3;     // how soft an icon gets on the move,
-static const CGFloat IBMotionScale = 0.94; // how small
-static const CGFloat IBMotionFade = 0.15;  // and how much of it fades
+static const CGFloat IBBackStiffness = 320;   // springing back once let go
+static const CGFloat IBBackDamping = 18;
+static const CGFloat IBMotionBlur = 3.5;     // how soft an icon gets on the move,
+static const CGFloat IBMotionScale = 0.90; // how small
+static const CGFloat IBMotionFade = 0.22;  // and how much of it fades
 static const NSTimeInterval IBMotionDuration = 0.45;
-static const CGFloat IBMotionLeast = 2.5;  // shorter moves, as on a press, stay sharp
+static const CGFloat IBMotionLeast = 1.5;  // shorter moves, as on a press, stay sharp
 static const CGFloat IBBlurRadius = 10;    // of the whole bar, while open
 static const NSTimeInterval IBDuration = 0.4;
 static const NSTimeInterval IBPlaceTime = 0.03; // for UIKit to place new items
@@ -645,15 +645,16 @@ static void IBLayOutLeft(NSArray<UIView *> *icons, UIView *statusBar, CGRect isl
     }
     CGFloat need = inner == -CGFLOAT_MAX ? -CGFLOAT_MAX : inner + IBGap - CGRectGetMinX(island);
     CGFloat shift = IBStepAside(need, lean);
-    CGFloat edge = IBPullX != 0 || IBPullY != 0 ? IBPullEdge : IBLeftInset;
     // Each stops short of the side on its own, so that one already there, such
-    // as the way back to the last app, does not hold the clock still. To keep
-    // clear of the island it goes closer than usual.
+    // as the way back to the last app, does not hold the clock still. When the
+    // island reaches far over, the clock slides right up to the screen edge so
+    // it is never covered, just as on the 14 Pro.
     for (UIView *icon in icons) {
         CGRect frame = IBFrameIn(icon, statusBar);
         CGFloat from = CGRectGetMinX(frame) - side;
-        CGFloat least = MIN(edge, MAX(from - need, IBPullEdge));
-        CGFloat moved = MIN(shift, MAX(from - least, 0));
+        CGFloat needHere = MAX(need, CGRectGetMaxX(frame) + IBGap - CGRectGetMinX(island));
+        CGFloat least = needHere > from - IBLeftInset ? IBPullEdge : IBLeftInset;
+        CGFloat moved = MIN(MAX(shift, needHere), MAX(from - least, 0));
         [offsets setObject:@(-moved) forKey:icon];
         if (IBSameRow(island, frame) && CGRectGetMaxX(frame) - moved > CGRectGetMinX(island) + IBMostCover()) {
             [gone addObject:icon];
@@ -701,7 +702,7 @@ static void IBLayOutRight(NSArray<UIView *> *icons, UIView *statusBar, CGRect is
         need = -CGFLOAT_MAX;
         squeeze = 0;
     }
-    CGFloat shift = MIN(IBStepAside(need, lean), MAX(room, MIN(need, tight)));
+    CGFloat shift = MIN(IBStepAside(need, lean), MAX(room, tight));
     CGFloat share = squeeze > 0 ? MIN(MAX(need - shift, 0) / squeeze, 1) : 0;
 
     for (UIView *icon in sorted) {
@@ -1037,12 +1038,12 @@ static void IBHookStatusBar(Class cls) {
 
 // The bare island widens to show something. Expanded, or as an alert
 // (charging, silent mode), it spreads over the status bar.
-static const CGFloat IBOpenMinWidth = 270;
-static const CGFloat IBExpandedMinWidth = 200;
-static const CGFloat IBExpandedMinHeight = 50;
+static const CGFloat IBOpenMinWidth = 320;
+static const CGFloat IBExpandedMinWidth = 230;
+static const CGFloat IBExpandedMinHeight = 60;
 static const CGFloat IBMaxHeight = 400; // taller is a full-screen container
-static const CGFloat IBClosedMaxHeight = 60;
-static const CGFloat IBClosedMaxWidth = 360; // wider is not the island's shape
+static const CGFloat IBClosedMaxHeight = 75;
+static const CGFloat IBClosedMaxWidth = 420; // wider is not the island's shape
 static const NSTimeInterval IBSettleTime = 0.25;
 static const CGFloat IBGrowth = 2;              // growing by more is followed at once
 static const NSTimeInterval IBLongestHold = 20; // for Control Center
@@ -1629,7 +1630,7 @@ static void IBUpdateIsland(void) {
     // Icons not to dodge still blur away under it, unless that is off too.
     uint64_t flags = (IBSettingBool(kIBIcons) ? 0 : IBStayFlag) |
                      (IBSettingBool(kIBBlur) && !IBNewFeaturesOff() ? 0 : IBSharpFlag);
-    BOOL elsewhere = IBIslandIsHidden() || IBSettingBool(kIBBelowNotch);
+    BOOL elsewhere = (!IBShowcaseRunning() && IBIslandIsHidden()) || IBSettingBool(kIBBelowNotch);
     uint64_t told = elsewhere                             ? IBLevelIdle
                     : flags == (IBStayFlag | IBSharpFlag) ? IBLevelIdle | flags
                                                           : level | place | flags;

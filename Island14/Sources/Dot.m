@@ -120,7 +120,7 @@ void IBUpdateDot(void) {
         [IBDot addSubview:[[IBRingView alloc] initWithFrame:CGRectInset(IBDot.bounds, -2.75, -2.75)]];
         [IBWindow.rootViewController.view addSubview:IBDot];
     }
-    IBWindow.windowLevel = IBApertureLevel() + 1;
+    IBWindow.windowLevel = IBStatusBarLevel() - 1;
     CGPoint shift = IBIslandShift();
     IBDot.center = CGPointMake(UIScreen.mainScreen.bounds.size.width / 2 + shift.x + 31,
                                MAX(IBStockTop + shift.y + IBStockHeight / 2,

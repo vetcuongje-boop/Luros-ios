@@ -112,7 +112,7 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
   (không nhận được báo đã lưu thì 30 giây sau khi dừng quay).
 - Cỡ giờ và icon giữ nguyên như gốc.
 
-## Bản 3.6: đo từng khung hình / từng pixel của video mẫu
+## Bản 3.7: icon né island như iPhone 14 + đo từng khung hình của video mẫu
 
 Đo trực tiếp **1.409 khung hình ở 30 fps** của video `hi` (vị trí và kích thước
 của khối island đen, vòng tròn tách đôi, chấm cam mic, màu và thời điểm đổi
@@ -136,10 +136,16 @@ lại và tách đôi của video, cả trong Cài đặt lẫn trên island th�
 - Hình dáng island được nội suy giữa các mốc đo 30 fps nên phồng/thu, vượt đà,
   hồi lại và tách đôi **đúng từng khung hình** của video; nội dung **mờ đi rồi
   hiện rõ** (dùng chung công tắc “Hiệu ứng mờ”).
+- **Không đè icon nữa**: khối island tái hiện được vẽ *dưới* tầng icon thanh
+  trạng thái, đồng thời iOS ẩn island gốc đi khi phát hoạt ảnh; kể cả trong khoảnh
+  khắc phồng/thu, đồng hồ, sóng, Wi-Fi, pin vẫn nằm trên cùng và không bao giờ
+  bị khối đen che mất.
 - Đồng hồ, sóng, Wi-Fi, pin nhận đúng bề rộng và trạng thái tách đôi của khối
   island đang vẽ mỗi khung hình, nên **né ra trước, co nhẹ, mờ rồi bật lại** bằng
-  lò xo như video, không bị khối island đè lên. Các hiệu ứng né/lò xo/mờ cũ vẫn
-  giữ nguyên và tuỳ chỉnh được trong Cài đặt.
+  lò xo như iPhone 14: đồng hồ trượt sát mép trái, sóng/Wi-Fi/pin ép khoảng cách
+  và trượt sát mép phải (chỉ co nhẹ mờ đi khi thực sự không còn chỗ). Lực lò xo,
+  độ co và độ mờ khi né được tăng để icon thoát kịp lúc island phồng ra. Áp dụng
+  cho cả hoạt ảnh video lẫn island thật của iOS (Cắm sạc, Gạt im lặng...).
 - Chấm cam mic, chấm đỏ camera, vòng trắng quanh mic và chấm trong khối tách
   đôi được vẽ theo đúng màu của video; công tắc **“Chấm đỏ khi island trống”**
   cho hiện chấm đỏ ngay lúc island không có hoạt động.
@@ -155,8 +161,8 @@ lại và tách đôi của video, cả trong Cài đặt lẫn trên island th�
 
 Chọn gói đúng với jailbreak đang dùng:
 
-- **RootHide**: [com.vetcuongje.island14_3.6_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.6_iphoneos-arm64e.deb)
-- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_3.6_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.6_iphoneos-arm64.deb)
+- **RootHide**: [com.vetcuongje.island14_3.7_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.7_iphoneos-arm64e.deb)
+- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_3.7_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.7_iphoneos-arm64.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài (cài đè lên 2.1 được, Sileo tự cài thêm

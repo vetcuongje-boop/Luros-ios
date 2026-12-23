@@ -35,6 +35,8 @@ UIColor *IBIslandColor(void); // nil for iOS's black
 CGFloat IBIslandOpacity(void); // of that
 CGPoint IBIslandShift(void);  // how far the island is moved
 CGFloat IBApertureLevel(void); // the island window's
+CGFloat IBStatusBarLevel(void); // the window status bar icons draw in
+void IBSetHiddenIsland(BOOL hidden); // mask or reveal iOS's own island
 CGFloat IBWidthScale(void);
 CGFloat IBIslandScale(void);
 CATransform3D IBBaseTransform(CALayer *layer); // of the island's window
