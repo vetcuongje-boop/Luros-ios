@@ -110,7 +110,7 @@ static BOOL IBShowCharging(void) {
 }
 
 // iOS's own silent mode island, without muting anything.
-static BOOL IBShowSilent(void) {
+static BOOL IBPresentSilentHUD(void) {
     id ringer = IBRinger;
     if (ringer == nil) {
         @try {
@@ -148,7 +148,7 @@ void IBShowDemo(IBDemo demo) {
             shown = IBShowCharging();
         } else if (demo == IBDemoSilent) {
             name = @"gạt im lặng";
-            shown = IBShowSilent();
+            shown = IBPresentSilentHUD();
         }
     } @catch (NSException *exception) {
         os_log_error(IBLog(), "demo %llu: %{public}@", demo, exception);
