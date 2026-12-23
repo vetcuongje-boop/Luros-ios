@@ -556,21 +556,25 @@ CGFloat IBStatusBarLevel(void) {
     if (level != 0) {
         return level;
     }
-    for (UIWindow *window in UIApplication.sharedApplication.windows) {
-        UIView *root = window.rootViewController.viewIfLoaded;
-        NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:root ?: window];
-        while (stack.count > 0) {
-            UIView *view = stack.lastObject;
-            [stack removeLastObject];
-            if ([NSStringFromClass(view.class) containsString:@"StatusBar"]) {
-                level = window.windowLevel > 0 ? window.windowLevel : UIWindowLevelStatusBar;
-                return level;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) {
+            continue;
+        }
+        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+            UIView *root = window.rootViewController.viewIfLoaded;
+            NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:root ?: window];
+            while (stack.count > 0) {
+                UIView *view = stack.lastObject;
+                [stack removeLastObject];
+                if ([NSStringFromClass(view.class) containsString:@"StatusBar"]) {
+                    level = window.windowLevel > 0 ? window.windowLevel : UIWindowLevelStatusBar;
+                    return level;
+                }
+                [stack addObjectsFromArray:view.subviews];
             }
-            [stack addObjectsFromArray:view.subviews];
         }
     }
-    level = UIWindowLevelStatusBar;
-    return level;
+    return UIWindowLevelStatusBar;
 }
 
 UIWindowScene *IBIslandScene(void) {

@@ -359,7 +359,8 @@ static void IBStep(CADisplayLink *link) {
     IBCanvas.rainbow = rainbow;
     if (rainbow) {
         NSArray *colors = IBRainbowColors(IBSetting(kIBRingStyle), IBSetting(kIBRingColor));
-        if (![IBCanvas.pillRing.sublayers.firstObject.colors isEqualToArray:colors]) {
+        CAGradientLayer *turning = (CAGradientLayer *)IBCanvas.pillRing.sublayers.firstObject;
+        if (![turning.colors isEqualToArray:colors]) {
             [IBCanvas.pillRing removeFromSuperlayer];
             [IBCanvas.companionRing removeFromSuperlayer];
             IBCanvas.pillRing = IBRainbowLayer(colors);
