@@ -1841,6 +1841,18 @@ __attribute__((constructor)) static void IBInitialize(void) {
         }
         IBStatusBars = [NSHashTable weakObjectsHashTable];
         IBInSpringBoard = [NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"];
+        if (!IBInSpringBoard) {
+            // Apps lay out as SpringBoard does.
+            int gestures;
+            uint64_t kept = 0;
+            if (notify_register_check(IB_GESTURES_NOTIFICATION, &gestures) == NOTIFY_STATUS_OK) {
+                notify_get_state(gestures, &kept);
+                notify_cancel(gestures);
+            }
+            if (kept) {
+                IBKeepGestures();
+            }
+        }
         notify_register_dispatch(IBNotification, &IBListenToken, dispatch_get_main_queue(), ^(int token) {
             IBArrange(YES);
         });

@@ -8,11 +8,25 @@
 #define IB_DOMAIN CFSTR("com.vetcuongje.island14")
 #define IB_PREFS_NOTIFICATION "com.vetcuongje.island14/prefs"
 #define IB_REPORT_NOTIFICATION "com.vetcuongje.island14/report" // write it anew
-#define IB_DEMO_NOTIFICATION "com.vetcuongje.island14/demo"     // show the effects
+#define IB_DEMO_NOTIFICATION "com.vetcuongje.island14/demo"     // state: which IBDemo
 #define IB_ANGEL_NOTIFICATION "com.vetcuongje.island14/angel"   // state: what ReplayKitAngel hooked
+// state: 1 while SpringBoard keeps an iPhone 8 on iPhone X's gestures, for apps
+#define IB_GESTURES_NOTIFICATION "com.vetcuongje.island14/gestures"
 // {"pending": launches not yet proven stable, "tripped": the newer features are
 // off after a crash}
 #define IB_GUARD_PATH @"/var/mobile/Library/Preferences/com.vetcuongje.island14.guard.plist"
+
+// The subtype the island's switch replaced, under IBOriginalKey, while it is on.
+#define IB_BACKUP_PATH @"/var/mobile/Library/Preferences/com.vetcuongje.island14.gestalt.plist"
+static NSString *const IBOriginalKey = @"Original";
+
+// What Settings can ask SpringBoard to show.
+typedef NS_ENUM(uint64_t, IBDemo) {
+    IBDemoRing,       // the island swelling, with the ring
+    IBDemoCharging,   // and iOS's own, without anything changing
+    IBDemoSilent,
+    IBDemoFlashlight,
+};
 
 static NSString *const kIBIsland = @"island";               // iOS's island on
 static NSString *const kIBWidth = @"width";                 // of the bare island, %
@@ -29,16 +43,17 @@ static NSString *const kIBBounce = @"bounce";               // swells on touch
 static NSString *const kIBHaptic = @"haptic";
 static NSString *const kIBIcons = @"icons";                 // status bar keeps clear
 static NSString *const kIBRainbow = @"rainbow";             // a rainbow ring around it
+static NSString *const kIBRingIdle = @"ringIdle";           // kept, island and all, while empty
 static NSString *const kIBBanner = @"banner";               // banners moved down
 static NSString *const kIBBannerX = @"bannerX";             // and by these
 static NSString *const kIBBannerY = @"bannerY";             // further
 
 static inline NSDictionary<NSString *, id> *IBDefaults(void) {
     return @{
-        kIBIsland : @YES, kIBWidth : @80, kIBScale : @100, kIBOpacity : @100, kIBColor : @"",
+        kIBIsland : @YES, kIBWidth : @76, kIBScale : @100, kIBOpacity : @100, kIBColor : @"",
         kIBNoOutline : @NO, kIBHideIdle : @YES, kIBHideLandscape : @YES, kIBBelowNotch : @NO, kIBOffsetX : @0,
         kIBOffsetY : @0, kIBBounce : @YES, kIBHaptic : @YES, kIBIcons : @YES, kIBRainbow : @YES,
-        kIBBanner : @NO, kIBBannerX : @0, kIBBannerY : @0,
+        kIBRingIdle : @NO, kIBBanner : @NO, kIBBannerX : @0, kIBBannerY : @0,
     };
 }
 
@@ -46,6 +61,12 @@ static inline NSString *IBMachine(void) {
     struct utsname name;
     uname(&name);
     return @(name.machine);
+}
+
+// Whether the screen has a notch; the iPhone 8 and 8 Plus, which can have the
+// island as well, have none.
+static inline BOOL IBHasNotch(void) {
+    return ![@[ @"iPhone10,1", @"iPhone10,2", @"iPhone10,4", @"iPhone10,5" ] containsObject:IBMachine()];
 }
 
 // The notch's size in points, {width, height}; iPhone XS's for unknown ones.

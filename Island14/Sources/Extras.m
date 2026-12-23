@@ -73,7 +73,7 @@ CGFloat IBWidthScale(void) {
     return IBClamped(kIBWidth, 50, 120) / 100;
 }
 
-static CGFloat IBIslandOpacity(void) {
+CGFloat IBIslandOpacity(void) {
     return IBOff ? 1 : IBClamped(kIBOpacity, 10, 100) / 100;
 }
 
@@ -89,9 +89,7 @@ CGPoint IBIslandShift(void) {
                        IBShiftDown(IBSettingBool(kIBBelowNotch), IBClamped(kIBOffsetY, -20, 60)));
 }
 
-// Whether anything is moved or repainted, so iOS's fixed black cover over the
-// sensors has to go.
-static BOOL IBCustomized(void) {
+BOOL IBCustomized(void) {
     CGPoint shift = IBIslandShift();
     return shift.x != 0 || shift.y != 0 || IBScaleSetting() != 1 || IBIslandColor() != nil || IBIslandOpacity() < 1;
 }
@@ -143,16 +141,21 @@ static BOOL IBTypesMatch(Method method, const char *types) {
     return YES;
 }
 
+BOOL IBMethodFits(Class cls, SEL selector, const char *types) {
+    Method method = cls != Nil ? class_getInstanceMethod(cls, selector) : NULL;
+    return method != NULL && IBTypesMatch(method, types);
+}
+
 BOOL IBTryHook(const char *className, const char *selectorName, const char *types, IMP replacement, IMP *original) {
     Class cls = objc_getClass(className);
     SEL selector = sel_registerName(selectorName);
-    Method method = cls != Nil ? class_getInstanceMethod(cls, selector) : NULL;
-    BOOL fits = method != NULL && IBTypesMatch(method, types);
+    BOOL fits = IBMethodFits(cls, selector, types);
     if (fits) {
         IBHook(cls, selector, replacement, original);
     }
-    [IBHookReport appendFormat:@"%s %s %s: %s\n", fits ? "✓" : "✗", className, selectorName,
-                              fits ? "ok" : method != NULL ? method_getTypeEncoding(method) : "không có"];
+    Method method = cls != Nil ? class_getInstanceMethod(cls, selector) : NULL;
+    [IBHookReport appendFormat:@"%@ %s %s: %@\n", fits ? @"✓" : @"✗", className, selectorName,
+                              fits ? @"ok" : method != NULL ? @(method_getTypeEncoding(method)) : @"không có"];
     return fits;
 }
 
@@ -314,6 +317,10 @@ static BOOL IBWantsHidden(void) {
     if (IBLandscape && IBSettingBool(kIBHideLandscape)) {
         return YES;
     }
+    // The ring kept round the empty island keeps it shown.
+    if (IBSettingBool(kIBRainbow) && IBSettingBool(kIBRingIdle)) {
+        return NO;
+    }
     // Both ways of telling must agree that it shows something.
     return IBSettingBool(kIBHideIdle) && (IBSystemContent == 0 || !IBIslandHasContent());
 }
@@ -375,14 +382,36 @@ static UIView *IBIvarView(id object, const char *name) {
 static void (*IBOriginalKeyLineMode)(UIView *self, SEL _cmd, NSInteger mode);
 static const char IBKeyLineKey; // the line iOS asked for last
 
-CGFloat IBIslandRadius(UIView *container) {
+CGFloat IBIslandRadius(UIView *container, BOOL live) {
     for (NSString *name in @[ @"_blobEnablingBlackFillView", @"_contentClippingView" ]) {
-        CGFloat radius = IBIvarView(container, name.UTF8String).layer.cornerRadius;
+        CALayer *layer = IBIvarView(container, name.UTF8String).layer;
+        CGFloat radius = ((CALayer *)((live ? layer.presentationLayer : nil) ?: layer)).cornerRadius;
         if (radius > 0) {
             return radius;
         }
     }
     return container.layer.cornerRadius;
+}
+
+BOOL IBShows(UIView *view) {
+    for (; view != nil; view = view.superview) {
+        if (view.hidden || view.alpha < 0.05) {
+            return NO;
+        }
+    }
+    return YES;
+}
+
+// iOS moves the gain map and the black fill out of the container into views
+// behind all of them, and animates them there, so they are what to follow.
+UIView *IBIslandBody(UIView *container) {
+    for (NSString *name in @[ @"_gainMapView", @"_blobEnablingBlackFillView" ]) {
+        UIView *body = IBIvarView(container, name.UTF8String);
+        if (body != nil && body.window == container.window && IBShows(body)) {
+            return body;
+        }
+    }
+    return container;
 }
 
 static void IBPaint(UIView *container) {
@@ -620,6 +649,44 @@ static NSString *IBLockName(id self, SEL _cmd) {
     return found ? best : name;
 }
 
+#pragma mark - The charging island
+
+// iOS sizes the charging island's right side by the kind of screen and gives a
+// notch phone's none, so the percentage ends up under the island. Give it room
+// for the percentage and the 42 pt battery beside it.
+static double (*IBOriginalPowerWidth)(id self, SEL _cmd);
+static double IBPowerWidth(id self, SEL _cmd) {
+    double width = IBOriginalPowerWidth(self, _cmd);
+    if (width > 0) {
+        return width;
+    }
+    UIFont *font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    SEL preferred = NSSelectorFromString(@"sbui_systemAperturePreferredFontForTextStyle:");
+    if (IBMethodFits(object_getClass(UIFont.class), preferred, "@:q")) {
+        font = ((UIFont * (*)(id, SEL, NSInteger))objc_msgSend)(UIFont.class, preferred, 5) ?: font;
+    }
+    return ceil([@"100%" sizeWithAttributes:@{NSFontAttributeName : font}].width) + 2 + 42;
+}
+
+#pragma mark - iPhone X's gestures on an iPhone 8
+
+// The island's subtype takes an iPhone 8 back to its home button. One that was
+// on iPhone X's gestures, subtype 2436, before keeps them: BSPlatform looks for
+// that in MobileGestalt's cache, which now says 2556.
+static BOOL IBHadGestures(void) {
+    return !IBHasNotch() &&
+           [[NSDictionary dictionaryWithContentsOfFile:IB_BACKUP_PATH][IBOriginalKey] integerValue] == 2436;
+}
+
+static NSInteger (*IBOriginalHomeButton)(id self, SEL _cmd);
+static NSInteger IBHomeButton(id self, SEL _cmd) {
+    return 2; // none
+}
+
+void IBKeepGestures(void) {
+    IBTryHook("BSPlatform", "homeButtonType", "q", (IMP)IBHomeButton, (IMP *)&IBOriginalHomeButton);
+}
+
 #pragma mark - Applying
 
 static void IBApplyAll(void) {
@@ -689,6 +756,7 @@ void IBReportExtras(NSMutableString *report) {
                          (unsigned long)IBCurtains.allObjects.count, (unsigned long)IBBanners.allObjects.count,
                          (unsigned long)IBGooAsked];
     IBReportDot(report);
+    IBReportDemo(report);
 }
 
 void IBStartExtras(void) {
@@ -702,7 +770,9 @@ void IBStartExtras(void) {
     });
     static int demoToken;
     notify_register_dispatch(IB_DEMO_NOTIFICATION, &demoToken, dispatch_get_main_queue(), ^(int t) {
-        IBRunDemo();
+        uint64_t demo = IBDemoRing;
+        notify_get_state(t, &demo);
+        IBShowDemo((IBDemo)demo);
     });
     if (IBOff) {
         os_log_error(IBLog(), "the newer features are off after two short SpringBoard launches");
@@ -723,7 +793,16 @@ void IBStartExtras(void) {
     IBTryHook("SBBannerWindow", "setHidden:", "v:B", (IMP)IBBannerHidden, (IMP *)&IBOriginalBannerHidden);
     IBTryHook("SBBannerWindow", "layoutSubviews", "v", (IMP)IBBannerLayout, (IMP *)&IBOriginalBannerLayout);
     IBTryHook("SBUIProudLockIconView", "fileNameForCurrentDevice", "@", (IMP)IBLockName, (IMP *)&IBOriginalLockName);
+    IBTryHook("SBPowerAlertElement", "_trailingViewWidth", "d", (IMP)IBPowerWidth, (IMP *)&IBOriginalPowerWidth);
+    BOOL gestures = IBHadGestures();
+    if (gestures) {
+        IBKeepGestures();
+    }
+    static int gesturesToken; // held, so the state outlives this
+    notify_register_check(IB_GESTURES_NOTIFICATION, &gesturesToken);
+    notify_set_state(gesturesToken, gestures);
     IBHookDot();
+    IBHookDemo();
     // SpringBoard's app is not there yet while tweaks load.
     dispatch_async(dispatch_get_main_queue(), ^{
         IBWatchOrientation();

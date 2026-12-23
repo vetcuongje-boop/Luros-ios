@@ -122,7 +122,8 @@ void IBUpdateDot(void) {
     IBWindow.windowLevel = IBApertureLevel() + 1;
     CGPoint shift = IBIslandShift();
     IBDot.center = CGPointMake(UIScreen.mainScreen.bounds.size.width / 2 + shift.x + 31,
-                               MAX(IBStockTop + shift.y + IBStockHeight / 2, IBNotchSize().height + 8));
+                               MAX(IBStockTop + shift.y + IBStockHeight / 2,
+                                   IBHasNotch() ? IBNotchSize().height + 8 : 0));
     IBDot.backgroundColor = IBSensorMic ? UIColor.systemOrangeColor : UIColor.systemGreenColor;
     IBDot.subviews.firstObject.hidden = !IBSensorMic;
     IBWindow.hidden = NO;

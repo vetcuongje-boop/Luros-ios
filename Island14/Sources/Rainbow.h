@@ -44,16 +44,22 @@ static inline CALayer *IBRainbowLayer(void) {
     return ring;
 }
 
+// The outline of pill, with corners of radius, moved out points.
+static inline UIBezierPath *IBRainbowOutline(CGRect pill, CGFloat radius, CGFloat out) {
+    CGRect outline = CGRectInset(pill, -out, -out);
+    CGFloat most = MIN(outline.size.width, outline.size.height) / 2;
+    return [UIBezierPath bezierPathWithRoundedRect:outline cornerRadius:MAX(MIN(radius + out, most), 0)];
+}
+
 // Puts ring, a sublayer, about a pill at frame with corners of radius, without
-// animating, and sets its colors going if they are not.
+// animating, and sets its colors going if they are not. The line and its glow
+// run just outside the pill: iOS draws a black border just inside the island's
+// edge over whatever is above it, which split a line there in two.
 static inline void IBRainbowPlace(CALayer *ring, CGRect frame, CGFloat radius) {
     CGRect around = CGRectInset(frame, -IBRainbowGlow, -IBRainbowGlow);
-    // The line runs just inside the pill's edge.
-    CGRect inside = CGRectInset(CGRectMake(IBRainbowGlow, IBRainbowGlow, frame.size.width, frame.size.height),
-                                0.75, 0.75);
-    CGFloat most = MIN(inside.size.width, inside.size.height) / 2;
-    UIBezierPath *outline = [UIBezierPath bezierPathWithRoundedRect:inside
-                                                       cornerRadius:MAX(MIN(radius - 0.75, most), 0)];
+    CGRect pill = CGRectMake(IBRainbowGlow, IBRainbowGlow, frame.size.width, frame.size.height);
+    UIBezierPath *glow = IBRainbowOutline(pill, radius, IBRainbowGlow / 2);
+    UIBezierPath *line = IBRainbowOutline(pill, radius, IBRainbowLine / 2);
     CGFloat side = hypot(around.size.width, around.size.height);
     CALayer *colors = ring.sublayers.firstObject;
 
@@ -61,9 +67,9 @@ static inline void IBRainbowPlace(CALayer *ring, CGRect frame, CGFloat radius) {
     [CATransaction setDisableActions:YES];
     ring.frame = around;
     ring.mask.frame = ring.bounds;
-    for (CALayer *stroke in ring.mask.sublayers) {
+    for (CAShapeLayer *stroke in ring.mask.sublayers) {
         stroke.frame = ring.mask.bounds;
-        ((CAShapeLayer *)stroke).path = outline.CGPath;
+        stroke.path = (stroke.lineWidth == IBRainbowLine ? line : glow).CGPath;
     }
     colors.bounds = CGRectMake(0, 0, side, side);
     colors.position = CGPointMake(CGRectGetMidX(ring.bounds), CGRectGetMidY(ring.bounds));

@@ -120,6 +120,11 @@ static UIImage *IBSwatch(UIColor *color) {
 
 #pragma mark - The preview
 
+// Its height in a table width wide: the phone's top, scaled to fit.
+static CGFloat IBPreviewHeight(CGFloat width) {
+    return 34 + (width - 32) / UIScreen.mainScreen.bounds.size.width * 110;
+}
+
 // This phone's top, with the island as the settings draw it.
 @interface IBPreview : UIView
 - (void)demo;
@@ -281,18 +286,23 @@ static UIImage *IBSwatch(UIColor *color) {
     }
 
     // The notch, over the island where they overlap, as the real one is.
-    CGRect cut = CGRectMake(middle - notch.width * s / 2, top, notch.width * s, notch.height * s);
-    [self placeRing:island notch:cut shown:on && (_demo != nil || [IBValue(kIBRainbow) boolValue])];
-    [UIColor.blackColor setFill];
-    [[UIBezierPath bezierPathWithRoundedRect:cut
-                           byRoundingCorners:UIRectCornerBottomLeft | UIRectCornerBottomRight
-                                 cornerRadii:CGSizeMake(20 * s, 20 * s)] fill];
-    [[UIColor colorWithRed:0.1 green:0.12 blue:0.2 alpha:1] setFill];
-    [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(middle + 38 * s, top + 9 * s, 11 * s, 11 * s)] fill];
+    BOOL notched = IBHasNotch();
+    CGRect cut = notched ? CGRectMake(middle - notch.width * s / 2, top, notch.width * s, notch.height * s) : CGRectZero;
+    // The island here is empty, so the ring is on it only if kept then.
+    BOOL kept = [IBValue(kIBRainbow) boolValue] && [IBValue(kIBRingIdle) boolValue];
+    [self placeRing:island notch:cut shown:on && (_demo != nil || kept)];
+    if (notched) {
+        [UIColor.blackColor setFill];
+        [[UIBezierPath bezierPathWithRoundedRect:cut
+                               byRoundingCorners:UIRectCornerBottomLeft | UIRectCornerBottomRight
+                                     cornerRadii:CGSizeMake(20 * s, 20 * s)] fill];
+        [[UIColor colorWithRed:0.1 green:0.12 blue:0.2 alpha:1] setFill];
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(middle + 38 * s, top + 9 * s, 11 * s, 11 * s)] fill];
+    }
 
     // The mic's dot, below the notch.
     CGPoint center = CGPointMake(middle + (across + 31) * s,
-                                 top + MAX(IBStockTop + down + IBStockHeight / 2, notch.height + 8) * s);
+                                 top + MAX(IBStockTop + down + IBStockHeight / 2, notched ? notch.height + 8 : 0) * s);
     [UIColor.systemOrangeColor setFill];
     [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - 3.5 * s, center.y - 3.5 * s, 7 * s, 7 * s)] fill];
     UIBezierPath *ring = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - 6 * s, center.y - 6 * s,
@@ -422,6 +432,18 @@ static void IBRespring(void) {
     ((void (*)(id, SEL, id, id))objc_msgSend)(system, send, [NSSet setWithObject:relaunch], nil);
 }
 
+#pragma mark - Demos in SpringBoard
+
+// Which one goes in the notification's state.
+static void IBAskDemo(IBDemo demo) {
+    static int token = NOTIFY_TOKEN_INVALID;
+    if (token == NOTIFY_TOKEN_INVALID) {
+        notify_register_check(IB_DEMO_NOTIFICATION, &token);
+    }
+    notify_set_state(token, demo);
+    notify_post(IB_DEMO_NOTIFICATION);
+}
+
 #pragma mark - The page
 
 @interface IBPRootListController : PSListController <UIColorPickerViewControllerDelegate>
@@ -510,8 +532,8 @@ static void IBRespring(void) {
     [list addObject:[self toggle:@"Dynamic Island" key:kIBIsland icon:@"capsule.fill" color:black]];
 
     [list addObject:[self group:@"Hình dáng"
-                         footer:@"Đổi độ rộng xong nên Respring. 100% là rộng như iPhone 14 Pro, 80% là ước lượng "
-                                @"island của iPhone 18 Pro."]];
+                         footer:@"Đổi độ rộng xong nên Respring. 100% là rộng như iPhone 14 Pro, 76% là rộng "
+                                @"như island của iPhone 18 Pro."]];
     [list addObject:[self slider:@"Độ rộng" key:kIBWidth from:50 to:120 unit:@"%"]];
     [list addObject:[self slider:@"Kích thước" key:kIBScale from:70 to:140 unit:@"%"]];
     [list addObject:[self slider:@"Độ mờ (độ đậm của island)" key:kIBOpacity from:10 to:100 unit:@"%"]];
@@ -536,13 +558,27 @@ static void IBRespring(void) {
                            color:UIColor.systemTealColor]];
 
     [list addObject:[self group:@"Viền cầu vồng"
-                         footer:@"Hai nút demo cho island phồng ra và chạy viền vài giây, kể cả khi đang tắt viền. "
-                                @"Đang bật “Ẩn khi không có gì” thì viền chỉ hiện khi island có nội dung."]];
+                         footer:@"“Giữ viền khi island trống”: island trống vẫn hiện cùng viền, kể cả khi đang bật "
+                                @"“Ẩn khi không có gì” (tốn pin hơn một chút). Hai nút demo cho island phồng ra và "
+                                @"chạy viền vài giây, kể cả khi đang tắt viền."]];
     [list addObject:[self toggle:@"Viền cầu vồng" key:kIBRainbow icon:@"circle.dashed" color:UIColor.systemPurpleColor]];
+    [list addObject:[self toggle:@"Giữ viền khi island trống" key:kIBRingIdle icon:@"circle"
+                           color:UIColor.systemPurpleColor]];
     [list addObject:[self button:@"Demo trên hình xem trước" action:@selector(demoPreview)
                             icon:IBRowIcon(@"play.rectangle.fill", UIColor.systemIndigoColor)]];
     [list addObject:[self button:@"Demo trên island thật" action:@selector(demoIsland)
                             icon:IBRowIcon(@"sparkles", UIColor.systemOrangeColor)]];
+
+    [list addObject:[self group:@"Demo như máy thật"
+                         footer:@"iOS hiện đúng island của nó như khi cắm sạc, gạt im lặng hay bật đèn pin, mà "
+                                @"pin, chuông và đèn vẫn giữ nguyên. Cần đang bật island; iOS không cho gọi cái "
+                                @"nào thì chạy demo viền thay."]];
+    [list addObject:[self button:@"Cắm sạc" action:@selector(demoCharging)
+                            icon:IBRowIcon(@"battery.100.bolt", UIColor.systemGreenColor)]];
+    [list addObject:[self button:@"Gạt im lặng" action:@selector(demoSilent)
+                            icon:IBRowIcon(@"bell.slash.fill", UIColor.systemRedColor)]];
+    [list addObject:[self button:@"Đèn pin" action:@selector(demoFlashlight)
+                            icon:IBRowIcon(@"flashlight.on.fill", UIColor.systemYellowColor)]];
 
     [list addObject:[self group:@"Hiệu ứng" footer:@"Chấm mic/camera luôn được vẽ thêm bên dưới tai thỏ, mic có "
                                                    @"viền trắng."]];
@@ -573,11 +609,22 @@ static void IBRespring(void) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"Island14";
-    CGFloat width = self.view.bounds.size.width;
-    CGFloat height = 34 + (width - 32) / UIScreen.mainScreen.bounds.size.width * 110;
-    IBPreview *preview = [[IBPreview alloc] initWithFrame:CGRectMake(0, 0, width, height)];
+    CGFloat width = UIScreen.mainScreen.bounds.size.width;
+    IBPreview *preview = [[IBPreview alloc] initWithFrame:CGRectMake(0, 0, width, IBPreviewHeight(width))];
     preview.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     self.table.tableHeaderView = preview;
+}
+
+// The table may not have had its width yet in viewDidLoad.
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    UIView *preview = self.table.tableHeaderView;
+    CGFloat width = self.table.bounds.size.width;
+    if ([preview isKindOfClass:IBPreview.class] && width > 0 &&
+        fabs(preview.bounds.size.height - IBPreviewHeight(width)) > 0.5) {
+        preview.frame = CGRectMake(0, 0, width, IBPreviewHeight(width));
+        self.table.tableHeaderView = preview; // for the table to take the new height
+    }
 }
 
 - (id)readPreferenceValue:(PSSpecifier *)specifier {
@@ -647,7 +694,19 @@ static void IBRespring(void) {
 }
 
 - (void)demoIsland {
-    notify_post(IB_DEMO_NOTIFICATION);
+    IBAskDemo(IBDemoRing);
+}
+
+- (void)demoCharging {
+    IBAskDemo(IBDemoCharging);
+}
+
+- (void)demoSilent {
+    IBAskDemo(IBDemoSilent);
+}
+
+- (void)demoFlashlight {
+    IBAskDemo(IBDemoFlashlight);
 }
 
 - (void)rearm {

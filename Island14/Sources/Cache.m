@@ -13,20 +13,19 @@
 static NSString *const IBCachePath =
     @"/var/containers/Shared/SystemGroup/systemgroup.com.apple.mobilegestaltcache/Library/Caches/"
     @"com.apple.MobileGestalt.plist";
-// The subtype "off" puts back.
-static NSString *const IBBackupPath = @"/var/mobile/Library/Preferences/com.vetcuongje.island14.gestalt.plist";
 static NSString *const IBTraitsKey = @"oPeik/9e8lQWMszEjbPzng"; // ArtworkTraits
 static NSString *const IBSubtypeKey = @"ArtworkDeviceSubType";
-static NSString *const IBOriginalKey = @"Original";
 static const long IBIslandSubtype = 2556; // iPhone 14 Pro
 
-// The notched iPhones that iOS 16 to 18 run on, with their own subtypes; 0 for
-// any other.
+// The notched iPhones that iOS 16 to 18 run on, and the iPhone 8 and 8 Plus,
+// with their own subtypes; 0 for any other.
 static long IBOwnSubtype(const char *machine) {
     static const struct {
         const char *machine;
         long subtype;
     } phones[] = {
+        {"iPhone10,1", 569}, {"iPhone10,4", 569},                         // 8
+        {"iPhone10,2", 570}, {"iPhone10,5", 570},                         // 8 Plus
         {"iPhone10,3", 2436}, {"iPhone10,6", 2436},                       // X
         {"iPhone11,2", 2436}, {"iPhone11,4", 2688}, {"iPhone11,6", 2688}, // XS, XS Max
         {"iPhone11,8", 1792},                                             // XR
@@ -68,14 +67,14 @@ static BOOL IBWriteSubtype(NSMutableDictionary *cache, NSMutableDictionary *trai
 }
 
 BOOL IBHasIslandBackup(void) {
-    return [NSDictionary dictionaryWithContentsOfFile:IBBackupPath] != nil;
+    return [NSDictionary dictionaryWithContentsOfFile:IB_BACKUP_PATH] != nil;
 }
 
 BOOL IBSetIslandCache(BOOL on, NSString **message) {
     NSString *machine = IBMachine();
     long own = IBOwnSubtype(machine.UTF8String);
     if (own == 0) {
-        *message = [NSString stringWithFormat:@"%@ không phải iPhone tai thỏ, giữ nguyên MobileGestalt", machine];
+        *message = [NSString stringWithFormat:@"%@ không phải iPhone tai thỏ hay iPhone 8, giữ nguyên MobileGestalt", machine];
         return YES;
     }
 
@@ -95,14 +94,14 @@ BOOL IBSetIslandCache(BOOL on, NSString **message) {
         return NO;
     }
     long current = [traits[IBSubtypeKey] integerValue];
-    NSDictionary *backup = [NSDictionary dictionaryWithContentsOfFile:IBBackupPath];
+    NSDictionary *backup = [NSDictionary dictionaryWithContentsOfFile:IB_BACKUP_PATH];
 
     if (on) {
         if (backup == nil) {
             // An island already on, such as VisibleIsland's, is not the phone's
             // own.
             long original = current != 0 && !IBIsIslandSubtype(current) ? current : own;
-            [@{IBOriginalKey : @(original)} writeToFile:IBBackupPath atomically:YES];
+            [@{IBOriginalKey : @(original)} writeToFile:IB_BACKUP_PATH atomically:YES];
         }
         if (IBIsIslandSubtype(current)) {
             *message = [NSString stringWithFormat:@"island đã bật sẵn (%ld)", current];
@@ -127,6 +126,6 @@ BOOL IBSetIslandCache(BOOL on, NSString **message) {
     } else {
         *message = [NSString stringWithFormat:@"%@ = %ld, respring để áp dụng", IBSubtypeKey, original];
     }
-    [NSFileManager.defaultManager removeItemAtPath:IBBackupPath error:NULL];
+    [NSFileManager.defaultManager removeItemAtPath:IB_BACKUP_PATH error:NULL];
     return YES;
 }
