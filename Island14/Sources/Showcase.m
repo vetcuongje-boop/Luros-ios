@@ -572,7 +572,7 @@ typedef struct {
     CFTimeInterval duration;
 } IBShowScript;
 
-static const IBShowScript IBShowScriptFor(IBShow show) {
+static IBShowScript IBShowScriptFor(IBShow show) {
     switch (show) {
         case IBShowRing:
             return (IBShowScript){IBShowRingBeats, sizeof(IBShowRingBeats) / sizeof(IBShowBeat), IBShowRingDuration};
@@ -805,8 +805,8 @@ static CGFloat IBCompanionColorAlpha(IBShowCompanion kind) {
     return kind == IBCompanionNone ? 0 : 1;
 }
 
-static void IBPublishState(IBLevel level, BOOL split, CGRect island) {
-    uint64_t state = level;
+static void IBPublishState(IBShowLevel level, BOOL split, CGRect island) {
+    uint64_t state = (uint64_t)level;
     if (split) {
         state |= 1 << 2; // IBSplitFlag
     }
@@ -844,8 +844,8 @@ static void IBStopShow(BOOL restore) {
     IBVisible = NO;
     IBPublishedState = UINT64_MAX;
     IBWindow.hidden = YES;
-    [IBSetBlur(IBContentA, 0)];
-    [IBSetBlur(IBContentB, 0)];
+    IBSetBlur(IBContentA, 0);
+    IBSetBlur(IBContentB, 0);
     IBContentA.alpha = 0;
     IBContentB.alpha = 0;
     if (restore) {
