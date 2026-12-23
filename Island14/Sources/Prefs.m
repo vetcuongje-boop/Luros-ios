@@ -329,16 +329,16 @@ static CGFloat IBPreviewHeight(CGFloat width) {
         [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(middle + 38 * s, top + 9 * s, 11 * s, 11 * s)] fill];
     }
 
-    // The mic's dot, below the notch.
-    CGPoint center = CGPointMake(middle + (across + 31) * s,
-                                 top + MAX(IBStockTop + down + IBStockHeight / 2, notched ? notch.height + 8 : 0) * s);
+    // The iPhone 14's sensor dots, inside the island at their measured places.
+    CGPoint dotY = CGPointMake(0, top + (IBStockTop + down + IBStockHeight * scale / 2) * s);
+    CGFloat bare = width * scale;
+    CGFloat dot = 8 * scale * s;
+    [UIColor.systemGreenColor setFill];
+    [[UIBezierPath bezierPathWithOvalInRect:
+        CGRectMake(middle + (across - bare * 0.403) * s - dot / 2, dotY.y - dot / 2, dot, dot)] fill];
     [UIColor.systemOrangeColor setFill];
-    [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - 3.5 * s, center.y - 3.5 * s, 7 * s, 7 * s)] fill];
-    UIBezierPath *ring = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - 6 * s, center.y - 6 * s,
-                                                                           12 * s, 12 * s)];
-    [UIColor.whiteColor setStroke];
-    ring.lineWidth = 1.25 * s;
-    [ring stroke];
+    [[UIBezierPath bezierPathWithOvalInRect:
+        CGRectMake(middle + (across + bare * 0.144) * s - dot / 2, dotY.y - dot / 2, dot, dot)] fill];
 
 
     CGContextRestoreGState(context);

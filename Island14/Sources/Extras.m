@@ -439,27 +439,64 @@ CGRect IBIslandBodyRect(UIView *container) {
 
 static void IBPaint(UIView *container) {
     static const char IBPaintedKey;
+    static const char IBDarkLineKey, IBLightLineKey, IBGainAlphaKey;
     UIColor *color = IBIslandColor();
     CGFloat opacity = IBIslandOpacity();
     BOOL custom = color != nil || opacity < 1;
+    BOOL bare = IBSettingBool(kIBNoOutline);
     if (custom || [objc_getAssociatedObject(container, &IBPaintedKey) boolValue]) {
-        // The island's black: a fill, over a layer that makes it black to the
-        // display's brightest.
         UIView *fill = IBIvarView(container, "_blobEnablingBlackFillView");
         UIView *gain = IBIvarView(container, "_gainMapView");
         fill.backgroundColor = color ?: UIColor.blackColor;
         fill.alpha = opacity;
-        gain.alpha = custom && !fill.hidden ? 0 : opacity;
+        // The gain map gives iOS's black its fine pattern: on a translucent
+        // island that pattern shows through as stripes, so hide it and paint
+        // the desired colour with one clean, uniform fill instead.
+        if (custom) {
+            if (objc_getAssociatedObject(container, &IBGainAlphaKey) == nil) {
+                objc_setAssociatedObject(container, &IBGainAlphaKey, @(gain.alpha),
+                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            gain.alpha = 0;
+            gain.hidden = YES;
+        } else {
+            NSNumber *kept = objc_getAssociatedObject(container, &IBGainAlphaKey);
+            gain.hidden = NO;
+            gain.alpha = kept != nil ? kept.doubleValue : opacity;
+            if (kept != nil) {
+                objc_setAssociatedObject(container, &IBGainAlphaKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+        }
         objc_setAssociatedObject(container, &IBPaintedKey, @(custom), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    BOOL bare = IBSettingBool(kIBNoOutline);
     NSNumber *asked = objc_getAssociatedObject(container, &IBKeyLineKey);
     if (IBOriginalKeyLineMode != NULL && asked != nil) {
         IBOriginalKeyLineMode(container, sel_registerName("setKeyLineMode:"), bare ? 0 : asked.integerValue);
     }
-    if (bare) {
-        IBIvarView(container, "_darkBkgKeyLineView").alpha = 0;
-        IBIvarView(container, "_lightBkgKeyLineView").alpha = 0;
+    // iOS's thin key lines show through a translucent island as little dashes
+    // inside the pill; hide them whenever the island is repainted, and restore
+    // their own alphas when it goes back to stock black.
+    UIView *dark = IBIvarView(container, "_darkBkgKeyLineView");
+    UIView *light = IBIvarView(container, "_lightBkgKeyLineView");
+    BOOL hideLines = bare || custom;
+    if (hideLines) {
+        if (objc_getAssociatedObject(container, &IBDarkLineKey) == nil) {
+            objc_setAssociatedObject(container, &IBDarkLineKey, @(dark.alpha),
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            objc_setAssociatedObject(container, &IBLightLineKey, @(light.alpha),
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        dark.alpha = 0;
+        light.alpha = 0;
+    } else {
+        NSNumber *keptDark = objc_getAssociatedObject(container, &IBDarkLineKey);
+        NSNumber *keptLight = objc_getAssociatedObject(container, &IBLightLineKey);
+        if (keptDark != nil) {
+            dark.alpha = keptDark.doubleValue;
+            light.alpha = keptLight != nil ? keptLight.doubleValue : 0;
+            objc_setAssociatedObject(container, &IBDarkLineKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            objc_setAssociatedObject(container, &IBLightLineKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
     }
 }
 

@@ -112,7 +112,7 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
   (không nhận được báo đã lưu thì 30 giây sau khi dừng quay).
 - Cỡ giờ và icon giữ nguyên như gốc.
 
-## Bản 4.1: né island chuẩn theo từng khung hình, không rung khi né
+## Bản 4.2: trong island sạch khi chỉnh độ mờ + chấm mic/camera đúng iPhone 14
 
 Bỏ hẳn phần dựng lại hoạt ảnh theo video: Island14 để **iOS vẽ chính island của
 nó** cho mọi tác vụ, và thêm hiệu ứng chuyển trạng thái giống iPhone 14 Pro lên
@@ -130,6 +130,15 @@ trên mọi thời điểm đổi trạng thái (công tắc **“Hiệu ứng i
   hơi co nhẹ và mờ đi trong lúc di chuyển, nảy lại khi về vị trí; chỉ co nhẹ mờ
   đi hẳn khi thực sự không còn chỗ. Icon luôn nằm trên khối island nên **không
   bao giờ bị đè lên**.
+- **Chỉnh độ mờ sạch, không còn vạch kẻ**: khi đổi độ mờ/màu island, lớp gain
+  map và các đường viền key line của iOS (nguyên nhân tạo những vạch kẻ bên
+  trong khối island) được ẩn đi, chỉ còn một lớp tô màu đồng nhất; trả về 100%
+  thì khôi phục nguyên bản.
+- **Chấm tròn mic / camera đúng iPhone 14**: chấm xanh camera ở bên trái island
+  (lệch −0,403 × chiều rộng island), chấm cam mic ở bên phải (+0,144 × chiều
+  rộng), cùng nằm trên đường giữa theo chiều dọc, đường kính 8pt co theo cỡ
+  island; bỏ viền trắng cũ và vị trí dưới tai thỏ, hiện đúng hai chấm riêng
+  khi bật mic hoặc camera, nảy lên bằng lò xo như máy thật.
 - **Viền cầu vồng** vẫn bám sát từng khung hình chuyển động của island thật,
   kể cả khi đổi màu hay giữ viền lúc island trống.
 - Các demo gốc (Cắm sạc, Gạt im lặng, Face ID) và mọi tuỳ chỉnh cũ (độ rộng, cỡ,
@@ -139,8 +148,8 @@ trên mọi thời điểm đổi trạng thái (công tắc **“Hiệu ứng i
 
 Chọn gói đúng với jailbreak đang dùng:
 
-- **RootHide**: [com.vetcuongje.island14_4.1_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_4.1_iphoneos-arm64e.deb)
-- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_4.1_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_4.1_iphoneos-arm64.deb)
+- **RootHide**: [com.vetcuongje.island14_4.2_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_4.2_iphoneos-arm64e.deb)
+- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_4.2_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_4.2_iphoneos-arm64.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài (cài đè lên 2.1 được, Sileo tự cài thêm

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 //
-// The camera and mic dot, moved below the notch in a window just above the
-// island's, with a white ring about the mic's. iOS's own dot stays where it is;
-// this only shows it again where the notch does not cover it.
+// The microphone and camera dots of the iPhone 14 Dynamic Island, drawn inside
+// the island at their measured positions rather than below the notch:
+//   - camera (green):  0.403 of the bare island's width to the left of centre
+//   - mic     (orange): 0.144 of the bare island's width to the right of centre
+// both at the island's vertical middle, 8 pt across, scaled with the island.
+// Those are the exact coordinates of the sensor dots in the reference video.
 #import "Extras.h"
 #import "Keys.h"
 #import <QuartzCore/QuartzCore.h>
@@ -13,30 +16,6 @@ static BOOL IBSensorActive = NO; // camera or mic
 static BOOL IBSensorMic = NO;
 static NSUInteger IBSensorNews = 0; // for the report
 static BOOL IBStarted = NO;
-
-#pragma mark - A white ring about a dot
-
-@interface IBRingView : UIView
-@end
-
-@implementation IBRingView
-
-- (instancetype)initWithFrame:(CGRect)frame {
-    if ((self = [super initWithFrame:frame])) {
-        self.userInteractionEnabled = NO;
-        self.layer.borderColor = UIColor.whiteColor.CGColor;
-        self.layer.borderWidth = 1.25;
-        self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    }
-    return self;
-}
-
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    self.layer.cornerRadius = self.bounds.size.width / 2;
-}
-
-@end
 
 #pragma mark - The window
 
@@ -75,7 +54,8 @@ static BOOL IBStarted = NO;
 @end
 
 static IBDotWindow *IBWindow;
-static UIView *IBDot;
+static UIView *IBCameraDot;
+static UIView *IBMicDot;
 
 static BOOL IBMakeWindow(void) {
     if (IBWindow != nil) {
@@ -95,40 +75,16 @@ static BOOL IBMakeWindow(void) {
 }
 
 BOOL IBDotNeedsIsland(void) {
-    return IBSensorActive && IBDot == nil;
+    return IBSensorActive && IBCameraDot == nil && IBMicDot == nil;
 }
 
-// Just below the notch, beside where the island's camera would be.
-void IBUpdateDot(void) {
-    if (!IBStarted) {
+// Pops in from small, as the iPhone 14's indicator does.
+static void IBShowDot(UIView *dot, BOOL show) {
+    if (dot.hidden == !show) {
         return;
     }
-    if (!IBSensorActive || IBIsLandscape()) {
-        [IBDot removeFromSuperview];
-        IBDot = nil;
-        IBWindow.hidden = YES;
-        return;
-    }
-    if (!IBMakeWindow()) {
-        return;
-    }
-    BOOL fresh = IBDot == nil;
-    if (fresh) {
-        IBDot = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 7, 7)];
-        IBDot.layer.cornerRadius = 3.5;
-        [IBDot addSubview:[[IBRingView alloc] initWithFrame:CGRectInset(IBDot.bounds, -2.75, -2.75)]];
-        [IBWindow.rootViewController.view addSubview:IBDot];
-    }
-    IBWindow.windowLevel = IBStatusBarLevel() - 1;
-    CGPoint shift = IBIslandShift();
-    IBDot.center = CGPointMake(UIScreen.mainScreen.bounds.size.width / 2 + shift.x + 31,
-                               MAX(IBStockTop + shift.y + IBStockHeight / 2,
-                                   IBHasNotch() ? IBNotchSize().height + 8 : 0));
-    IBDot.backgroundColor = IBSensorMic ? UIColor.systemOrangeColor : UIColor.systemGreenColor;
-    IBDot.subviews.firstObject.hidden = !IBSensorMic;
-    IBWindow.hidden = NO;
-    if (fresh) {
-        UIView *dot = IBDot;
+    dot.hidden = !show;
+    if (show) {
         dot.transform = CGAffineTransformMakeScale(0.2, 0.2);
         [UIView animateWithDuration:0.45
                               delay:0
@@ -138,6 +94,55 @@ void IBUpdateDot(void) {
                          animations:^{ dot.transform = CGAffineTransformIdentity; }
                          completion:nil];
     }
+}
+
+// The sensor dots sit inside the island: green on the left for the camera,
+// orange on the right for the microphone, both on the island's middle line.
+void IBUpdateDot(void) {
+    if (!IBStarted) {
+        return;
+    }
+    BOOL camera = IBSensorActive && !IBSensorMic;
+    BOOL mic = IBSensorActive && IBSensorMic;
+    if (!camera && !mic) {
+        [IBCameraDot removeFromSuperview];
+        [IBMicDot removeFromSuperview];
+        IBCameraDot = nil;
+        IBMicDot = nil;
+        IBWindow.hidden = YES;
+        return;
+    }
+    if (!IBMakeWindow()) {
+        return;
+    }
+    if (IBCameraDot == nil) {
+        IBCameraDot = [[UIView alloc] initWithFrame:CGRectZero];
+        IBCameraDot.backgroundColor = UIColor.systemGreenColor;
+        IBCameraDot.hidden = YES;
+        [IBWindow.rootViewController.view addSubview:IBCameraDot];
+    }
+    if (IBMicDot == nil) {
+        IBMicDot = [[UIView alloc] initWithFrame:CGRectZero];
+        IBMicDot.backgroundColor = UIColor.systemOrangeColor;
+        IBMicDot.hidden = YES;
+        [IBWindow.rootViewController.view addSubview:IBMicDot];
+    }
+    IBWindow.windowLevel = IBApertureLevel() + 1;
+    CGPoint shift = IBIslandShift();
+    CGFloat scale = IBIslandScale();
+    CGFloat bare = IBIslandBareWidth() * scale;
+    CGFloat diameter = 8 * scale;
+    CGFloat centerX = UIScreen.mainScreen.bounds.size.width / 2 + shift.x;
+    CGFloat centerY = IBStockTop + shift.y + IBStockHeight * scale / 2;
+    IBCameraDot.frame = CGRectMake(centerX - bare * 0.403 - diameter / 2,
+                                   centerY - diameter / 2, diameter, diameter);
+    IBCameraDot.layer.cornerRadius = diameter / 2;
+    IBMicDot.frame = CGRectMake(centerX + bare * 0.144 - diameter / 2,
+                                centerY - diameter / 2, diameter, diameter);
+    IBMicDot.layer.cornerRadius = diameter / 2;
+    IBShowDot(IBCameraDot, camera);
+    IBShowDot(IBMicDot, mic);
+    IBWindow.hidden = NO;
 }
 
 #pragma mark - Camera and mic
@@ -157,19 +162,6 @@ static uintptr_t (*IBOriginalIndicatorType)(UIViewController *self, SEL _cmd, NS
 static uintptr_t IBIndicatorType(UIViewController *self, SEL _cmd, NSUInteger type) {
     uintptr_t result = IBOriginalIndicatorType(self, _cmd, type);
     IBSensorMic = type != 0; // 0 is the camera
-    // The same ring about iOS's dot, where that one shows.
-    SEL selector = NSSelectorFromString(@"indicatorView");
-    UIView *dot = [self respondsToSelector:selector] ? ((id (*)(id, SEL))objc_msgSend)(self, selector) : nil;
-    if ([dot isKindOfClass:UIView.class]) {
-        static const char IBRingKey;
-        IBRingView *ring = objc_getAssociatedObject(dot, &IBRingKey);
-        if (ring == nil && IBSensorMic) {
-            ring = [[IBRingView alloc] initWithFrame:CGRectInset(dot.bounds, -2, -2)];
-            objc_setAssociatedObject(dot, &IBRingKey, ring, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            [dot addSubview:ring];
-        }
-        ring.hidden = !IBSensorMic;
-    }
     IBUpdateDot();
     return result;
 }
