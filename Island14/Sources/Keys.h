@@ -27,15 +27,6 @@ typedef NS_ENUM(uint64_t, IBDemo) {
     IBDemoSilent,
     // Recreations of the Dynamic Island animations from the reference video.
     // Kept at 10+ so they cannot collide with iOS's own demos above.
-    IBDemoShowRing = 10,
-    IBDemoShowSilent,
-    IBDemoShowDND,
-    IBDemoShowVoiceMemo,
-    IBDemoShowSaved,
-    IBDemoShowSiri,
-    IBDemoShowMusic,
-    IBDemoShowTranslate,
-    IBDemoShowSequence,
 };
 
 static NSString *const kIBIsland = @"island";               // iOS's island on
@@ -57,12 +48,10 @@ static NSString *const kIBRingIdle = @"ringIdle";           // kept, island and 
 static NSString *const kIBRingStyle = @"ringStyle";         // its colors: a preset, or "custom"
 static NSString *const kIBRingColor = @"ringColor";         // "#RRGGBB" for "custom"
 static NSString *const kIBBlur = @"blur";                   // the island's content blurs as it changes
+static NSString *const kIBStateAnim = @"stateAnim";           // iPhone-like spring/blur/pop on every real state
 static NSString *const kIBBanner = @"banner";               // banners moved down
 static NSString *const kIBBannerX = @"bannerX";             // and by these
 static NSString *const kIBBannerY = @"bannerY";             // further
-static NSString *const kIBIdleDot = @"idleDot";             // red camera dot in the bare island
-static NSString *const kIBShowHaptic = @"showHaptic";       // buzz as a video scene changes shape
-static NSString *const kIBMirror = @"mirror";               // play the recreated scenes on real iOS events
 
 static inline NSDictionary<NSString *, id> *IBDefaults(void) {
     return @{
@@ -71,7 +60,7 @@ static inline NSDictionary<NSString *, id> *IBDefaults(void) {
         kIBOffsetY : @0, kIBBounce : @YES, kIBHaptic : @YES, kIBIcons : @YES, kIBRainbow : @YES,
         kIBRingIdle : @NO, kIBRingStyle : @"rainbow", kIBRingColor : @"#00E5FF", kIBBlur : @YES,
         kIBBanner : @NO, kIBBannerX : @0, kIBBannerY : @0,
-        kIBIdleDot : @NO, kIBShowHaptic : @YES, kIBMirror : @YES,
+        kIBStateAnim : @YES,
     };
 }
 

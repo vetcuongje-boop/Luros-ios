@@ -6,7 +6,6 @@
 #import "Cache.h"
 #import "Keys.h"
 #import "Rainbow.h"
-#import "ShowDraw.h"
 #import <LocalAuthentication/LocalAuthentication.h>
 #import <UIKit/UIKit.h>
 #import <math.h>
@@ -156,7 +155,6 @@ static CGFloat IBPreviewHeight(CGFloat width) {
 // This phone's top, with the island as the settings draw it.
 @interface IBPreview : UIView
 - (void)demo;
-- (void)demoShow;
 @end
 
 @implementation IBPreview {
@@ -165,8 +163,6 @@ static CGFloat IBPreviewHeight(CGFloat width) {
     CADisplayLink *_demo; // while it runs
     CFTimeInterval _demoBegan;
     int _demoSwells; // felt so far
-    CADisplayLink *_show; // while the video's scenes play here
-    CFTimeInterval _showBegan;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -195,32 +191,6 @@ static CGFloat IBPreviewHeight(CGFloat width) {
     if (self.window == nil) {
         [_demo invalidate];
         _demo = nil;
-        [_show invalidate];
-        _show = nil;
-    }
-    [self setNeedsDisplay];
-}
-
-// Cycles through the scenes of the reference video in the preview.
-- (void)demoShow {
-    [_demo invalidate];
-    _demo = nil;
-    [_show invalidate];
-    _showBegan = CACurrentMediaTime();
-    _show = [CADisplayLink displayLinkWithTarget:self selector:@selector(showStep)];
-    [_show addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
-}
-
-- (void)showStep {
-    static const IBShowContent scenes[] = {
-        IBShowContentRing, IBShowContentSilent, IBShowContentDND,
-        IBShowContentVoiceMemo, IBShowContentMemoCompact, IBShowContentSavedWide,
-        IBShowContentSiri, IBShowContentMusic, IBShowContentTranslateListening,
-        IBShowContentTranslateSwapped, IBShowContentTranslateText,
-    };
-    if (CACurrentMediaTime() - _showBegan >= sizeof(scenes) / sizeof(scenes[0]) * 1.8) {
-        [_show invalidate];
-        _show = nil;
     }
     [self setNeedsDisplay];
 }
@@ -283,46 +253,6 @@ static CGFloat IBPreviewHeight(CGFloat width) {
         IBRainbowColors(IBValue(kIBRingStyle), IBValue(kIBRingColor));
     [CATransaction commit];
     IBRainbowPlace(_ring, island, island.size.height / 2);
-}
-
-// Draws one of the video's scenes in the preview, using the same content code.
-- (void)drawShow:(CGContextRef)context s:(CGFloat)s middle:(CGFloat)middle top:(CGFloat)top {
-    static const IBShowContent scenes[] = {
-        IBShowContentRing, IBShowContentSilent, IBShowContentDND,
-        IBShowContentVoiceMemo, IBShowContentMemoCompact, IBShowContentSavedWide,
-        IBShowContentSiri, IBShowContentMusic, IBShowContentTranslateListening,
-        IBShowContentTranslateSwapped, IBShowContentTranslateText,
-    };
-    CFTimeInterval elapsed = CACurrentMediaTime() - _showBegan;
-    NSUInteger count = sizeof(scenes) / sizeof(scenes[0]);
-    NSUInteger index = (NSUInteger)(elapsed / 1.8) % count;
-    IBShowContent content = scenes[index];
-    CGFloat fade = MIN(1, fmod(elapsed, 1.8) / 0.18) * MIN(1, (1.8 - fmod(elapsed, 1.8)) / 0.18);
-    BOOL wide = content == IBShowContentVoiceMemo || content == IBShowContentSavedWide ||
-                content == IBShowContentSiri || content == IBShowContentMusic ||
-                content == IBShowContentTranslateListening || content == IBShowContentTranslateSwapped ||
-                content == IBShowContentTranslateText;
-    BOOL compact = content == IBShowContentMemoCompact;
-    CGFloat islandScale = [IBValue(kIBScale) doubleValue] / 100;
-    CGFloat baseW = IBStockWidth * ([IBValue(kIBWidth) doubleValue] / 100) * islandScale;
-    CGFloat w = baseW * (wide ? 2.22 : compact ? 1.58 : 1.68) * s;
-    CGFloat h = IBStockHeight * islandScale * (wide ? 2.75 : 1.18) * s;
-    CGFloat pillTop = top + (wide ? 3 : IBStockTop) * s;
-    CGRect pill = CGRectMake(middle - w / 2, pillTop, w, h);
-
-    CGContextSaveGState(context);
-    CGContextSetAlpha(context, MAX(0.1, fade));
-    UIBezierPath *shape = [UIBezierPath bezierPathWithRoundedRect:pill cornerRadius:h / 2];
-    [UIColor.blackColor setFill];
-    [shape fill];
-    IBShowDrawContent(context, pill, content, elapsed, s * (baseW / IBStockWidth));
-    if (compact) {
-        CGRect circle = CGRectMake(CGRectGetMaxX(pill) + 8 * s, pill.origin.y, h, h);
-        [[UIBezierPath bezierPathWithRoundedRect:circle cornerRadius:h / 2] fill];
-        [UIColor.systemRedColor setFill];
-        [[UIBezierPath bezierPathWithOvalInRect:CGRectInset(circle, h * 0.34, h * 0.34)] fill];
-    }
-    CGContextRestoreGState(context);
 }
 
 - (void)drawRect:(CGRect)rect {
@@ -410,17 +340,6 @@ static CGFloat IBPreviewHeight(CGFloat width) {
     ring.lineWidth = 1.25 * s;
     [ring stroke];
 
-    // The red camera dot, when asked for in the bare island.
-    if (on && [IBValue(kIBIdleDot) boolValue]) {
-        [UIColor.systemRedColor setFill];
-        [[UIBezierPath bezierPathWithOvalInRect:
-            CGRectMake(island.origin.x + island.size.width * 0.14 - 4 * s,
-                       CGRectGetMidY(island) - 4 * s, 8 * s, 8 * s)] fill];
-    }
-
-    if (_show != nil) {
-        [self drawShow:context s:s middle:middle top:top];
-    }
 
     CGContextRestoreGState(context);
     [[UIColor colorWithWhite:0 alpha:0.85] setStroke];
@@ -829,45 +748,18 @@ static void IBAskDemo(IBDemo demo) {
                                 icon:IBRowIcon(@"faceid", UIColor.systemGreenColor)]];
     }
 
-    [list addObject:[self group:@"Hoạt ảnh theo video"
-                         footer:@"Tái hiện từng hoạt ảnh Dynamic Island trong video mẫu: biểu tượng, màu sắc, "
-                                @"phồng/thu có đàn hồi, mờ rồi hiện rõ, chấm tách đôi và icon thanh trạng thái né "
-                                @"theo. “Chạy toàn bộ” phát lại trọn chuỗi theo đúng thứ tự."]];
-    [list addObject:[self button:@"Xem trước trên hình mẫu" action:@selector(demoShow)
-                            icon:IBRowIcon(@"film.fill", UIColor.systemPinkColor)]];
-    [list addObject:[self button:@"Chạy toàn bộ (47 giây)" action:@selector(showSequence)
-                            icon:IBRowIcon(@"play.circle.fill", UIColor.systemBlueColor)]];
-    [list addObject:[self button:@"Đổ chuông / Im lặng" action:@selector(showRing)
-                            icon:IBRowIcon(@"bell.fill", UIColor.systemRedColor)]];
-    [list addObject:[self button:@"Không làm phiền" action:@selector(showDND)
-                            icon:IBRowIcon(@"moon.fill", UIColor.systemIndigoColor)]];
-    [list addObject:[self button:@"Ghi âm" action:@selector(showVoiceMemo)
-                            icon:IBRowIcon(@"waveform.path.ecg", UIColor.systemRedColor)]];
-    [list addObject:[self button:@"Đã lưu / Quay màn hình" action:@selector(showSaved)
-                            icon:IBRowIcon(@"checkmark.circle.fill", UIColor.systemGreenColor)]];
-    [list addObject:[self button:@"Trợ lý giọng nói" action:@selector(showSiri)
-                            icon:IBRowIcon(@"mic.fill", UIColor.systemBlueColor)]];
-    [list addObject:[self button:@"Nhạc đang phát" action:@selector(showMusic)
-                            icon:IBRowIcon(@"music.note", UIColor.systemPurpleColor)]];
-    [list addObject:[self button:@"Dịch trực tiếp" action:@selector(showTranslate)
-                            icon:IBRowIcon(@"text.bubble.fill", UIColor.systemTealColor)]];
-    [list addObject:[self toggle:@"Áp vào sự kiện thật" key:kIBMirror icon:@"bolt.circle.fill"
-                           color:UIColor.systemOrangeColor]];
-    [list addObject:[self toggle:@"Chấm đỏ khi island trống" key:kIBIdleDot icon:@"circle.fill"
-                           color:UIColor.systemRedColor]];
-    [list addObject:[self toggle:@"Rung khi đổi hoạt ảnh" key:kIBShowHaptic
-                           icon:@"iphone.radiowaves.left.and.right" color:UIColor.systemPinkColor]];
-
     [list addObject:[self group:@"Hiệu ứng"
-                         footer:@"“Hiệu ứng mờ”: nội dung island hiện dần từ mờ sang rõ, icon bị island che thì mờ "
-                                @"rồi biến mất. Chấm mic/camera luôn được vẽ thêm bên dưới tai thỏ, mic có viền "
-                                @"trắng."]];
+                         footer:@"“Hiệu ứng iPhone 14”: mọi trạng thái thật (sạc, im lặng, mic, quay màn hình, "
+                                @"nhạc YouTube/Spotify, Live Activity) đều mờ rồi hiện rõ, nảy nhẹ bằng lò xo và icon né "
+                                @"ra có lực. “Hiệu ứng mờ” bật làm mờ nội dung và icon khi bị che."]];
     [list addObject:[self toggle:@"Chạm thì phồng ra" key:kIBBounce icon:@"hand.tap.fill" color:UIColor.systemBlueColor]];
     [list addObject:[self toggle:@"Rung khi chạm" key:kIBHaptic icon:@"iphone.radiowaves.left.and.right"
                            color:UIColor.systemPinkColor]];
     [list addObject:[self toggle:@"Icon né island" key:kIBIcons icon:@"arrow.left.and.right"
                            color:UIColor.systemGreenColor]];
     [list addObject:[self toggle:@"Hiệu ứng mờ" key:kIBBlur icon:@"drop.fill" color:UIColor.systemTealColor]];
+    [list addObject:[self toggle:@"Hiệu ứng iPhone 14" key:kIBStateAnim
+                           icon:@"sparkles" color:UIColor.systemIndigoColor]];
 
     [list addObject:[self group:@"Thông báo"
                          footer:@"Đưa thông báo (banner) xuống dưới tai thỏ, giống Fix Notification Banner của "
@@ -1001,19 +893,6 @@ static void IBAskDemo(IBDemo demo) {
 - (void)demoIsland {
     IBAskDemo(IBDemoRing);
 }
-
-- (void)demoShow {
-    [(IBPreview *)self.table.tableHeaderView demoShow];
-}
-
-- (void)showSequence { IBAskDemo(IBDemoShowSequence); }
-- (void)showRing { IBAskDemo(IBDemoShowRing); }
-- (void)showDND { IBAskDemo(IBDemoShowDND); }
-- (void)showVoiceMemo { IBAskDemo(IBDemoShowVoiceMemo); }
-- (void)showSaved { IBAskDemo(IBDemoShowSaved); }
-- (void)showSiri { IBAskDemo(IBDemoShowSiri); }
-- (void)showMusic { IBAskDemo(IBDemoShowMusic); }
-- (void)showTranslate { IBAskDemo(IBDemoShowTranslate); }
 
 - (void)demoCharging {
     IBAskDemo(IBDemoCharging);

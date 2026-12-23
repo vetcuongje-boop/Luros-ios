@@ -5,7 +5,6 @@
 // this only shows it again where the notch does not cover it.
 #import "Extras.h"
 #import "Keys.h"
-#import "Showcase.h"
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -104,7 +103,7 @@ void IBUpdateDot(void) {
     if (!IBStarted) {
         return;
     }
-    if (!IBSensorActive || IBIsLandscape() || IBShowcaseRunning()) {
+    if (!IBSensorActive || IBIsLandscape()) {
         [IBDot removeFromSuperview];
         IBDot = nil;
         IBWindow.hidden = YES;
@@ -149,7 +148,7 @@ static uintptr_t IBIndicatorVisible(id self, SEL _cmd, BOOL visible) {
     IBSensorActive = visible;
     IBSensorNews += visible;
     IBUpdateDot();
-    IBObserveSensor(visible, IBSensorMic);
+    IBStateChanged(nil, visible ? (IBSensorMic ? @"mic" : @"camera") : @"sensor tắt");
     IBCheckHidden();
     return result;
 }

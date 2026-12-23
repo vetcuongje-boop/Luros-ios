@@ -112,57 +112,34 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
   (không nhận được báo đã lưu thì 30 giây sau khi dừng quay).
 - Cỡ giờ và icon giữ nguyên như gốc.
 
-## Bản 3.7: icon né island như iPhone 14 + đo từng khung hình của video mẫu
+## Bản 4.0: hiệu ứng iPhone 14 cho mọi trạng thái thật
 
-Đo trực tiếp **1.409 khung hình ở 30 fps** của video `hi` (vị trí và kích thước
-của khối island đen, vòng tròn tách đôi, chấm cam mic, màu và thời điểm đổi
-nội dung) rồi lưu thành bảng `ShowFrames.m` gồm 433 mốc đo chuẩn hoá theo kích
-thước island. Từng khung hình phát lại đúng đường cong phồng/thu, vượt đà, hồi
-lại và tách đôi của video, cả trong Cài đặt lẫn trên island thật (Cài đặt → Island14 →
-**Hoạt ảnh theo video**):
+Bỏ hẳn phần dựng lại hoạt ảnh theo video: Island14 để **iOS vẽ chính island của
+nó** cho mọi tác vụ, và thêm hiệu ứng chuyển trạng thái giống iPhone 14 Pro lên
+trên mọi thời điểm đổi trạng thái (công tắc **“Hiệu ứng iPhone 14”**, mặc định bật):
 
-| Nút | Hoạt ảnh |
-| --- | --- |
-| Xem trước trên hình mẫu | Chạy lần lượt mọi cảnh ngay trên hình xem trước trong Cài đặt |
-| Chạy toàn bộ (47 giây) | Phát lại trọn chuỗi theo đúng thứ tự và nhịp của video |
-| Đổ chuông / Im lặng | Island phồng ra, chuông trắng + “Ring”, chuyển đỏ + “Silent”, mờ rồi thu lại |
-| Không làm phiền | Trăng lưỡi liềm xám + danh sách, kèm thẻ “Do Not Disturb” phía dưới |
-| Ghi âm | Sóng âm đỏ chạy theo thời gian, đồng hồ `0:00`, nút dừng vuông đỏ trong vòng trắng, rồi thu gọn thành sóng nhỏ + chấm đỏ tách riêng + chấm cam mic |
-| Đã lưu / Quay màn hình | Sóng âm trắng + vòng kiểm tra, thu gọn thành dấu kiểm + chấm đỏ tách riêng |
-| Trợ lý giọng nói | Biểu tượng xoáy xanh, “Listening...”, thanh sóng xanh, nút đóng X, rồi thu gọn thành biểu tượng xanh + hai chấm tách đôi |
-| Nhạc đang phát | Ảnh bìa, “bye / Atiare”, rồi thu gọn về chấm nhỏ + chấm đỏ |
-| Dịch trực tiếp | “English Listening” / “Vietnamese Đang nghe” với sóng phát sáng xanh ngọc, đổi chiều ngôn ngữ, hiện câu dịch + nút phát/tạm dừng xanh |
-
-- Hình dáng island được nội suy giữa các mốc đo 30 fps nên phồng/thu, vượt đà,
-  hồi lại và tách đôi **đúng từng khung hình** của video; nội dung **mờ đi rồi
-  hiện rõ** (dùng chung công tắc “Hiệu ứng mờ”).
-- **Không đè icon nữa**: khối island tái hiện được vẽ *dưới* tầng icon thanh
-  trạng thái, đồng thời iOS ẩn island gốc đi khi phát hoạt ảnh; kể cả trong khoảnh
-  khắc phồng/thu, đồng hồ, sóng, Wi-Fi, pin vẫn nằm trên cùng và không bao giờ
-  bị khối đen che mất.
-- Đồng hồ, sóng, Wi-Fi, pin nhận đúng bề rộng và trạng thái tách đôi của khối
-  island đang vẽ mỗi khung hình, nên **né ra trước, co nhẹ, mờ rồi bật lại** bằng
-  lò xo như iPhone 14: đồng hồ trượt sát mép trái, sóng/Wi-Fi/pin ép khoảng cách
-  và trượt sát mép phải (chỉ co nhẹ mờ đi khi thực sự không còn chỗ). Lực lò xo,
-  độ co và độ mờ khi né được tăng để icon thoát kịp lúc island phồng ra. Áp dụng
-  cho cả hoạt ảnh video lẫn island thật của iOS (Cắm sạc, Gạt im lặng...).
-- Chấm cam mic, chấm đỏ camera, vòng trắng quanh mic và chấm trong khối tách
-  đôi được vẽ theo đúng màu của video; công tắc **“Chấm đỏ khi island trống”**
-  cho hiện chấm đỏ ngay lúc island không có hoạt động.
-- **“Rung khi đổi hoạt ảnh”** bật rung nhẹ mỗi khi island đổi dạng (mặc định bật).
-- Các demo gốc của iOS (Cắm sạc, Gạt im lặng, Face ID) vẫn giữ nguyên.
-- **Áp vào sự kiện thật** (mặc định bật): không cần bấm demo — khi gạt chuông/im
-  lặng, bật mic/ghi âm, quay màn hình xong và lưu, mở Siri, phát nhạc hay dịch
-  trực tiếp, Island14 nhận sự kiện từ iOS và hiện **chính hoạt ảnh tái hiện** này
-  trên island, giữ nguyên trạng thái thu gọn suốt lúc hoạt động còn chạy rồi thu
-  lại khi kết thúc. Có thể tắt riêng công tắc này nếu một bản iOS nào đó hiện lệch.
+- **Mọi trạng thái đều có hoạt ảnh**: cắm sạc, gạt im lặng / đổ chuông, bật mic
+  hay camera, quay màn hình và lưu video, Siri, Đổ chuông/Không làm phiền, nhạc
+  đang phát và **Live Activity / Now Playing khi vuốt YouTube, Spotify ra khỏi
+  app để đưa vào Dynamic Island**. Mỗi lần xuất hiện, đổi dạng hay đổi nội dung
+  đều mờ → hiện rõ, nảy nhẹ bằng lò xo, kèm rung nhẹ (tắt riêng được bằng
+  “Rung khi chạm”).
+- **Giờ, sóng, Wi-Fi, pin né có lực như iPhone 14**: khi island phồng ra, đồng
+  hồ trượt sát mép trái; sóng, Wi-Fi, pin ép khoảng cách rồi trượt sát mép phải,
+  hơi co nhẹ và mờ đi trong lúc di chuyển, nảy lại khi về vị trí; chỉ co nhẹ mờ
+  đi hẳn khi thực sự không còn chỗ. Icon luôn nằm trên khối island nên **không
+  bao giờ bị đè lên**.
+- **Viền cầu vồng** vẫn bám sát từng khung hình chuyển động của island thật,
+  kể cả khi đổi màu hay giữ viền lúc island trống.
+- Các demo gốc (Cắm sạc, Gạt im lặng, Face ID) và mọi tuỳ chỉnh cũ (độ rộng, cỡ,
+  độ mờ, lệch vị trí, ẩn khi trống/xoay ngang, banner, rung…) đều giữ nguyên.
 
 ## Tải và cài
 
 Chọn gói đúng với jailbreak đang dùng:
 
-- **RootHide**: [com.vetcuongje.island14_3.7_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.7_iphoneos-arm64e.deb)
-- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_3.7_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.7_iphoneos-arm64.deb)
+- **RootHide**: [com.vetcuongje.island14_4.0_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_4.0_iphoneos-arm64e.deb)
+- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_4.0_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_4.0_iphoneos-arm64.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài (cài đè lên 2.1 được, Sileo tự cài thêm

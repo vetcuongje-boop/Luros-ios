@@ -17,8 +17,7 @@ BOOL IBIslandPressed(void);
 void IBUpdateIslandSoon(void);
 void IBRepublish(void); // tells the status bars again
 void IBDemoSwell(void); // presses and pulls the closed island, for the demo
-void IBPublishShowcase(uint64_t state); // status bar state while a video scene plays
-BOOL IBShowcaseRunning(void); // the video scenes are drawing their own island
+void IBStateChanged(UIView *container, NSString *reason); // spring/blur/pop on any real island state
 
 // Extras.m
 void IBStartExtras(void); // before the island's hooks
@@ -36,7 +35,6 @@ CGFloat IBIslandOpacity(void); // of that
 CGPoint IBIslandShift(void);  // how far the island is moved
 CGFloat IBApertureLevel(void); // the island window's
 CGFloat IBStatusBarLevel(void); // the window status bar icons draw in
-void IBSetHiddenIsland(BOOL hidden); // mask or reveal iOS's own island
 CGFloat IBWidthScale(void);
 CGFloat IBIslandScale(void);
 CATransform3D IBBaseTransform(CALayer *layer); // of the island's window

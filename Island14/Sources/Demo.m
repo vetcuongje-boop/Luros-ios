@@ -6,7 +6,6 @@
 // used only where they are there as expected; where one is not, the first demo
 // runs instead. Face ID's is Settings' own scan (Prefs.m).
 #import "Extras.h"
-#import "Showcase.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -37,7 +36,7 @@ static BOOL IBInRingerDemo = NO; // don't mirror our own Settings demo back to u
 static void (*IBOriginalRingerHUD)(id self, SEL _cmd, BOOL muted);
 static void IBRingerHUD(id self, SEL _cmd, BOOL muted) {
     if (!IBInRingerDemo) {
-        IBObserveRinger(muted);
+        IBStateChanged(nil, muted ? @"im lặng" : @"đổ chuông");
     }
     IBOriginalRingerHUD(self, _cmd, muted);
 }
@@ -45,7 +44,7 @@ static void IBRingerHUD(id self, SEL _cmd, BOOL muted) {
 static void (*IBOriginalRingerSwitch)(id self, SEL _cmd, long long state);
 static void IBRingerSwitch(id self, SEL _cmd, long long state) {
     if (!IBInRingerDemo) {
-        IBObserveRinger(state != 0);
+        IBStateChanged(nil, state != 0 ? @"im lặng" : @"đổ chuông");
     }
     IBOriginalRingerSwitch(self, _cmd, state);
 }
@@ -136,7 +135,7 @@ static BOOL IBPresentSilentHUD(void) {
 }
 
 void IBShowDemo(IBDemo demo) {
-    if (IBNewFeaturesOff() || demo >= IBDemoShowRing) {
+    if (IBNewFeaturesOff()) {
         return;
     }
     IBDismiss();
@@ -155,6 +154,9 @@ void IBShowDemo(IBDemo demo) {
     }
     if (name != nil) {
         IBLast = [NSString stringWithFormat:@"%@ %@", name, shown ? @"được" : @"không được"];
+        if (shown) {
+            IBStateChanged(nil, name);
+        }
     }
     if (!shown) {
         IBRunDemo();

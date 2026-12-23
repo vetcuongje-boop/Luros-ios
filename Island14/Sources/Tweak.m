@@ -37,7 +37,6 @@
 #import "Extras.h"
 #import "Keys.h"
 #import "Recorders.h"
-#import "Showcase.h"
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
@@ -885,7 +884,7 @@ static void IBArrange(BOOL mayAnimate) {
 
 // As the island is pressed the items pop, bigger for a moment and nudged out,
 // then settle back.
-static void IBPop(UIView *statusBar) {
+static void IBPop(UIView *statusBar, BOOL gentle) {
     UIView *content = ((_UIStatusBar *)statusBar).foregroundView;
     CGFloat width = CGRectGetWidth(statusBar.bounds);
     if (content == nil || width >= 500 || IBIsHidden(content) || IBIsExpandedBar(statusBar)) {
@@ -896,9 +895,10 @@ static void IBPop(UIView *statusBar) {
     CAMediaTimingFunction *easeOut = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
     CAMediaTimingFunction *easeBoth = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
     for (UIView *icon in icons) {
+        CGFloat scale = gentle ? 1.08 : IBPopScale;
         CAKeyframeAnimation *pop = [CAKeyframeAnimation animationWithKeyPath:@"transform"];
         pop.values = @[[NSValue valueWithCATransform3D:CATransform3DIdentity],
-                       [NSValue valueWithCATransform3D:CATransform3DMakeScale(IBPopScale, IBPopScale, 1)],
+                       [NSValue valueWithCATransform3D:CATransform3DMakeScale(scale, scale, 1)],
                        [NSValue valueWithCATransform3D:CATransform3DMakeScale(0.97, 0.97, 1)],
                        [NSValue valueWithCATransform3D:CATransform3DIdentity]];
         pop.keyTimes = @[@0, @0.3, @0.65, @1];
@@ -906,7 +906,8 @@ static void IBPop(UIView *statusBar) {
         pop.duration = IBMotionDuration;
         pop.additive = YES; // on top of the item's own transform
         [icon.layer addAnimation:pop forKey:IBPopAnimation];
-        CGFloat away = CGRectGetMidX(IBFrameIn(icon, statusBar)) < width / 2 ? -IBPopKick : IBPopKick;
+        CGFloat kick = gentle ? 1.5 : IBPopKick;
+        CGFloat away = CGRectGetMidX(IBFrameIn(icon, statusBar)) < width / 2 ? -kick : kick;
         IBPulse(icon.layer, IBPopKickAnimation, @"position.x", @[@0, @(away), @0], YES);
     }
 }
@@ -1081,21 +1082,7 @@ static BOOL IBUpdatePending = NO;
 static CFTimeInterval IBHeldSince = 0, IBHeldSeen = 0; // this visit of Control Center
 static BOOL IBWaiting = NO;                            // to look again once it has gone
 
-// While the video scenes draw their own island, they tell the status bars
-// themselves so that the icons follow every morph of the recreation.
-void IBPublishShowcase(uint64_t state) {
-    if (IBPublishToken == NOTIFY_TOKEN_INVALID) {
-        return;
-    }
-    IBSent = state;
-    notify_set_state(IBPublishToken, state);
-    notify_post(IBNotification);
-}
-
 static void IBSend(void) {
-    if (IBShowcaseRunning()) {
-        return;
-    }
     uint64_t state = IBPressState != 0 ? (IBSettled & (IBLevelMask | IBSplitFlag | IBStayFlag | IBSharpFlag)) | IBPressState
                                        : IBSettled;
     if (state == IBSent) {
@@ -1415,9 +1402,6 @@ static void IBWatchPress(NSUInteger press) {
 }
 
 static void IBPress(UIView *island) {
-    if (IBShowcaseRunning()) {
-        return;
-    }
     static UIImpactFeedbackGenerator *haptic;
     if (haptic == nil) {
         haptic = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
@@ -1610,9 +1594,6 @@ static UIView *IBWindowHitTest(UIWindow *self, SEL _cmd, CGPoint point, UIEvent 
 #pragma mark - Following the island
 
 static void IBUpdateIsland(void) {
-    if (IBShowcaseRunning()) {
-        return;
-    }
     IBLevel level = IBLevelIdle;
     for (UIView *container in IBContainers.allObjects) {
         level = MAX(level, IBContainerLevel(container));
@@ -1630,7 +1611,7 @@ static void IBUpdateIsland(void) {
     // Icons not to dodge still blur away under it, unless that is off too.
     uint64_t flags = (IBSettingBool(kIBIcons) ? 0 : IBStayFlag) |
                      (IBSettingBool(kIBBlur) && !IBNewFeaturesOff() ? 0 : IBSharpFlag);
-    BOOL elsewhere = (!IBShowcaseRunning() && IBIslandIsHidden()) || IBSettingBool(kIBBelowNotch);
+    BOOL elsewhere = IBIslandIsHidden() || IBSettingBool(kIBBelowNotch);
     uint64_t told = elsewhere                             ? IBLevelIdle
                     : flags == (IBStayFlag | IBSharpFlag) ? IBLevelIdle | flags
                                                           : level | place | flags;
@@ -1677,14 +1658,61 @@ void IBRepublish(void) {
 #pragma mark The island's content coming into focus
 
 static const CGFloat IBFocusBlur = 10;
-static const NSTimeInterval IBFocusDuration = 0.45;
-static const CGFloat IBFocusChange = 24; // a shape changing by less is the same
+static const NSTimeInterval IBFocusDuration = 0.38;
+static const CGFloat IBFocusChange = 6;  // a shape changing by less is the same
 static NSString *const IBFocusAnimation = @"island14.focus";
+static NSString *const IBFocusScaleAnimation = @"island14.focusScale";
+static NSString *const IBFocusFadeAnimation = @"island14.focusFade";
 static const char IBFocusSizeKey;
+static void IBFocusContent(UIView *container, BOOL changed);
+static CFTimeInterval IBFocusAt = 0;
+static CFTimeInterval IBStateAnimAt = 0;
+static NSString *IBLastState = nil;
+
+// Every real iOS island state goes here: charging, silent, mic, screen
+// recording saved, Siri, and now playing / Live Activities (YouTube, Spotify)
+// when an app is swiped away into the island. Focus blur, a soft spring pop,
+// status icon dodge and a light haptic make every state animate the same way,
+// as on the iPhone 14 Pro.
+void IBStateChanged(UIView *container, NSString *reason) {
+    if (IBOff || IBNewFeaturesOff() || !IBSettingBool(kIBStateAnim)) {
+        return;
+    }
+    CFTimeInterval now = CACurrentMediaTime();
+    if (now - IBStateAnimAt < 0.12) {
+        return;
+    }
+    IBStateAnimAt = now;
+    if (reason != nil) {
+        IBLastState = reason;
+    }
+    if (container == nil) {
+        container = IBContainers.allObjects.firstObject;
+    }
+    if (container != nil) {
+        IBFocusContent(container, YES);
+    }
+    IBUpdateIslandSoon();
+    if (IBSettingBool(kIBHaptic)) {
+        static UIImpactFeedbackGenerator *haptic;
+        haptic = haptic ?: [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+        [haptic impactOccurred];
+    }
+    for (UIView *bar in IBStatusBars.allObjects) {
+        if (IBMayAnimate(bar)) {
+            IBPop(bar, YES);
+        }
+    }
+}
 
 // As the island takes another shape, or other content, what it shows comes into
 // focus, as on the 14 Pro. The blur is over iOS's own fading and scaling.
 static void IBFocusContent(UIView *container, BOOL changed) {
+    CFTimeInterval now = CACurrentMediaTime();
+    if (now - IBFocusAt < 0.15) {
+        return;
+    }
+    IBFocusAt = now;
     CGSize size = container.bounds.size;
     NSValue *last = objc_getAssociatedObject(container, &IBFocusSizeKey);
     if (!changed && last != nil && fabs(size.width - last.CGSizeValue.width) < IBFocusChange &&
@@ -1694,7 +1722,7 @@ static void IBFocusContent(UIView *container, BOOL changed) {
     objc_setAssociatedObject(container, &IBFocusSizeKey, [NSValue valueWithCGSize:size],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     // Not the bare island, nor a full screen.
-    BOOL content = size.width >= IBBareWidth + 20 || size.height >= IBExpandedMinHeight;
+    BOOL content = size.width >= IBBareWidth + 8 || size.height >= 30;
     if (container.window == nil || !content || size.height > IBMaxHeight || !IBSettingBool(kIBBlur) ||
         IBNewFeaturesOff()) {
         return;
@@ -1710,6 +1738,18 @@ static void IBFocusContent(UIView *container, BOOL changed) {
         }
     }];
     IBTween(layer, IBFocusAnimation, IBRadiusPath, @(IBFocusBlur), @0, IBFocusDuration, NO);
+    IBTween(layer, IBFocusFadeAnimation, @"opacity", @0.5, @1, 0.26, NO);
+    CGFloat base = [[layer valueForKeyPath:@"transform.scale"] doubleValue];
+    if (base < 0.01) {
+        base = 1;
+    }
+    CASpringAnimation *pop = [CASpringAnimation animationWithKeyPath:@"transform.scale"];
+    pop.fromValue = @(base * 0.92);
+    pop.toValue = @(base);
+    pop.stiffness = 280;
+    pop.damping = 18;
+    pop.duration = pop.settlingDuration;
+    [layer addAnimation:pop forKey:IBFocusScaleAnimation];
     [CATransaction commit];
 }
 
@@ -1723,7 +1763,7 @@ static void IBSetElement(UIView *self, SEL _cmd, id controller) {
         IBFocusContent(self, YES);
     }
     if (controller != before) {
-        IBObserveElement(controller);
+        IBStateChanged(self, @"đổi hoạt động");
     }
 }
 
@@ -1767,11 +1807,13 @@ static void IBContainerLayout(UIView *self, SEL _cmd) {
 static void IBContainerSetBounds(UIView *self, SEL _cmd, CGRect bounds) {
     IBOriginalContainerSetBounds(self, _cmd, bounds);
     IBSawContainer(self);
+    IBStateChanged(self, @"đổi dạng island");
 }
 
 static void IBContainerSetFrame(UIView *self, SEL _cmd, CGRect frame) {
     IBOriginalContainerSetFrame(self, _cmd, frame);
     IBSawContainer(self);
+    IBStateChanged(self, @"đổi dạng island");
 }
 
 static void IBContainerDidMoveToWindow(UIView *self, SEL _cmd) {
@@ -1803,6 +1845,23 @@ static void IBContainerSetRadius(UIView *self, SEL _cmd, CGFloat radius) {
     }
 }
 
+// YouTube, Spotify and other apps hand their now playing / Live Activity to
+// the island while its size may stay the same; animating on the element's own
+// appearance and state means those transitions animate too.
+static void (*IBOriginalElementAppear)(id self, SEL _cmd, BOOL animated);
+static void IBElementAppear(id self, SEL _cmd, BOOL animated) {
+    IBOriginalElementAppear(self, _cmd, animated);
+    IBStateChanged(nil, @"hoạt động mới");
+}
+
+static void (*IBOriginalElementSet)(id self, SEL _cmd, id element);
+static void IBElementSet(id self, SEL _cmd, id element) {
+    IBOriginalElementSet(self, _cmd, element);
+    if (element != nil) {
+        IBStateChanged(nil, @"cập nhật hoạt động");
+    }
+}
+
 static void IBWatchIsland(void) {
     Class container = objc_getClass("SBSystemApertureContainerView");
     if (container == Nil) {
@@ -1827,6 +1886,10 @@ static void IBWatchIsland(void) {
               (IMP *)&IBOriginalContainerSetRadius);
     IBTryHook("SBSystemApertureContainerView", "setElementViewController:", "v:@", (IMP)IBSetElement,
               (IMP *)&IBOriginalSetElement);
+    IBTryHook("SBSystemApertureElementViewController", "viewDidAppear:", "v:B", (IMP)IBElementAppear,
+              (IMP *)&IBOriginalElementAppear);
+    IBTryHook("SBSystemApertureElementViewController", "setElement:", "v:@", (IMP)IBElementSet,
+              (IMP *)&IBOriginalElementSet);
     IBHook(objc_getClass("SBSystemApertureWindow"), @selector(hitTest:withEvent:), (IMP)IBWindowHitTest,
            (IMP *)&IBOriginalWindowHitTest);
 }
@@ -1923,7 +1986,7 @@ static void IBHookRecording(void) {
     IBHook(angel, saved, imp_implementationWithBlock(^(id manager, id url, id identifier, NSString *session, id done) {
         ((void (*)(id, SEL, id, id, id, id))originalSaved)(manager, saved, url, identifier, session, done);
         IBEndRecording(session, 10);
-        IBObserveSaved();
+        IBStateChanged(nil, @"đã lưu");
     }), &originalSaved);
     // In case it is never told the video is saved, however it was stopped.
     SEL stop = NSSelectorFromString(@"stopCurrentSession");
@@ -1978,6 +2041,8 @@ static void IBWriteReport(void) {
                                                   NSProcessInfo.processInfo.operatingSystemVersionString,
                                                   subtype != NULL ? subtype() : 0];
     IBReportExtras(report);
+    [report appendFormat:@"Hoạt ảnh trạng thái thật: %@, gần nhất: %@\n",
+                         IBSettingBool(kIBStateAnim) ? @"bật" : @"tắt", IBLastState ?: @"chưa có"];
     [report appendFormat:@"ReplayKitAngel: %@; khởi động lại lúc mở: %@\n", IBAngelReport(),
                          IBRestarted.length > 0 ? IBRestarted : @"không có gì đang chạy"];
     [report writeToFile:@"/var/mobile/Documents/Island14.txt" atomically:YES encoding:NSUTF8StringEncoding error:NULL];
@@ -2019,7 +2084,7 @@ __attribute__((constructor)) static void IBInitialize(void) {
         notify_register_dispatch(IBPopNotification, &popToken, dispatch_get_main_queue(), ^(int token) {
             for (UIView *bar in IBStatusBars.allObjects) {
                 if (IBMayAnimate(bar)) {
-                    IBPop(bar);
+                    IBPop(bar, NO);
                 }
             }
         });

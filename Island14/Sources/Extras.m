@@ -10,7 +10,6 @@
 // installed until Settings turns it back on.
 #import "Extras.h"
 #import "Keys.h"
-#import "Showcase.h"
 #import <QuartzCore/QuartzCore.h>
 #import <notify.h>
 #import <objc/message.h>
@@ -319,11 +318,6 @@ static BOOL IBWantsHidden(void) {
     if (IBOff || IBDemoRunning() || IBIslandPressed() || IBDotNeedsIsland()) {
         return NO;
     }
-    // While the measured video island is on screen we draw the island ourselves
-    // beneath the status bar icons, so iOS's own island must not draw over it.
-    if (IBShowcaseRunning()) {
-        return YES;
-    }
     if (IBLandscape && IBSettingBool(kIBHideLandscape)) {
         return YES;
     }
@@ -347,7 +341,7 @@ static void IBMaskWindow(UIWindow *window, BOOL masked) {
     }
 }
 
-void IBSetHiddenIsland(BOOL hidden) {
+static void IBSetHiddenIsland(BOOL hidden) {
     IBHidden = hidden;
     for (UIWindow *window in IBApertureWindows.allObjects) {
         IBMaskWindow(window, hidden);
@@ -815,7 +809,6 @@ void IBReportExtras(NSMutableString *report) {
                          (unsigned long)IBGooAsked];
     IBReportDot(report);
     IBReportDemo(report);
-    IBReportShowcase(report);
 }
 
 void IBStartExtras(void) {
@@ -831,11 +824,7 @@ void IBStartExtras(void) {
     notify_register_dispatch(IB_DEMO_NOTIFICATION, &demoToken, dispatch_get_main_queue(), ^(int t) {
         uint64_t demo = IBDemoRing;
         notify_get_state(t, &demo);
-        if (demo >= IBDemoShowRing) {
-            IBPlayShow((IBShow)demo);
-        } else {
-            IBShowDemo((IBDemo)demo);
-        }
+        IBShowDemo((IBDemo)demo);
     });
     if (IBOff) {
         os_log_error(IBLog(), "the newer features are off after two short SpringBoard launches");
@@ -870,7 +859,6 @@ void IBStartExtras(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         IBWatchOrientation();
         IBStartDot();
-        IBStartShowcase();
         IBCheckHidden();
         IBRainbowSoon();
     });
