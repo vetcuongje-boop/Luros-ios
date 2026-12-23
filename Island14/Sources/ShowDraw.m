@@ -462,9 +462,15 @@ void IBShowDrawContent(CGContextRef context, CGRect rect, IBShowContent content,
 
 #pragma mark - The island's shape and companion dots
 
+void IBShowDrawOrange(CGContextRef context, CGPoint point, CGFloat scale) {
+    if (context != NULL) {
+        IBShowOrangeDot(context, point.x, point.y, scale > 0 ? scale : 1);
+    }
+}
+
 void IBShowDrawShape(CGContextRef context, CGRect pill, CGRect companion,
                      IBShowCompanion companionKind, BOOL hasCompanion,
-                     BOOL orangeDot, BOOL dndBanner, CGFloat scale, UIColor *fill) {
+                     BOOL dndBanner, CGFloat scale, UIColor *fill) {
     if (context == NULL) {
         return;
     }
@@ -474,14 +480,11 @@ void IBShowDrawShape(CGContextRef context, CGRect pill, CGRect companion,
         IBShowFillRound(context, companion, companion.size.height / 2, fill);
         UIColor *dot = companionKind == IBShowCompanionGreen ? IBShowGreen()
                      : companionKind == IBShowCompanionBlue ? IBShowRGB(41, 151, 255)
+                     : companionKind == IBShowCompanionWhite ? IBShowWhite()
                                                         : IBShowRed();
         CGFloat r = 4.8 * s;
         IBShowFillRound(context, CGRectMake(CGRectGetMidX(companion) - r,
                                             CGRectGetMidY(companion) - r, 2 * r, 2 * r), r, dot);
-    }
-    if (orangeDot) {
-        CGFloat x = (hasCompanion ? CGRectGetMaxX(companion) : CGRectGetMaxX(pill)) + 12 * s;
-        IBShowOrangeDot(context, x, CGRectGetMidY(pill), s);
     }
     if (dndBanner) {
         // The Do Not Disturb card that slides down with the island in the video.

@@ -38,8 +38,11 @@ typedef NS_ENUM(NSInteger, IBShowCompanion) {
     IBShowCompanionRed,
     IBShowCompanionGreen,
     IBShowCompanionBlue,
+    IBShowCompanionWhite,
 };
 
 void IBShowDrawShape(CGContextRef context, CGRect pill, CGRect companion,
                      IBShowCompanion companionKind, BOOL hasCompanion,
-                     BOOL orangeDot, BOOL dndBanner, CGFloat scale, UIColor *fill);
+                     BOOL dndBanner, CGFloat scale, UIColor *fill);
+
+void IBShowDrawOrange(CGContextRef context, CGPoint point, CGFloat scale);

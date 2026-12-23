@@ -112,10 +112,13 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
   (không nhận được báo đã lưu thì 30 giây sau khi dừng quay).
 - Cỡ giờ và icon giữ nguyên như gốc.
 
-## Bản 3.5: hoạt ảnh theo video mẫu
+## Bản 3.6: đo từng khung hình / từng pixel của video mẫu
 
-Tái hiện từng hoạt ảnh của Dynamic Island trong video `hi`, dùng chính mã vẽ của
-Island14 để xem trong Cài đặt lẫn chạy trên island thật (Cài đặt → Island14 →
+Đo trực tiếp **1.409 khung hình ở 30 fps** của video `hi` (vị trí và kích thước
+của khối island đen, vòng tròn tách đôi, chấm cam mic, màu và thời điểm đổi
+nội dung) rồi lưu thành bảng `ShowFrames.m` gồm 433 mốc đo chuẩn hoá theo kích
+thước island. Từng khung hình phát lại đúng đường cong phồng/thu, vượt đà, hồi
+lại và tách đôi của video, cả trong Cài đặt lẫn trên island thật (Cài đặt → Island14 →
 **Hoạt ảnh theo video**):
 
 | Nút | Hoạt ảnh |
@@ -130,9 +133,13 @@ Island14 để xem trong Cài đặt lẫn chạy trên island thật (Cài đ�
 | Nhạc đang phát | Ảnh bìa, “bye / Atiare”, rồi thu gọn về chấm nhỏ + chấm đỏ |
 | Dịch trực tiếp | “English Listening” / “Vietnamese Đang nghe” với sóng phát sáng xanh ngọc, đổi chiều ngôn ngữ, hiện câu dịch + nút phát/tạm dừng xanh |
 
-- Mỗi lần đổi hình đều phồng/thu bằng đường cong đàn hồi, nội dung **mờ đi rồi
-  hiện rõ** (dùng chung công tắc “Hiệu ứng mờ”), và đồng hồ, sóng, Wi-Fi, pin
-  dạt ra đúng theo bề rộng của khối island đang vẽ, kể cả lúc tách đôi.
+- Hình dáng island được nội suy giữa các mốc đo 30 fps nên phồng/thu, vượt đà,
+  hồi lại và tách đôi **đúng từng khung hình** của video; nội dung **mờ đi rồi
+  hiện rõ** (dùng chung công tắc “Hiệu ứng mờ”).
+- Đồng hồ, sóng, Wi-Fi, pin nhận đúng bề rộng và trạng thái tách đôi của khối
+  island đang vẽ mỗi khung hình, nên **né ra trước, co nhẹ, mờ rồi bật lại** bằng
+  lò xo như video, không bị khối island đè lên. Các hiệu ứng né/lò xo/mờ cũ vẫn
+  giữ nguyên và tuỳ chỉnh được trong Cài đặt.
 - Chấm cam mic, chấm đỏ camera, vòng trắng quanh mic và chấm trong khối tách
   đôi được vẽ theo đúng màu của video; công tắc **“Chấm đỏ khi island trống”**
   cho hiện chấm đỏ ngay lúc island không có hoạt động.
@@ -148,8 +155,8 @@ Island14 để xem trong Cài đặt lẫn chạy trên island thật (Cài đ�
 
 Chọn gói đúng với jailbreak đang dùng:
 
-- **RootHide**: [com.vetcuongje.island14_3.5_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.5_iphoneos-arm64e.deb)
-- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_3.5_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.5_iphoneos-arm64.deb)
+- **RootHide**: [com.vetcuongje.island14_3.6_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.6_iphoneos-arm64e.deb)
+- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_3.6_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.6_iphoneos-arm64.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài (cài đè lên 2.1 được, Sileo tự cài thêm
