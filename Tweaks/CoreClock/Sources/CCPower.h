@@ -8,13 +8,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-typedef enum { CCModeNormal, CCModeSaver, CCModeGame } CCMode;
+typedef enum { CCModeNormal, CCModeSaver, CCModeGame, CCModeForce } CCMode;
 
-// Percent of the power iOS lets the CPU and the GPU use. Saver: never more
-// than this. Game: iOS may not go below this when the phone is hot.
+// `cpu`: percent of the power iOS lets the CPU use, all cores together. Saver:
+// never more than this. Game: iOS may not go below this when the phone is hot.
+// Force: like game, and CCForce.m keeps the clocks up.
 typedef struct {
     CCMode mode;
-    int cpu, gpu;
+    int cpu;
 } CCPowerRequest;
 
 enum { CCLowestPercent = 20 };  // below this the phone is hardly usable
@@ -23,14 +24,14 @@ typedef enum {
     CCPowerLoaded = 1,       // Power.m runs in thermalmonitord
     CCPowerUnsupported = 2,  // this iOS has not got what it needs
     CCPowerReady = 4,        // it has found the controller
-    CCPowerTooHot = 8,       // game mode waits for the phone to cool down
+    CCPowerTooHot = 8,       // game and force mode wait for the phone to cool down
     CCPowerPackage = 16,     // iOS limits CPU and GPU as one
 } CCPowerFlags;
 
 typedef struct {
     int flags;
     CCMode mode;
-    int cpu, gpu;        // mW at 100 %
+    int cpu;  // mW at 100 %
 } CCPowerStatus;
 
 static int CCPercent(int value) {
@@ -38,41 +39,38 @@ static int CCPercent(int value) {
 }
 
 static uint64_t CCPackRequest(CCPowerRequest r) {
-    if (r.mode != CCModeSaver && r.mode != CCModeGame) return 0;
-    return (uint64_t)r.mode | (uint64_t)CCPercent(r.cpu) << 8 | (uint64_t)CCPercent(r.gpu) << 16;
+    if (r.mode <= CCModeNormal || r.mode > CCModeForce) return 0;
+    return (uint64_t)r.mode | (uint64_t)CCPercent(r.cpu) << 8;
 }
 
 /// Anything that is not a request is normal mode.
 static CCPowerRequest CCUnpackRequest(uint64_t state) {
     int mode = (int)(state & 255);
-    if (state >> 24 != 0 || (mode != CCModeSaver && mode != CCModeGame)) return (CCPowerRequest){CCModeNormal, 100, 100};
-    return (CCPowerRequest){(CCMode)mode, CCPercent((int)(state >> 8 & 255)), CCPercent((int)(state >> 16 & 255))};
+    if (state >> 16 != 0 || mode <= CCModeNormal || mode > CCModeForce) return (CCPowerRequest){CCModeNormal, 100};
+    return (CCPowerRequest){(CCMode)mode, CCPercent((int)(state >> 8 & 255))};
 }
 
 static uint64_t CCPackStatus(CCPowerStatus s) {
-    return (uint64_t)(s.flags & 255) | (uint64_t)(s.mode & 255) << 8 | (uint64_t)(s.cpu & 0xFFFF) << 16 |
-           (uint64_t)(s.gpu & 0xFFFF) << 32;
+    return (uint64_t)(s.flags & 255) | (uint64_t)(s.mode & 255) << 8 | (uint64_t)(s.cpu & 0xFFFF) << 16;
 }
 
 static CCPowerStatus CCUnpackStatus(uint64_t state) {
-    return (CCPowerStatus){(int)(state & 255), (CCMode)(state >> 8 & 255), (int)(state >> 16 & 0xFFFF),
-                           (int)(state >> 32 & 0xFFFF)};
+    return (CCPowerStatus){(int)(state & 255), (CCMode)(state >> 8 & 255), (int)(state >> 16 & 0xFFFF)};
 }
 
 // What goes in the list of limits: iOS uses the lowest ceiling, or the highest
 // floor where that is above it.
 typedef struct {
-    int cpuCeiling, gpuCeiling, cpuFloor, gpuFloor;
+    int ceiling, floor;
 } CCLimits;
 
 static CCLimits CCLimitsFor(CCPowerRequest r, bool tooHot) {
-    CCLimits none = {101, 101, 0, 0};
-    if (r.mode == CCModeSaver) return (CCLimits){r.cpu, r.gpu, 0, 0};
-    if (r.mode == CCModeGame && !tooHot) return (CCLimits){101, 101, r.cpu, r.gpu};
-    return none;
+    if (r.mode == CCModeSaver) return (CCLimits){r.cpu, 0};
+    if ((r.mode == CCModeGame || r.mode == CCModeForce) && !tooHot) return (CCLimits){101, r.cpu};
+    return (CCLimits){101, 0};
 }
 
-/// Whether game mode has to let iOS slow the phone down. `battery` in °C and
+/// Whether game and force mode have to let iOS slow the phone down. `battery` in °C and
 /// `pressure` as iOS counts it (0, 10 light, 20 moderate, 30 heavy...), below 0
 /// when not known. It stops early for the battery, which heat wears out, and
 /// starts again only when the phone is clearly cooler.
@@ -87,10 +85,15 @@ static bool CCTooHot(bool already, double battery, int pressure) {
 #import <Foundation/Foundation.h>
 #import <notify.h>
 
-#define CC_POWER_REQUEST "com.vetcuongje.coreclock.power"
-#define CC_POWER_STATUS "com.vetcuongje.coreclock.power.status"
-// For the report: the targets iOS works with, in mW: package, CPU, GPU.
-#define CC_POWER_TARGETS "com.vetcuongje.coreclock.power.targets"
+// Not the names of 2.1.0: its Power.m may still be running, and would read these
+// wrongly.
+#define CC_POWER_REQUEST "com.vetcuongje.coreclock.cpu"
+#define CC_POWER_STATUS "com.vetcuongje.coreclock.cpu.status"
+// What CCForce.m does.
+#define CC_POWER_FORCE "com.vetcuongje.coreclock.cpu.force"
+enum { CCForceOff, CCForceOn, CCForceHot };
+// For the report: the targets iOS works with, in mW: package, CPU.
+#define CC_POWER_TARGETS "com.vetcuongje.coreclock.cpu.targets"
 
 /// notifyd forgets a state once nobody has the name open: every name used here
 /// stays open for good.

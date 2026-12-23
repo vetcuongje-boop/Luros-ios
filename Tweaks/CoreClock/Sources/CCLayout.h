@@ -149,7 +149,7 @@ static float CCClusterCaption(CCScene *scene, const CCModel *model, const char *
     if (model->clock && top > 0) {
         snprintf(text, sizeof(text), "tối đa %.0f MHz", top);
         CCText(scene, right, y, 9, 1, CCRight, CCFaint, text);
-        CCIcon(scene, right - 82, y, 9, CCFaint, "speedometer");
+        CCIcon(scene, right - 91, y, 9, CCFaint, "speedometer");
     }
     return y + 15;
 }

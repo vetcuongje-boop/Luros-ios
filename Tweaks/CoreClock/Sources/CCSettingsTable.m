@@ -203,14 +203,14 @@ static CCSettingSection *Section(NSString *title, NSString *footer, NSArray<CCSe
 @implementation CCSettingsTable {
     BOOL _overlay;
     NSArray<CCSettingSection *> *_sections;
-    int _token, _powerToken;
+    int _token, _powerToken, _forceToken;
 }
 
 - (instancetype)initForOverlay:(BOOL)overlay {
     self = [super initWithStyle:UITableViewStyleInsetGrouped];
     if (self == nil) return nil;
     _overlay = overlay;
-    _token = _powerToken = NOTIFY_TOKEN_INVALID;
+    _token = _powerToken = _forceToken = NOTIFY_TOKEN_INVALID;
     NSString * (^percent)(double) = ^(double value) {
         return [NSString stringWithFormat:@"%.0f%%", value * 100];
     };
@@ -220,16 +220,17 @@ static CCSettingSection *Section(NSString *title, NSString *footer, NSArray<CCSe
             Switch(@"compact", @"rectangle.compress.vertical", @"Thu gọn một dòng"),
             Switch(@"locked", @"lock.fill", @"Khoá vị trí"),
         ]),
-        Section(@"Hiệu năng",
-                @"Tiết kiệm: CPU và GPU không được dùng quá mức đã đặt. Càng thấp càng đỡ hao pin, máy càng lag.\n\n"
-                @"Chơi game: khi máy nóng, iOS không được hạ CPU và GPU dưới mức đã đặt. Máy nóng và hao pin hơn. Tự tạm "
-                @"ngưng khi pin tới 45 °C hoặc iOS báo nóng nặng, máy nguội thì chạy tiếp. Xung không vượt được mức tối đa "
-                @"của chip.",
+        Section(@"Hiệu năng CPU",
+                @"Áp dụng cho mọi nhân CPU, có tác dụng ngay, không cần respring.\n\n"
+                @"Tiết kiệm: CPU không được dùng quá mức đã đặt. Càng thấp càng đỡ hao pin, máy càng lag.\n\n"
+                @"Chơi game: khi máy nóng, iOS không được hạ CPU dưới mức đã đặt.\n\n"
+                @"Ép xung: bắt mọi nhân chạy xung cao liên tục, kể cả khi máy rảnh. Rất nóng và rất hao pin, tự dừng khi "
+                @"tắt màn hình.\n\n"
+                @"Chơi game và Ép xung tự tạm ngưng khi pin tới 45 °C hoặc iOS báo nóng nặng, máy nguội thì chạy tiếp.",
                 @[
-                    Choice(@"mode", @"gauge", @"Chế độ", @[ @"Thường", @"Tiết kiệm", @"Chơi game" ]),
+                    Choice(@"mode", @"gauge", @"Chế độ", @[ @"Thường", @"Tiết kiệm", @"Chơi game", @"Ép xung" ]),
                     PowerStatus(@"checkmark.seal.fill", @"Trạng thái"),
-                    Slider(@"saverCPU", @"leaf.fill", @"Tiết kiệm: trần CPU", 0.2, 0.95, 0.05, percent),
-                    Slider(@"saverGPU", @"leaf.fill", @"Tiết kiệm: trần GPU", 0.2, 0.95, 0.05, percent),
+                    Slider(@"saverCPU", @"leaf.fill", @"Tiết kiệm: tối đa", 0.2, 0.95, 0.05, percent),
                     Slider(@"gameFloor", @"gamecontroller.fill", @"Chơi game: giữ từ", 0.5, 1, 0.05, percent),
                 ]),
         Section(@"Giao diện", nil, @[
@@ -276,6 +277,7 @@ static CCSettingSection *Section(NSString *title, NSString *footer, NSArray<CCSe
 - (void)dealloc {
     if (_token != NOTIFY_TOKEN_INVALID) notify_cancel(_token);
     if (_powerToken != NOTIFY_TOKEN_INVALID) notify_cancel(_powerToken);
+    if (_forceToken != NOTIFY_TOKEN_INVALID) notify_cancel(_forceToken);
 }
 
 - (void)viewDidLoad {
@@ -295,10 +297,12 @@ static CCSettingSection *Section(NSString *title, NSString *footer, NSArray<CCSe
         (void)token;
         [weakSelf refresh];
     });
-    notify_register_dispatch(CC_POWER_STATUS, &_powerToken, dispatch_get_main_queue(), ^(int token) {
+    void (^changed)(int) = ^(int token) {
         (void)token;
         [weakSelf refresh];
-    });
+    };
+    notify_register_dispatch(CC_POWER_STATUS, &_powerToken, dispatch_get_main_queue(), changed);
+    notify_register_dispatch(CC_POWER_FORCE, &_forceToken, dispatch_get_main_queue(), changed);
 }
 
 - (void)refresh {

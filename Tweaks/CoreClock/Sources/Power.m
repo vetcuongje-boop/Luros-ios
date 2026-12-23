@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
 // The performance mode, inside thermalmonitord: the daemon that tells the
-// kernel how much power the CPU and the GPU may use.
+// kernel how much power the CPU and the GPU may use. Only the CPU is touched.
 //
 // Its MitigationController keeps a list of ceilings and a list of floors, in
 // percent, with one place for each part of the daemon that wants a limit. This
@@ -12,19 +12,16 @@
 #import <objc/runtime.h>
 #import <os/log.h>
 
-#import "CCIOKit.h"
+#import "CCHeat.h"
 #import "CCPower.h"
 
 // thermalmonitord's own class.
 @interface MitigationController : NSObject
 - (void)updateCPU;
-- (void)updateGPU;
 - (void)setCPUPowerCeiling:(int)percent fromDecisionSource:(int)place;
-- (void)setGPUPowerCeiling:(int)percent fromDecisionSource:(int)place;
 - (void)setCPUPowerFloor:(int)percent fromDecisionSource:(int)place;
-- (void)setGPUPowerFloor:(int)percent fromDecisionSource:(int)place;
 - (void)setCPUPowerZoneTarget:(int)percent;
-- (void)setGPUPowerZoneTarget:(int)percent;
+- (void)setCPULowPowerTarget:(int)milliwatts;
 @end
 
 enum { Places = 6 };
@@ -34,9 +31,8 @@ static dispatch_queue_t Queue;
 static MitigationController *Controller;
 static int Place;
 static CCPowerStatus Status;
-static CCPowerRequest Zones = {CCModeNormal, 100, 100};  // set last
+static int OwnLimit = 100;  // of the CPU alone, set last
 static dispatch_source_t HeatTimer;
-static bool HasIOKit;
 
 // MARK: thermalmonitord's variables, by name
 
@@ -64,20 +60,16 @@ static bool IsSupported(Class controller) {
         const char *type;
     } methods[] = {
         {@selector(updateCPU), "v16@0:8"},
-        {@selector(updateGPU), "v16@0:8"},
         {@selector(setCPUPowerCeiling:fromDecisionSource:), "v24@0:8i16i20"},
-        {@selector(setGPUPowerCeiling:fromDecisionSource:), "v24@0:8i16i20"},
         {@selector(setCPUPowerFloor:fromDecisionSource:), "v24@0:8i16i20"},
-        {@selector(setGPUPowerFloor:fromDecisionSource:), "v24@0:8i16i20"},
         {@selector(setCPUPowerZoneTarget:), "v20@0:8i16"},
-        {@selector(setGPUPowerZoneTarget:), "v20@0:8i16"},
+        {@selector(setCPULowPowerTarget:), "v20@0:8i16"},
     };
     for (size_t i = 0; i < sizeof(methods) / sizeof(*methods); i++) {
         Method method = class_getInstanceMethod(controller, methods[i].name);
         if (method == NULL || strcmp(method_getTypeEncoding(method) ?: "", methods[i].type) != 0) return false;
     }
-    for (const char **name = (const char *[]){"ceilingListCPU", "ceilingListSGX", "floorListCPU", "floorListGPU", NULL};
-         *name; name++) {
+    for (const char **name = (const char *[]){"ceilingListCPU", "floorListCPU", NULL}; *name; name++) {
         Ivar ivar = class_getInstanceVariable(controller, *name);
         if (ivar == NULL || strcmp(ivar_getTypeEncoding(ivar) ?: "", "[6i]") != 0) return false;
     }
@@ -86,43 +78,21 @@ static bool IsSupported(Class controller) {
 
 // MARK: What is wanted
 
-static double BatteryTemperature(void) {
-    if (!HasIOKit) return -100;
-    CCObject battery = IOKit.matchingService(MACH_PORT_NULL, IOKit.matching("AppleSmartBattery"));
-    if (!battery) return -100;
-    id value = CFBridgingRelease(IOKit.property(battery, CFSTR("Temperature"), kCFAllocatorDefault, 0));
-    IOKit.release(battery);
-    return [value isKindOfClass:NSNumber.class] ? [value doubleValue] / 100 : -100;
-}
-
-static int ThermalPressure(void) {
-    static int token = NOTIFY_TOKEN_INVALID;
-    // kOSThermalNotificationPressureLevelName
-    if (token == NOTIFY_TOKEN_INVALID &&
-        notify_register_check("com.apple.system.thermalpressurelevel", &token) != NOTIFY_STATUS_OK) {
-        token = NOTIFY_TOKEN_INVALID;
-        return -1;
-    }
-    uint64_t level = 0;
-    return notify_get_state(token, &level) == NOTIFY_STATUS_OK ? (int)MIN(level, 100ull) : -1;
-}
-
 static void Report(void) {
     CCSetPowerState(CC_POWER_STATUS, CCPackStatus(Status));
     if (Controller == nil) return;
     // iOS computes its targets on its own queues, a moment later.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), Queue, ^{
         CCSetPowerState(CC_POWER_TARGETS, (uint64_t)(Integer("_packagePowerZoneTarget") & 0xFFFF) |
-                                              (uint64_t)(Integer("_currentCPUPowerTarget") & 0xFFFF) << 16 |
-                                              (uint64_t)(Integer("_currentGPUPowerTarget") & 0xFFFF) << 32);
+                                              (uint64_t)(Integer("_currentCPUPowerTarget") & 0xFFFF) << 16);
     });
 }
 
 static void Apply(void) {
     CCPowerRequest request = CCUnpackRequest(CCPowerState(CC_POWER_REQUEST));
     bool wasHot = (Status.flags & CCPowerTooHot) != 0, hot = false;
-    if (request.mode == CCModeGame) {
-        hot = CCTooHot(wasHot, BatteryTemperature(), ThermalPressure());
+    if (request.mode == CCModeGame || request.mode == CCModeForce) {
+        hot = CCReadTooHot(wasHot);
         if (HeatTimer == nil) {
             HeatTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, Queue);
             dispatch_source_set_timer(HeatTimer, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), 5 * NSEC_PER_SEC,
@@ -141,20 +111,17 @@ static void Apply(void) {
 
     if (Controller != nil) {
         CCLimits limits = CCLimitsFor(request, hot);
-        [Controller setCPUPowerCeiling:limits.cpuCeiling fromDecisionSource:Place];
-        [Controller setGPUPowerCeiling:limits.gpuCeiling fromDecisionSource:Place];
-        [Controller setCPUPowerFloor:limits.cpuFloor fromDecisionSource:Place];
-        [Controller setGPUPowerFloor:limits.gpuFloor fromDecisionSource:Place];
+        [Controller setCPUPowerCeiling:limits.ceiling fromDecisionSource:Place];
+        [Controller setCPUPowerFloor:limits.floor fromDecisionSource:Place];
         [Controller updateCPU];
-        [Controller updateGPU];
-        // Where CPU and GPU share one limit, iOS leaves the limit of each one
-        // alone, and a ceiling for only one of them would do nothing.
-        if (Status.flags & CCPowerPackage) {
-            int cpu = MIN(limits.cpuCeiling, 100), gpu = MIN(limits.gpuCeiling, 100);
-            if (cpu != Zones.cpu) [Controller setCPUPowerZoneTarget:cpu];
-            if (gpu != Zones.gpu) [Controller setGPUPowerZoneTarget:gpu];
-            Zones.cpu = cpu;
-            Zones.gpu = gpu;
+        // Where CPU and GPU share one limit, a ceiling for the CPU does nothing
+        // while the GPU has none. iOS then leaves the CPU's own limits alone:
+        // the one for heat and the one for Low Power Mode.
+        int own = MIN(limits.ceiling, 100);
+        if ((Status.flags & CCPowerPackage) && own != OwnLimit) {
+            [Controller setCPUPowerZoneTarget:own];
+            [Controller setCPULowPowerTarget:own == 100 ? 65000 : Status.cpu * own / 100];  // 65000: none
+            OwnLimit = own;
         }
     }
     Report();
@@ -166,9 +133,8 @@ static void Found(MitigationController *controller) {
     if (Controller != nil) return;
     Controller = controller;
     Status.cpu = Integer("_maxCPUPower");
-    Status.gpu = Integer("_maxGPUPower");
     // Older chips are limited by clock level instead: not handled.
-    if (!Flag("_usesPowerZoneControl") || Status.cpu < 500 || Status.gpu < 500) {
+    if (!Flag("_usesPowerZoneControl") || Status.cpu < 500) {
         Controller = nil;
         Status.flags |= CCPowerUnsupported;
         Report();
@@ -178,8 +144,8 @@ static void Found(MitigationController *controller) {
     // Places are handed out from 1 up. When all are taken, 0 is still free.
     Place = Integer("listPosition") < Places ? Places - 1 : 0;
     Status.flags |= CCPowerReady;
-    os_log(OS_LOG_DEFAULT, "CoreClock: controller found, place %d, CPU %d mW, GPU %d mW, package %d", Place, Status.cpu,
-           Status.gpu, (Status.flags & CCPowerPackage) != 0);
+    os_log(OS_LOG_DEFAULT, "CoreClock: controller found, place %d, CPU %d mW, package %d", Place, Status.cpu,
+           (Status.flags & CCPowerPackage) != 0);
     Apply();
 }
 
@@ -200,7 +166,6 @@ static void SeenUpdateCPU(MitigationController *self, SEL name) {
 __attribute__((constructor)) static void PowerInitialize(void) {
     if (strcmp(getprogname(), "thermalmonitord") != 0) return;
     Queue = dispatch_queue_create("com.vetcuongje.coreclock.power", DISPATCH_QUEUE_SERIAL);
-    HasIOKit = CCLoadIOKit();
     Status.flags = CCPowerLoaded;
     Class controller = objc_getClass("MitigationController");
     if (!IsSupported(controller)) {

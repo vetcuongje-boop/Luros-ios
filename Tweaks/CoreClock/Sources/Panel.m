@@ -12,6 +12,7 @@
 #import <notify.h>
 #import <os/log.h>
 
+#import "CCForce.h"
 #import "CCPrefs.h"
 #import "CCSampler.h"
 
@@ -164,7 +165,7 @@ static void NoticeScene(CCScene *scene, const char *text) {
     NSUserDefaults *_defaults;
     CGPoint _origin;  // where it was put; the window is kept on screen
     CGPoint _grab;
-    bool _enabled, _locked, _blanked, _dragging;
+    bool _enabled, _locked, _blanked, _dragging, _force;
     double _interval;
 
     // On the main queue; the timer is running when it is not nil.
@@ -208,8 +209,10 @@ static void NoticeScene(CCScene *scene, const char *text) {
     }
 
     _defaults = [[NSUserDefaults alloc] initWithSuiteName:@CC_PACKAGE_ID];
-    _queue = dispatch_queue_create(CC_PACKAGE_ID ".sampler",
-                                   dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0));
+    // Above the loops of CCForce.m, or the numbers would come late.
+    dispatch_queue_attr_t attributes =
+        dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0);
+    _queue = dispatch_queue_create(CC_PACKAGE_ID ".sampler", attributes);
     [self buildWindowInScene:scene];
     dispatch_async(_queue, ^{
         self->_sampler = [CCSampler new];
@@ -253,6 +256,7 @@ static double Limited(NSNumber *value, double low, double high) {
     NSMutableDictionary<NSString *, NSNumber *> *options = [NSMutableDictionary dictionary];
     for (NSString *key in CCDefaults()) options[key] = CCPref(key);
     CCSetPowerState(CC_POWER_REQUEST, CCPackRequest(CCWantedPower()));
+    _force = options[@"mode"].intValue == CCModeForce;
     _enabled = options[@"enabled"].boolValue;
     _locked = options[@"locked"].boolValue;
     _interval = Limited(options[@"interval"], 0.1, 5);
@@ -330,6 +334,7 @@ static double Limited(NSNumber *value, double low, double high) {
 }
 
 - (void)update {
+    CCForceCores(_force && !_blanked);
     if (_window.hidden == _enabled) _window.hidden = !_enabled;
     [self place];
     bool running = _enabled && !_blanked;

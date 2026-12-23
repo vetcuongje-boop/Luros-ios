@@ -3,7 +3,7 @@
 
 CCIOKitCalls IOKit;
 
-bool CCLoadIOKit(void) {
+static bool Load(void) {
     void *image = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW);
     if (image == NULL) return false;
     IOKit.fromPath = dlsym(image, "IORegistryEntryFromPath");
@@ -17,4 +17,13 @@ bool CCLoadIOKit(void) {
     IOKit.release = dlsym(image, "IOObjectRelease");
     return IOKit.fromPath && IOKit.matchingService && IOKit.matching && IOKit.properties && IOKit.property &&
            IOKit.children && IOKit.name && IOKit.next && IOKit.release;
+}
+
+bool CCLoadIOKit(void) {
+    static bool loaded;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        loaded = Load();
+    });
+    return loaded;
 }

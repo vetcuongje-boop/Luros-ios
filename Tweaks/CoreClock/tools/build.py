@@ -46,8 +46,8 @@ SHARED = ["CCSettingsTable.m"]
 TARGETS = [
     # path in the package, sources, libraries
     ("/Library/MobileSubstrate/DynamicLibraries/CoreClock.dylib",
-     ["Panel.m", "CCSampler.m", "CCDevice.m", "CCIOKit.m"], COMMON),
-    ("/Library/MobileSubstrate/DynamicLibraries/CoreClockPower.dylib", ["Power.m", "CCIOKit.m"], COMMON),
+     ["Panel.m", "CCSampler.m", "CCDevice.m", "CCIOKit.m", "CCForce.m", "CCHeat.m"], COMMON),
+    ("/Library/MobileSubstrate/DynamicLibraries/CoreClockPower.dylib", ["Power.m", "CCIOKit.m", "CCHeat.m"], COMMON),
     ("/Library/PreferenceBundles/CoreClock.bundle/CoreClock",
      ["Preferences.m"] + SHARED, COMMON + [PRIVATE.format("Preferences")]),
     ("/Library/ControlCenter/Bundles/CoreClockModule.bundle/CoreClockModule",

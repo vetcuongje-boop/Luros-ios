@@ -10,7 +10,7 @@
 #import "CCPower.h"
 
 #define CC_PACKAGE_ID "com.vetcuongje.coreclock"
-#define CC_VERSION "2.1.0"
+#define CC_VERSION "2.2.0"
 #define CC_CHANGED CC_PACKAGE_ID ".changed"
 
 static inline NSDictionary<NSString *, NSNumber *> *CCDefaults(void) {
@@ -22,7 +22,6 @@ static inline NSDictionary<NSString *, NSNumber *> *CCDefaults(void) {
             @"compact" : @NO,
             @"mode" : @(CCModeNormal),
             @"saverCPU" : @0.4,   // most power in saver mode, 0.2...0.95
-            @"saverGPU" : @0.5,
             @"gameFloor" : @1.0,  // least power in game mode, 0.5...1
             @"locked" : @NO,
             @"interval" : @1.0,     // seconds, 0.1...5
@@ -66,26 +65,30 @@ static inline void CCSetPref(NSString *key, id value) {
 /// What the settings ask of Power.m.
 static inline CCPowerRequest CCWantedPower(void) {
     CCMode mode = (CCMode)CCPref(@"mode").intValue;
-    if (mode == CCModeGame) {
-        int floor = (int)lround(CCPref(@"gameFloor").doubleValue * 100);
-        return (CCPowerRequest){mode, floor, floor};
-    }
-    return (CCPowerRequest){mode, (int)lround(CCPref(@"saverCPU").doubleValue * 100),
-                            (int)lround(CCPref(@"saverGPU").doubleValue * 100)};
+    NSNumber *part = mode == CCModeSaver ? CCPref(@"saverCPU") : mode == CCModeGame ? CCPref(@"gameFloor") : @1;
+    return (CCPowerRequest){mode, (int)lround(part.doubleValue * 100)};
 }
 
-/// What Power.m is doing about it, in a few words.
+/// What is being done about it, in a few words (under 32 bytes: see CCTile).
 static inline NSString *CCPowerText(void) {
     CCPowerRequest wanted = CCUnpackRequest(CCPackRequest(CCWantedPower()));
     CCPowerStatus status = CCUnpackStatus(CCPowerState(CC_POWER_STATUS));
+    bool working = (status.flags & CCPowerReady) != 0;
+    if (wanted.mode == CCModeForce) {
+        // The clocks go up without Power.m; only iOS's limit when hot stays.
+        uint64_t force = CCPowerState(CC_POWER_FORCE);
+        if (force == CCForceHot) return @"Máy nóng, tạm ngưng";
+        if (force != CCForceOn) return @"Đang áp dụng…";
+        return status.flags & CCPowerLoaded ? @"Đang ép mọi nhân" : @"Đang ép, cần reboot";
+    }
     if (!(status.flags & CCPowerLoaded)) return @"Cần userspace reboot";
     if (status.flags & CCPowerUnsupported) return @"iOS này không hỗ trợ";
-    if (!(status.flags & CCPowerReady)) return @"Đang chờ iOS…";
+    if (!working) return @"Đang chờ iOS…";
     if (status.mode != wanted.mode) return @"Đang áp dụng…";
-    if (wanted.mode == CCModeSaver) return [NSString stringWithFormat:@"CPU %d%% · GPU %d%%", wanted.cpu, wanted.gpu];
+    if (wanted.mode == CCModeSaver) return [NSString stringWithFormat:@"CPU tối đa %d%%", wanted.cpu];
     if (wanted.mode == CCModeGame) {
         if (status.flags & CCPowerTooHot) return @"Máy nóng, tạm ngưng";
-        return [NSString stringWithFormat:@"Giữ từ %d%%", wanted.cpu];
+        return [NSString stringWithFormat:@"Giữ CPU từ %d%%", wanted.cpu];
     }
     return @"Sẵn sàng";
 }

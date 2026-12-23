@@ -49,23 +49,27 @@ static void Arithmetic(void) {
 }
 
 static void Power(void) {
-    CCPowerRequest r = CCUnpackRequest(CCPackRequest((CCPowerRequest){CCModeSaver, 40, 95}));
-    assert(r.mode == CCModeSaver && r.cpu == 40 && r.gpu == 95);
-    r = CCUnpackRequest(CCPackRequest((CCPowerRequest){CCModeGame, 500, -3}));
-    assert(r.mode == CCModeGame && r.cpu == 100 && r.gpu == CCLowestPercent);
-    assert(CCPackRequest((CCPowerRequest){CCModeNormal, 40, 40}) == 0 && CCPackRequest((CCPowerRequest){7, 40, 40}) == 0);
-    uint64_t junk[] = {0, 3, 255, ~0ull, 1ull << 40 | 1};
+    CCPowerRequest r = CCUnpackRequest(CCPackRequest((CCPowerRequest){CCModeSaver, 40}));
+    assert(r.mode == CCModeSaver && r.cpu == 40);
+    r = CCUnpackRequest(CCPackRequest((CCPowerRequest){CCModeGame, 500}));
+    assert(r.mode == CCModeGame && r.cpu == 100);
+    r = CCUnpackRequest(CCPackRequest((CCPowerRequest){CCModeForce, -3}));
+    assert(r.mode == CCModeForce && r.cpu == CCLowestPercent);
+    assert(CCPackRequest((CCPowerRequest){CCModeNormal, 40}) == 0 && CCPackRequest((CCPowerRequest){7, 40}) == 0);
+    uint64_t junk[] = {0, 4, 255, ~0ull, 1ull << 40 | 1};
     for (int i = 0; i < 5; i++) assert(CCUnpackRequest(junk[i]).mode == CCModeNormal);
 
-    CCPowerStatus s = CCUnpackStatus(CCPackStatus((CCPowerStatus){CCPowerReady | CCPowerPackage, CCModeGame, 4369, 4262}));
-    assert(s.flags == (CCPowerReady | CCPowerPackage) && s.mode == CCModeGame && s.cpu == 4369 && s.gpu == 4262);
+    CCPowerStatus s = CCUnpackStatus(CCPackStatus((CCPowerStatus){CCPowerReady | CCPowerPackage, CCModeGame, 4369}));
+    assert(s.flags == (CCPowerReady | CCPowerPackage) && s.mode == CCModeGame && s.cpu == 4369);
 
-    CCLimits l = CCLimitsFor((CCPowerRequest){CCModeSaver, 40, 50}, true);
-    assert(l.cpuCeiling == 40 && l.gpuCeiling == 50 && l.cpuFloor == 0 && l.gpuFloor == 0);
-    l = CCLimitsFor((CCPowerRequest){CCModeGame, 90, 90}, false);
-    assert(l.cpuCeiling == 101 && l.cpuFloor == 90 && l.gpuFloor == 90);
-    l = CCLimitsFor((CCPowerRequest){CCModeGame, 90, 90}, true);
-    assert(l.cpuCeiling == 101 && l.cpuFloor == 0 && l.gpuFloor == 0);
+    CCLimits l = CCLimitsFor((CCPowerRequest){CCModeSaver, 40}, true);
+    assert(l.ceiling == 40 && l.floor == 0);
+    for (int mode = CCModeGame; mode <= CCModeForce; mode++) {
+        l = CCLimitsFor((CCPowerRequest){(CCMode)mode, 90}, false);
+        assert(l.ceiling == 101 && l.floor == 90);
+        l = CCLimitsFor((CCPowerRequest){(CCMode)mode, 90}, true);
+        assert(l.ceiling == 101 && l.floor == 0);
+    }
 
     assert(!CCTooHot(false, 44.9, 20) && CCTooHot(false, 45, 0) && CCTooHot(false, 30, 30));
     assert(CCTooHot(true, 43, 0) && CCTooHot(true, 30, 20) && !CCTooHot(true, 41.9, 10));
@@ -110,7 +114,7 @@ int main(void) {
     m.tileCount = 7;
     Print("full", &m);
     memmove(m.tiles + 1, m.tiles, 7 * sizeof(CCTile));
-    m.tiles[0] = (CCTile){"leaf.fill", 0x4ADE80FF, "Tiết kiệm pin", "CPU 40% · GPU 50%", true};
+    m.tiles[0] = (CCTile){"leaf.fill", 0x4ADE80FF, "Tiết kiệm pin", "CPU tối đa 40%", true};
     m.tileCount = 5;
     Print("saver", &m);
     memmove(m.tiles, m.tiles + 1, 7 * sizeof(CCTile));

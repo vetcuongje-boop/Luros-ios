@@ -7,6 +7,7 @@
 #import <net/if.h>
 #import <net/if_var.h>
 #import <sys/mount.h>
+#import <sys/stat.h>
 #import <sys/sysctl.h>
 #import <time.h>
 
@@ -275,11 +276,11 @@ static NSString *MemoryText(void) {
 
 - (void)readTiles:(NSDictionary<NSString *, NSNumber *> *)options at:(double)now {
     int mode = options[@"mode"].intValue;
-    if (options[@"showMode"].boolValue && (mode == CCModeSaver || mode == CCModeGame)) {
-        bool saver = mode == CCModeSaver;
-        [self tile:saver ? "leaf.fill" : "gamecontroller.fill"
+    if (options[@"showMode"].boolValue && mode > CCModeNormal && mode <= CCModeForce) {
+        bool saver = mode == CCModeSaver, force = mode == CCModeForce;
+        [self tile:saver ? "leaf.fill" : force ? "bolt.fill" : "gamecontroller.fill"
              color:saver ? CCGood : CCHot
-             label:saver ? @"Tiết kiệm pin" : @"Chơi game"
+             label:saver ? @"Tiết kiệm pin" : force ? @"Ép xung" : @"Chơi game"
              value:CCPowerText()];
         _tiles[_tileCount - 1].wide = true;
     }
@@ -338,6 +339,32 @@ static NSString *MemoryText(void) {
 
 // MARK: Diagnostic report
 
+/// Whether thermalmonitord has started since Power.m was installed.
+static NSString *DaemonText(void) {
+    Dl_info here;
+    struct stat file;
+    NSString *path = nil;
+    if (dladdr((const void *)&IOKit, &here) != 0 && here.dli_fname != NULL) {
+        path = [@(here.dli_fname).stringByDeletingLastPathComponent stringByAppendingPathComponent:@"CoreClockPower.dylib"];
+    }
+    long installed = path != nil && stat(path.fileSystemRepresentation, &file) == 0 ? file.st_ctimespec.tv_sec : 0;
+    long started = 0;
+    int all[] = {CTL_KERN, KERN_PROC, KERN_PROC_ALL};
+    size_t size = 0;
+    if (sysctl(all, 3, NULL, &size, NULL, 0) == 0 && size > 0) {
+        size += 32 * sizeof(struct kinfo_proc);
+        NSMutableData *data = [NSMutableData dataWithLength:size];
+        if (sysctl(all, 3, data.mutableBytes, &size, NULL, 0) != 0) size = 0;
+        const struct kinfo_proc *list = data.bytes;
+        for (size_t i = 0; i < size / sizeof(*list); i++) {
+            if (strcmp(list[i].kp_proc.p_comm, "thermalmonitord") == 0) started = list[i].kp_proc.p_starttime.tv_sec;
+        }
+    }
+    long now = time(NULL);
+    return [NSString stringWithFormat:@"minutes since: install %ld, thermalmonitord start %ld (-1: not known)\n",
+                                      installed ? (now - installed) / 60 : -1, started ? (now - started) / 60 : -1];
+}
+
 - (NSString *)report {
     NSMutableString *text = [NSMutableString stringWithString:@"\n[temperature]\n"];
     for (NSUInteger i = 0; i < _sensors.count; i++) {
@@ -355,10 +382,10 @@ static NSString *MemoryText(void) {
     }
     CCPowerStatus power = CCUnpackStatus(CCPowerState(CC_POWER_STATUS));
     uint64_t targets = CCPowerState(CC_POWER_TARGETS);
-    [text appendFormat:@"\n[power]\nwanted: %llx, flags: %d, mode: %d\n100%%: CPU %d mW, GPU %d mW\n",
-                       CCPowerState(CC_POWER_REQUEST), power.flags, power.mode, power.cpu, power.gpu];
-    [text appendFormat:@"targets: package %d, CPU %d, GPU %d mW\n", (int)(targets & 0xFFFF), (int)(targets >> 16 & 0xFFFF),
-                       (int)(targets >> 32 & 0xFFFF)];
+    [text appendFormat:@"\n[power]\nwanted: %llx, flags: %d, mode: %d, force: %llu\n100%%: CPU %d mW\n",
+                       CCPowerState(CC_POWER_REQUEST), power.flags, power.mode, CCPowerState(CC_POWER_FORCE), power.cpu];
+    [text appendFormat:@"targets: package %d, CPU %d mW\n", (int)(targets & 0xFFFF), (int)(targets >> 16 & 0xFFFF)];
+    [text appendString:DaemonText()];
     return text;
 }
 
