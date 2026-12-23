@@ -6,7 +6,7 @@
 #import "Cache.h"
 #import "Keys.h"
 #import "Rainbow.h"
-#import "Showcase.h"
+#import "ShowDraw.h"
 #import <LocalAuthentication/LocalAuthentication.h>
 #import <UIKit/UIKit.h>
 #import <math.h>
