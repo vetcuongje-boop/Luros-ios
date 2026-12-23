@@ -8,18 +8,53 @@ Dopamine roothide hoặc rootless. Không cần cài VisibleIsland.
 - Island được bật **đúng cách VisibleIsland làm**: lúc cài, gói ghi
   `ArtworkDeviceSubType = 2556` (iPhone 14 Pro) vào MobileGestalt, respring là có
   island thật của iOS. Không còn giả màn hình bằng hook lúc chạy như bản 2.0.
-- Island trông như VisibleIsland để mặc định: nằm ở chỗ gốc của iPhone 14 Pro, phần
-  trên khuất sau tai thỏ. Vì máy được coi là 14 Pro nên app và các chỗ khác cũng
-  theo 14 Pro, giống hệt khi dùng VisibleIsland.
+- Để mặc định, island trông như VisibleIsland: nằm ở chỗ gốc của iPhone 14 Pro,
+  phần trên khuất sau tai thỏ. Vì máy được coi là 14 Pro nên app và các chỗ khác
+  cũng theo 14 Pro, giống hệt khi dùng VisibleIsland.
 - Gỡ Island14 (Sileo) thì gói ghi lại giá trị gốc của máy, respring là hết island.
   Trước khi xoá jailbreak nhớ gỡ Island14, không thì island vẫn còn.
-- Cài thêm VisibleIsland để chỉnh vị trí, màu... cũng được; khi đó gỡ Island14
-  vẫn giữ island.
+- Không cần VisibleIsland nữa. Nếu vẫn cài cả hai thì khi gỡ Island14, island được
+  giữ lại cho VisibleIsland.
+
+## Cài đặt → Island14
+
+Trên cùng là hình xem trước tai thỏ và island theo cài đặt đang chọn. Đổi gì có tác
+dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** (có nút trong trang).
+
+| Mục | Làm gì |
+| --- | --- |
+| Dynamic Island | Bật/tắt island (ghi MobileGestalt như công tắc của VisibleIsland) |
+| Độ rộng, Kích thước | Độ rộng island lúc không có gì (mặc định 75%); phóng to/thu nhỏ cả island |
+| Độ mờ, Màu island, Bỏ viền | Độ đậm, màu nền và viền của island |
+| Xuống dưới tai thỏ | Island hiện trọn bên dưới tai thỏ (như Fix Island Position) |
+| Lệch ngang, Lệch dọc | Dời island từng chút |
+| Ẩn khi không có gì, Ẩn khi xoay ngang | Giấu island (xoay ngang: mặc định giấu) |
+| Chạm thì phồng ra, Rung khi chạm, Icon né island | Bật/tắt các hiệu ứng bên dưới |
+| Tắt hiệu ứng chất lỏng | Bỏ vệt đen nhoè khi island tách/gộp (mặc định bật) |
+| Đèn pin, Pin yếu | Xem mục "Trên island" |
+| Chấm mic/camera, Viền trắng | Chấm cam/xanh ngay dưới tai thỏ; mic có vòng trắng |
+| Banner xuống dưới, lệch | Đưa thông báo xuống dưới tai thỏ (như Fix Notification Banner) |
+| Respring, Đặt lại mặc định, Chép báo cáo lỗi | |
+
+## Trên island
+
+- **Đèn pin**: bật đèn pin (Trung tâm điều khiển, màn khoá) thì island dài ra, hiện
+  icon đèn và % sáng (đang có nhạc, hẹn giờ... thì thành một chấm tròn bên cạnh).
+  Chạm hoặc giữ vào đó để mở bảng đèn pin: vuốt lên/xuống chỉnh sáng liên tục, có
+  nút tắt; để yên 6 giây thì tự thu lại. iOS 18 chỉnh được cả độ rộng chùm sáng
+  nhờ phần cứng đèn mới, XS Max không có nên không làm được.
+- **Pin yếu**: iOS tự hiện trên island nếu có; không thì tweak hiện bảng pin yếu kèm
+  nút bật Chế độ nguồn điện thấp (thay cho hộp thoại, chỉ khi máy đang mở khoá, cầm
+  dọc).
+- **Chấm mic/camera**: chấm của iOS bị tai thỏ che, nên tweak vẽ thêm một chấm ngay
+  dưới tai thỏ; dùng mic thì có vòng trắng.
+- **Face ID**: island làm iOS tìm file animation ổ khoá của máy có island, máy này
+  có thể không có; khi đó tweak dùng file gần giống nhất.
 
 ## Hiệu ứng
 
-- Island hẹp lại như iPhone 18 Pro (khoảng 94 pt thay vì 125 pt); nhạc, hẹn giờ trên
-  island cũng gọn theo.
+- Island hẹp lại như iPhone 18 Pro (khoảng 94 pt thay vì 125 pt, chỉnh được trong
+  Cài đặt); nhạc, hẹn giờ trên island cũng gọn theo.
 - Chạm vào island: rung một cái, island phồng ra (lần nào chạm cũng phồng), còn
   giờ, sóng, Wi-Fi, pin bật to lên một nhịp rồi về cỡ cũ. Thả tay thì island nảy về.
   Đang tách đôi mà chạm vào chấm tròn thì cả cụm chỉ phồng vừa như chạm phần lớn.
@@ -55,34 +90,44 @@ Dopamine roothide hoặc rootless. Không cần cài VisibleIsland.
 
 Chọn gói đúng với jailbreak đang dùng:
 
-- **RootHide**: [com.vetcuongje.island14_2.1_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_2.1_iphoneos-arm64e.deb)
-- **Rootless** (Dopamine thường): [com.vetcuongje.island14_2.1_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_2.1_iphoneos-arm64.deb)
+- **RootHide**: [com.vetcuongje.island14_3.0_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_3.0_iphoneos-arm64e.deb)
+- **Rootless** (Dopamine thường): [com.vetcuongje.island14_3.0_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_3.0_iphoneos-arm64.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
-sang **Sileo** (hoặc mở bằng Filza) rồi cài. Trong log cài phải có dòng
+sang **Sileo** (hoặc mở bằng Filza) rồi cài (cài đè lên 2.1 được, Sileo tự cài thêm
+PreferenceLoader nếu thiếu). Trong log cài phải có dòng
 `ArtworkDeviceSubType = 2556` (hoặc `island đã bật sẵn`), rồi respring.
 
 Gỡ: Sileo → Island14 → Gỡ → respring. Nếu SpringBoard crash vào safe mode thì gỡ
-ngay trong Sileo.
+ngay trong Sileo. Muốn quay lại bản cũ thì gỡ rồi cài 2.1:
+[RootHide](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_2.1_iphoneos-arm64e.deb),
+[rootless](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_2.1_iphoneos-arm64.deb).
 
 ## Nhờ anh em test
 
-Bản 2.1 đã chạy trên một máy thật: cài thì có island như VisibleIsland, gỡ thì
-island tự tắt. Cài xong thử giúp:
+Bản 2.1 đã chạy trên một máy thật (cài có island, gỡ hết island). Phần mới của 3.0
+**chưa được thử trên máy thật**. Cài xong thử giúp:
 
 1. Respring có lên được không (vào safe mode thì gỡ, respring rồi báo lại).
-2. Bật hẹn giờ, mở nhạc rồi ra Màn hình chính: island có hiện không. Chưa có thì
-   thử Userspace Reboot.
-3. Chạm, giữ rồi kéo island: có phồng, rung và icon né theo không.
-4. Quay màn hình (chưa hiện trên island thì Userspace Reboot rồi thử lại).
+2. Cài đặt → Island14 có hiện và mở được không.
+3. Bật đèn pin ở Trung tâm điều khiển: island có hiện, chạm vào có chỉnh sáng được
+   không.
+4. Ghi âm (Ghi âm, Camera quay video): chấm dưới tai thỏ có hiện không, mic có vòng
+   trắng không; có bị hai chấm không.
+5. Mở khoá bằng Face ID: ổ khoá có animation không.
+6. Phát YouTube (hoặc video) rồi vuốt về Màn hình chính: còn vệt đen không.
+7. Chạm, giữ rồi kéo island: có phồng, rung và icon né theo không.
 
-Lỗi gì thì gửi kèm ảnh/video, file `/var/mobile/Documents/Island14.txt` (mở bằng
-Filza), các dòng `Island14:` trong log cài, tên máy, phiên bản iOS, jailbreak. Nếu
-safe mode thì gửi thêm crash log SpringBoard (Cài đặt → Quyền riêng tư & Bảo mật →
-Phân tích & Cải tiến → Dữ liệu phân tích).
+Lỗi gì thì gửi kèm ảnh/video, và báo cáo: Cài đặt → Island14 → **Chép báo cáo lỗi**
+(hoặc file `/var/mobile/Documents/Island14.txt`, mở bằng Filza), tên máy, phiên bản
+iOS, jailbreak. Nếu safe mode thì gửi thêm crash log SpringBoard (Cài đặt → Quyền
+riêng tư & Bảo mật → Phân tích & Cải tiến → Dữ liệu phân tích).
 
 ## Lưu ý
 
+- Nếu SpringBoard khởi động hai lần liền mà chưa được 20 giây đã tắt, phần mới của
+  3.0 tự tắt (island và hiệu ứng chạm vẫn chạy) để tránh văng lặp; bật lại trong
+  Cài đặt → Island14.
 - Hai sửa cho quay màn hình viết theo mã iOS 17.6 và 18.2; với iOS 16 thì chưa xem
   được mã nên có thể chưa ăn. Vòng vẫn kẹt thì khoá rồi mở máy.
 - Hiện 3 hoạt động cùng lúc như iPhone 18 Pro thì iOS 16–18 không làm được.
@@ -96,5 +141,5 @@ Phân tích & Cải tiến → Dữ liệu phân tích).
 GitHub Actions (`.github/workflows/island14.yml`) build trên Linux rồi commit hai
 file `.deb` (RootHide và rootless) vào `dist/`: clang của Swift (Apple) để biên dịch,
 ld64 và SDK iOS 16.5 của theos để liên kết. Mỗi gói có dylib `Island14` cho
-SpringBoard và app, và công cụ `island14-gestalt` mà script cài/gỡ chạy bằng quyền
-root để bật/tắt island.
+SpringBoard và app, trang cài đặt `Island14Prefs`, và công cụ `island14-gestalt` mà
+script cài/gỡ chạy bằng quyền root để bật/tắt island.

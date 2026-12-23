@@ -8,6 +8,7 @@ on:
       - Island14/Sources/**
       - Island14/*.plist
       - Island14/scripts/**
+      - Island14/Prefs/**
       - Island14/control
       - Island14/build.sh
       - .github/workflows/island14.yml

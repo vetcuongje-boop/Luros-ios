@@ -31,6 +31,11 @@
 // animates its own status bars from that: _UIStatusBar in apps, and
 // STUIStatusBar in SpringBoard since iOS 17. Only the Objective-C runtime is
 // used, so nothing links Substrate.
+//
+// What Settings changes about the island, and what the tweak draws itself, are
+// in Extras.m and Overlay.m.
+#import "Extras.h"
+#import "Keys.h"
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
@@ -99,7 +104,7 @@
 @property (copy) NSString *name;
 @end
 
-static os_log_t IBLog(void) {
+os_log_t IBLog(void) {
     static os_log_t log;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -108,7 +113,7 @@ static os_log_t IBLog(void) {
     return log;
 }
 
-static void IBHook(Class cls, SEL selector, IMP replacement, IMP *original) {
+void IBHook(Class cls, SEL selector, IMP replacement, IMP *original) {
     Method method = class_getInstanceMethod(cls, selector);
     if (method == NULL) {
         return;
@@ -1012,15 +1017,14 @@ static const NSTimeInterval IBLongestHold = 20; // for Control Center
 
 // iOS draws the bare island over the region it takes the camera and sensors to
 // be, and everything compact wraps around that. The iPhone 18 Pro's region is
-// about three quarters as wide as the 14 Pro's.
-static const CGFloat IBSensorScale = 0.75;
+// about three quarters as wide as the 14 Pro's: the default in Settings.
 static CGFloat IBBareWidth = 125; // of the island, as iOS lays it out
 
 static CGSize (*IBOriginalSensorRegionSize)(id self, SEL _cmd);
 
 static CGSize IBSensorRegionSize(id self, SEL _cmd) {
     CGSize size = IBOriginalSensorRegionSize(self, _cmd);
-    size.width = round(size.width * IBSensorScale);
+    size.width = round(size.width * IBWidthScale());
     IBBareWidth = size.width;
     return size;
 }
@@ -1193,6 +1197,28 @@ static CGRect IBIslandPlace(BOOL *split, CGFloat *widest) {
     return CGRectIsNull(place) || CGRectGetWidth(place) > IBClosedMaxWidth ? CGRectZero : place;
 }
 
+NSArray<UIView *> *IBIslandContainers(void) {
+    return IBContainers.allObjects;
+}
+
+CGFloat IBIslandBareWidth(void) {
+    return IBBareWidth;
+}
+
+BOOL IBIslandHasContent(void) {
+    for (UIView *container in IBContainers.allObjects) {
+        if (IBContainerLevel(container) != IBLevelIdle) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+CGRect IBIslandShownRect(void) {
+    BOOL split = NO;
+    return IBIslandPlace(&split, NULL);
+}
+
 // The closed island at a point of its window, with room for a fingertip. The
 // open island is left alone: its buttons are not the island's press.
 static UIView *IBIslandAt(UIWindow *window, CGPoint point) {
@@ -1347,7 +1373,12 @@ static void IBPress(UIView *island) {
     if (haptic == nil) {
         haptic = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
     }
-    [haptic impactOccurred];
+    if (IBSettingBool(kIBHaptic)) {
+        [haptic impactOccurred];
+    }
+    if (!IBSettingBool(kIBBounce)) {
+        return;
+    }
     notify_post(IBPopNotification); // the status bar items pop
 
     // Stretch the whole island window around the island, so that everything
@@ -1355,6 +1386,7 @@ static void IBPress(UIView *island) {
     UIWindow *window = island.window;
     CALayer *layer = window.layer;
     CATransform3D shown = IBShownTransform(layer);
+    CATransform3D base = IBBaseTransform(layer);
     layer.sublayerTransform = CATransform3DIdentity; // to measure the island at rest
     CGRect pressed = [island.layer convertRect:island.layer.bounds toLayer:layer];
     id<UICoordinateSpace> screen = window.screen.coordinateSpace;
@@ -1373,10 +1405,10 @@ static void IBPress(UIView *island) {
     IBPressCount++;
     IBStretched = YES;
     IBPulled = 0;
-    CATransform3D transform = IBIslandTransform(layer, IBPressedRect, 0, 0);
+    CATransform3D transform = CATransform3DConcat(IBIslandTransform(layer, IBPressedRect, 0, 0), base);
     IBSendPress(transform);
     // Swell afresh every time: from rest if a swell still shows.
-    IBSpring(layer, shown.m11 < (1 + transform.m11) / 2 ? shown : CATransform3DIdentity, transform, IBPressDamping);
+    IBSpring(layer, shown.m11 < (base.m11 + transform.m11) / 2 ? shown : base, transform, IBPressDamping);
     IBWatchPress(IBPressCount);
     IBFollowPress(IBPressCount);
 }
@@ -1399,7 +1431,8 @@ static void IBPull(CGFloat dx, CGFloat dy) {
     }
     IBPulled = pull;
     CALayer *layer = window.layer;
-    CATransform3D transform = IBIslandTransform(layer, IBPressedRect, IBUnpackPullX(pull), IBUnpackPullY(pull));
+    CATransform3D transform = CATransform3DConcat(
+        IBIslandTransform(layer, IBPressedRect, IBUnpackPullX(pull), IBUnpackPullY(pull)), IBBaseTransform(layer));
     CABasicAnimation *follow = [CABasicAnimation animationWithKeyPath:@"sublayerTransform"];
     follow.fromValue = [NSValue valueWithCATransform3D:IBShownTransform(layer)];
     follow.toValue = [NSValue valueWithCATransform3D:transform];
@@ -1409,8 +1442,6 @@ static void IBPull(CGFloat dx, CGFloat dy) {
     layer.sublayerTransform = transform;
     IBSendPress(transform);
 }
-
-static void IBUpdateIslandSoon(void);
 
 static void IBRelease(void) {
     UIWindow *window = IBPressedWindow;
@@ -1423,7 +1454,7 @@ static void IBRelease(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(MAX(wait, 0) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         // Unless pressed again meanwhile.
         if (count == IBPressCount) {
-            IBSpring(window.layer, IBShownTransform(window.layer), CATransform3DIdentity, IBReleaseDamping);
+            IBSpring(window.layer, IBShownTransform(window.layer), IBBaseTransform(window.layer), IBReleaseDamping);
             IBStretched = NO;
             IBPulled = 0;
             IBPressState = 0;
@@ -1489,6 +1520,10 @@ static UIView *(*IBOriginalWindowHitTest)(UIWindow *self, SEL _cmd, CGPoint poin
 // The empty island takes its own touches, as the real one does, rather than
 // letting them through to the app under it.
 static UIView *IBWindowHitTest(UIWindow *self, SEL _cmd, CGPoint point, UIEvent *event) {
+    // Hidden, it is not there to touch.
+    if (IBIslandIsHidden()) {
+        return nil;
+    }
     UIView *view = IBOriginalWindowHitTest(self, _cmd, point, event);
     if (view == nil) {
         UIView *island = IBIslandAt(self, point);
@@ -1514,7 +1549,21 @@ static void IBUpdateIsland(void) {
         place = IBPackIsland(IBIslandPlace(&split, NULL));
         place |= split ? IBSplitFlag : 0;
     }
-    IBIslandIs(level | place);
+    IBCheckHidden();
+    IBOverlaysFollowIsland();
+    BOOL icons = IBSettingBool(kIBIcons);
+    BOOL elsewhere = IBIslandIsHidden() || IBSettingBool(kIBBelowNotch);
+    uint64_t told = !icons || elsewhere ? IBLevelIdle : level | place;
+    NSInteger over = 0;
+    BOOL beside = NO;
+    CGRect overlay = IBOverlayRect(&over, &beside);
+    if (icons && !CGRectIsNull(overlay) && !IBSettingBool(kIBBelowNotch)) {
+        CGRect island = IBUnpackIsland(told);
+        uint64_t most = MAX(told & IBLevelMask, over > 1 ? IBLevelOpen : IBLevelCompact);
+        CGRect both = CGRectIsEmpty(island) || most == IBLevelOpen ? overlay : CGRectUnion(island, overlay);
+        told = most | IBPackIsland(both) | (told & IBSplitFlag) | (beside ? IBSplitFlag : 0);
+    }
+    IBIslandIs(told);
     // A long press opened it; don't keep the big island stretched.
     if (opened) {
         IBRelease();
@@ -1533,7 +1582,7 @@ static void IBUpdateIsland(void) {
 }
 
 // Once per turn of the run loop, after all the island's layout.
-static void IBUpdateIslandSoon(void) {
+void IBUpdateIslandSoon(void) {
     if (IBUpdatePending) {
         return;
     }
@@ -1544,12 +1593,23 @@ static void IBUpdateIslandSoon(void) {
     });
 }
 
+BOOL IBIslandPressed(void) {
+    return IBStretched;
+}
+
+void IBRepublish(void) {
+    IBSent = UINT64_MAX;
+    IBSend();
+    IBUpdateIslandSoon();
+}
+
 static void IBSawContainer(UIView *container) {
     // Only containers in a window count, which also means never taking a weak
     // reference to one that is deallocating.
     if (container.window != nil) {
         [IBContainers addObject:container];
         IBWatchTouches(container.window);
+        IBContainerAppeared(container);
     }
     IBUpdateIslandSoon();
 }
@@ -1678,11 +1738,12 @@ static void IBWriteReport(void) {
     struct utsname name;
     uname(&name);
     long (*subtype)(void) = (long (*)(void))dlsym(RTLD_DEFAULT, "SBFEffectiveArtworkSubtype");
-    NSString *report = [NSString stringWithFormat:@"Island14 %@, %s, iOS %@\n"
+    NSMutableString *report = [NSMutableString stringWithFormat:@"Island14 %@, %s, iOS %@\n"
                                                   @"ArtworkDeviceSubType: %ld (2556: island đang bật)\n",
                                                   @IB_VERSION, name.machine,
                                                   NSProcessInfo.processInfo.operatingSystemVersionString,
                                                   subtype != NULL ? subtype() : 0];
+    IBReportExtras(report);
     [report writeToFile:@"/var/mobile/Documents/Island14.txt" atomically:YES encoding:NSUTF8StringEncoding error:NULL];
 }
 
@@ -1732,6 +1793,7 @@ __attribute__((constructor)) static void IBInitialize(void) {
             IBHookStatusBar(objc_getClass("STUIStatusBar"));
             dlopen("/System/Library/PrivateFrameworks/ControlCenterUI.framework/ControlCenterUI", RTLD_LAZY);
             IBHookControlCenterBar(objc_getClass("CCUIStatusBar"));
+            IBStartExtras();
             IBWatchIsland();
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
                 IBWriteReport();
