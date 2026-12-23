@@ -35,27 +35,34 @@ link() {
 # arm64e for SpringBoard and system apps, arm64 for App Store apps.
 for arch in arm64 arm64e; do
     compile Tweak.m Tweak
-    compile Island.m Island
-    # For replayd alone, which should not load UIKit.
-    compile Island.m Daemons -DIB_DAEMON
-    link Island14 "$work/Tweak-$arch.o" "$work/Island-$arch.o" \
-        -framework UIKit -framework QuartzCore -framework CoreGraphics
-    link Island14Daemons "$work/Daemons-$arch.o"
+    link Island14 "$work/Tweak-$arch.o" -framework UIKit -framework QuartzCore -framework CoreGraphics
 done
-for name in Island14 Island14Daemons; do
-    "$TOOLCHAIN/lipo" -create "$work/$name-arm64.dylib" "$work/$name-arm64e.dylib" -output "$work/$name.dylib"
-    "$TOOLCHAIN/ldid" -S "$work/$name.dylib"
-done
+"$TOOLCHAIN/lipo" -create "$work/Island14-arm64.dylib" "$work/Island14-arm64e.dylib" -output "$work/Island14.dylib"
+"$TOOLCHAIN/ldid" -S "$work/Island14.dylib"
+
+# The helper that turns the island on, run by the package's scripts as root.
+# arm64 runs on every iPhone.
+arch=arm64
+compile Gestalt.m Gestalt
+"$TOOLCHAIN/ld" -dynamic -arch "$arch" -platform_version ios 16.0 16.5 -syslibroot "$SDK" \
+    -framework Foundation -framework CoreFoundation -lobjc -lSystem -o "$work/island14-gestalt" "$work/Gestalt-$arch.o"
+"$TOOLCHAIN/ldid" -S"$PWD/entitlements.plist" "$work/island14-gestalt"
 
 # A roothide jailbreak takes packages for iphoneos-arm64e, with files from /; a
 # rootless one takes iphoneos-arm64, with files under /var/jb.
 package() {
     stage="$work/$1"
     libraries="$stage$2/Library/MobileSubstrate/DynamicLibraries"
-    mkdir -p "$libraries" "$stage/DEBIAN"
-    cp "$work/Island14.dylib" "$work/Island14Daemons.dylib" Island14.plist Island14Daemons.plist "$libraries/"
+    mkdir -p "$libraries" "$stage$2/usr/libexec" "$stage/DEBIAN"
+    cp "$work/Island14.dylib" Island14.plist "$libraries/"
+    cp "$work/island14-gestalt" "$stage$2/usr/libexec/"
     sed "s/^Architecture: .*/Architecture: $1/" control > "$stage/DEBIAN/control"
     chmod -R u=rwX,go=rX "$stage"
+    # The scripts run with the jailbreak's shell, on its files.
+    for script in postinst prerm; do
+        sed -e "1s|.*|#!$2/bin/sh|" -e "s|@JB@|$2|g" "scripts/$script" > "$stage/DEBIAN/$script"
+        chmod 0755 "$stage/DEBIAN/$script"
+    done
     deb="dist/com.vetcuongje.island14_${version}_$1.deb"
     dpkg-deb --root-owner-group -Zxz --build "$stage" "$deb"
     dpkg-deb --contents "$deb"

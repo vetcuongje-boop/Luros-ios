@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 //
-// Island14: a Dynamic Island on a notched iPhone (iOS 16 to 18) that behaves
-// more like a real one. It is turned on by Island.m, or by VisibleIsland if
-// that is installed, which then places it.
+// Island14: gives a notched iPhone (iOS 16 to 18) a Dynamic Island that behaves
+// more like a real one. The island itself is iOS's own, turned on the way
+// VisibleIsland does it: by the package, with island14-gestalt (Gestalt.m).
+// VisibleIsland may also be installed, to move or recolour the island.
 //
-//  - Our own island is the notch itself and grows out of it. VisibleIsland's is
-//    as small as the iPhone 18 Pro's: the region iOS takes the camera and
-//    sensors to be is narrowed, and everything compact hugs it.
+//  - The island is as small as the iPhone 18 Pro's: the region iOS takes the
+//    camera and sensors to be is narrowed, and everything compact hugs it.
 //  - Pressing the island stretches it, with a tap of haptics, and the status
 //    bar items pop: bigger for a moment, then back. Letting go springs it back.
 //  - Pulling the pressed island left, right or down stretches it after the
@@ -29,13 +29,15 @@
 // SpringBoard watches the island and publishes its level, place, press and pull
 // as the state of a Darwin notification. Every app, SpringBoard included,
 // animates its own status bars from that: _UIStatusBar in apps, and
-// STUIStatusBar in SpringBoard since iOS 17. Nothing here links Substrate.
-#import "Island14.h"
-
+// STUIStatusBar in SpringBoard since iOS 17. Only the Objective-C runtime is
+// used, so nothing links Substrate.
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 #import <notify.h>
+#import <objc/runtime.h>
+#import <os/log.h>
+#import <sys/utsname.h>
 
 @interface _UIStatusBar : UIView
 @property (nonatomic, retain) UIView *foregroundView;
@@ -92,19 +94,33 @@
 - (NSString *)_imageNameForActivityType:(long long)type;
 @end
 
-// The part of the screen the notch takes, as a shape with a rect.
-@interface UIScreen (IBNotch)
-- (id)_exclusionArea;
-@end
-
-@interface NSObject (IBShape)
-- (CGRect)rect;
-@end
-
 @interface CAFilter : NSObject
 + (instancetype)filterWithType:(NSString *)type;
 @property (copy) NSString *name;
 @end
+
+static os_log_t IBLog(void) {
+    static os_log_t log;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        log = os_log_create("com.vetcuongje.island14", "tweak");
+    });
+    return log;
+}
+
+static void IBHook(Class cls, SEL selector, IMP replacement, IMP *original) {
+    Method method = class_getInstanceMethod(cls, selector);
+    if (method == NULL) {
+        return;
+    }
+    if (original != NULL) {
+        *original = method_getImplementation(method);
+    }
+    // Override in cls itself, never in the superclass it may inherit from.
+    if (!class_addMethod(cls, selector, replacement, method_getTypeEncoding(method))) {
+        method_setImplementation(class_getInstanceMethod(cls, selector), replacement);
+    }
+}
 
 #pragma mark - Status bar animations, in every process
 
@@ -215,12 +231,6 @@ static BOOL IBSplit = NO;
 static BOOL IBPressed = NO;
 static CGFloat IBPullX = 0, IBPullY = 0; // how far the island is pulled
 static CGRect IBIsland; // on screen; empty if unknown
-
-// The width of the screen held upright.
-static CGFloat IBScreenWidth(void) {
-    CGSize size = UIScreen.mainScreen.bounds.size;
-    return MIN(size.width, size.height);
-}
 
 static void IBReadState(void) {
     uint64_t state = IBLevelIdle;
@@ -778,9 +788,8 @@ static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
             // Placed by the screen's middle and top, so that a bar being zoomed
             // or slid, as apps switch or into Control Center, is not misjudged.
             CGFloat middle = screen / 2;
-            CGFloat half = IBOwnsIsland() ? IBScreenWidth() / 2 : IBWidestHalf;
-            CGFloat minX = MAX(CGRectGetMinX(IBIsland), middle - half);
-            CGFloat maxX = MIN(CGRectGetMaxX(IBIsland), middle + half);
+            CGFloat minX = MAX(CGRectGetMinX(IBIsland), middle - IBWidestHalf);
+            CGFloat maxX = MIN(CGRectGetMaxX(IBIsland), middle + IBWidestHalf);
             if (maxX > minX) {
                 island = CGRectMake(minX - origin, CGRectGetMinY(IBIsland), maxX - minX, CGRectGetHeight(IBIsland));
             }
@@ -999,56 +1008,21 @@ static const NSTimeInterval IBSettleTime = 0.25;
 static const CGFloat IBGrowth = 2;              // growing by more is followed at once
 static const NSTimeInterval IBLongestHold = 20; // for Control Center
 
-#pragma mark The island's size
+#pragma mark A smaller island, as on the iPhone 18 Pro
 
 // iOS draws the bare island over the region it takes the camera and sensors to
-// be, and everything compact wraps around that. Our own island is the notch.
-// VisibleIsland's is as narrow as the iPhone 18 Pro's, about three quarters of
-// the 14 Pro's.
+// be, and everything compact wraps around that. The iPhone 18 Pro's region is
+// about three quarters as wide as the 14 Pro's.
 static const CGFloat IBSensorScale = 0.75;
-static const CGFloat IBNotchInsetX = 2; // so the bare island hides behind the notch
-static const CGFloat IBNotchInsetY = 1;
 static CGFloat IBBareWidth = 125; // of the island, as iOS lays it out
-
-// The notch, in points of the screen held upright; empty if unknown.
-static CGRect IBNotch(void) {
-    static CGRect notch;
-    if (CGRectIsEmpty(notch)) { // asked again until it is known
-        UIScreen *screen = UIScreen.mainScreen;
-        id shape = [screen respondsToSelector:@selector(_exclusionArea)] ? [screen _exclusionArea] : nil;
-        CGRect rect = [shape respondsToSelector:@selector(rect)] ? [shape rect] : CGRectZero;
-        // A notch hangs from the top edge; an island floats below it.
-        if (rect.origin.y < 1 && rect.size.width > 100 && rect.size.height > 20 && rect.size.height < 45) {
-            notch = rect;
-            IBReport(@"notch %@", NSStringFromCGRect(rect));
-        }
-    }
-    return notch;
-}
 
 static CGSize (*IBOriginalSensorRegionSize)(id self, SEL _cmd);
 
 static CGSize IBSensorRegionSize(id self, SEL _cmd) {
     CGSize size = IBOriginalSensorRegionSize(self, _cmd);
-    if (!IBOwnsIsland()) {
-        size.width = round(size.width * IBSensorScale);
-    } else if (!CGRectIsEmpty(IBNotch())) {
-        CGSize notch = IBNotch().size;
-        size = CGSizeMake(notch.width - 2 * IBNotchInsetX, notch.height - IBNotchInsetY);
-    }
+    size.width = round(size.width * IBSensorScale);
     IBBareWidth = size.width;
     return size;
-}
-
-static NSDirectionalEdgeInsets (*IBOriginalScreenEdgeInsets)(id self, SEL _cmd);
-
-// Our island hangs from the top edge, where the notch is.
-static NSDirectionalEdgeInsets IBScreenEdgeInsets(id self, SEL _cmd) {
-    NSDirectionalEdgeInsets insets = IBOriginalScreenEdgeInsets(self, _cmd);
-    if (!CGRectIsEmpty(IBNotch())) {
-        insets.top = 0;
-    }
-    return insets;
 }
 
 #pragma mark Publishing where it is
@@ -1174,13 +1148,7 @@ static BOOL IBIsShown(UIView *view) {
 }
 
 static BOOL IBIsOpenSize(CGSize size) {
-    BOOL expanded = size.width >= IBExpandedMinWidth && size.height >= IBExpandedMinHeight;
-    if (IBOwnsIsland()) {
-        // Around a notch even a compact island is wide, so only an alert as wide
-        // as the screen counts as one over the bar.
-        return expanded || size.width >= IBScreenWidth() - 30;
-    }
-    return expanded || size.width >= IBOpenMinWidth;
+    return size.width >= IBOpenMinWidth || (size.width >= IBExpandedMinWidth && size.height >= IBExpandedMinHeight);
 }
 
 static IBLevel IBContainerLevel(UIView *container) {
@@ -1222,8 +1190,7 @@ static CGRect IBIslandPlace(BOOL *split, CGFloat *widest) {
             *widest = MAX(*widest, CGRectGetWidth(part));
         }
     }
-    CGFloat most = IBOwnsIsland() ? IBScreenWidth() : IBClosedMaxWidth;
-    return CGRectIsNull(place) || CGRectGetWidth(place) > most ? CGRectZero : place;
+    return CGRectIsNull(place) || CGRectGetWidth(place) > IBClosedMaxWidth ? CGRectZero : place;
 }
 
 // The closed island at a point of its window, with room for a fingertip. The
@@ -1623,13 +1590,8 @@ static void IBWatchIsland(void) {
     notify_register_check(IBNotification, &IBPublishToken);
     notify_set_state(IBPublishToken, IBLevelIdle);
     notify_post(IBNotification);
-    Class metrics = objc_getClass("SBUISystemApertureLayoutMetrics");
-    IBHook(metrics, NSSelectorFromString(@"sensorRegionSize"), (IMP)IBSensorRegionSize,
-           (IMP *)&IBOriginalSensorRegionSize);
-    if (IBOwnsIsland()) {
-        IBHook(metrics, NSSelectorFromString(@"minimumScreenEdgeInsets"), (IMP)IBScreenEdgeInsets,
-               (IMP *)&IBOriginalScreenEdgeInsets);
-    }
+    IBHook(objc_getClass("SBUISystemApertureLayoutMetrics"), NSSelectorFromString(@"sensorRegionSize"),
+           (IMP)IBSensorRegionSize, (IMP *)&IBOriginalSensorRegionSize);
     IBHook(container, @selector(layoutSubviews), (IMP)IBContainerLayout, (IMP *)&IBOriginalContainerLayout);
     IBHook(container, @selector(setBounds:), (IMP)IBContainerSetBounds, (IMP *)&IBOriginalContainerSetBounds);
     IBHook(container, @selector(setFrame:), (IMP)IBContainerSetFrame, (IMP *)&IBOriginalContainerSetFrame);
@@ -1708,11 +1670,26 @@ static void IBHookRecording(void) {
     }), &originalStopped);
 }
 
+#pragma mark - The report testers send
+
+// The phone, and whether iOS takes it for one with an island, in a file that
+// Filza can open.
+static void IBWriteReport(void) {
+    struct utsname name;
+    uname(&name);
+    long (*subtype)(void) = (long (*)(void))dlsym(RTLD_DEFAULT, "SBFEffectiveArtworkSubtype");
+    NSString *report = [NSString stringWithFormat:@"Island14 %@, %s, iOS %@\n"
+                                                  @"ArtworkDeviceSubType: %ld (2556: island đang bật)\n",
+                                                  @IB_VERSION, name.machine,
+                                                  NSProcessInfo.processInfo.operatingSystemVersionString,
+                                                  subtype != NULL ? subtype() : 0];
+    [report writeToFile:@"/var/mobile/Documents/Island14.txt" atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+}
+
 #pragma mark - Constructor
 
 __attribute__((constructor)) static void IBInitialize(void) {
     @autoreleasepool {
-        IBStartIsland();
         // App extensions have no status bar.
         if ([NSBundle.mainBundle.bundlePath hasSuffix:@".appex"]) {
             return;
@@ -1756,6 +1733,9 @@ __attribute__((constructor)) static void IBInitialize(void) {
             dlopen("/System/Library/PrivateFrameworks/ControlCenterUI.framework/ControlCenterUI", RTLD_LAZY);
             IBHookControlCenterBar(objc_getClass("CCUIStatusBar"));
             IBWatchIsland();
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+                IBWriteReport();
+            });
         }
     }
 }
