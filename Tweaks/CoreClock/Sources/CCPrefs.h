@@ -7,8 +7,10 @@
 #import <Foundation/Foundation.h>
 #import <notify.h>
 
+#import "CCPower.h"
+
 #define CC_PACKAGE_ID "com.vetcuongje.coreclock"
-#define CC_VERSION "2.0.0"
+#define CC_VERSION "2.1.0"
 #define CC_CHANGED CC_PACKAGE_ID ".changed"
 
 static inline NSDictionary<NSString *, NSNumber *> *CCDefaults(void) {
@@ -18,6 +20,10 @@ static inline NSDictionary<NSString *, NSNumber *> *CCDefaults(void) {
         defaults = @{
             @"enabled" : @YES,
             @"compact" : @NO,
+            @"mode" : @(CCModeNormal),
+            @"saverCPU" : @0.4,   // most power in saver mode, 0.2...0.95
+            @"saverGPU" : @0.5,
+            @"gameFloor" : @1.0,  // least power in game mode, 0.5...1
             @"locked" : @NO,
             @"interval" : @1.0,     // seconds, 0.1...5
             @"scale" : @1.0,        // 0.6...1.8
@@ -39,6 +45,7 @@ static inline NSDictionary<NSString *, NSNumber *> *CCDefaults(void) {
             @"showStorage" : @NO,
             @"showHealth" : @NO,
             @"showThermal" : @NO,
+            @"showMode" : @YES,
         };
     });
     return defaults;
@@ -54,4 +61,31 @@ static inline void CCSetPref(NSString *key, id value) {
     CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFPropertyListRef)value, CFSTR(CC_PACKAGE_ID));
     CFPreferencesAppSynchronize(CFSTR(CC_PACKAGE_ID));
     notify_post(CC_CHANGED);
+}
+
+/// What the settings ask of Power.m.
+static inline CCPowerRequest CCWantedPower(void) {
+    CCMode mode = (CCMode)CCPref(@"mode").intValue;
+    if (mode == CCModeGame) {
+        int floor = (int)lround(CCPref(@"gameFloor").doubleValue * 100);
+        return (CCPowerRequest){mode, floor, floor};
+    }
+    return (CCPowerRequest){mode, (int)lround(CCPref(@"saverCPU").doubleValue * 100),
+                            (int)lround(CCPref(@"saverGPU").doubleValue * 100)};
+}
+
+/// What Power.m is doing about it, in a few words.
+static inline NSString *CCPowerText(void) {
+    CCPowerRequest wanted = CCUnpackRequest(CCPackRequest(CCWantedPower()));
+    CCPowerStatus status = CCUnpackStatus(CCPowerState(CC_POWER_STATUS));
+    if (!(status.flags & CCPowerLoaded)) return @"Cần userspace reboot";
+    if (status.flags & CCPowerUnsupported) return @"iOS này không hỗ trợ";
+    if (!(status.flags & CCPowerReady)) return @"Đang chờ iOS…";
+    if (status.mode != wanted.mode) return @"Đang áp dụng…";
+    if (wanted.mode == CCModeSaver) return [NSString stringWithFormat:@"CPU %d%% · GPU %d%%", wanted.cpu, wanted.gpu];
+    if (wanted.mode == CCModeGame) {
+        if (status.flags & CCPowerTooHot) return @"Máy nóng, tạm ngưng";
+        return [NSString stringWithFormat:@"Giữ từ %d%%", wanted.cpu];
+    }
+    return @"Sẵn sàng";
 }

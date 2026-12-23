@@ -2,12 +2,14 @@
 
 A floating panel for SpringBoard on arm64e iPhones with iOS 16 and Dopamine
 (roothide): clock and load of every CPU core and of the GPU, chip temperature,
-battery, RAM and network. It hooks nothing.
+battery, RAM and network. Its performance mode limits the CPU and the GPU to
+save the battery, or keeps iOS from slowing them down in a game.
 
 | | |
 | --- | --- |
 | `Sources/Panel.m`, `CCSampler.m`, `CCDevice.m` | the panel and what it reads |
 | `Sources/CCLayout.h`, `CCMath.h` | layout and arithmetic, plain C |
+| `Sources/Power.m`, `CCPower.h` | the performance mode, inside `thermalmonitord` |
 | `Sources/Preferences.m` | the page in Settings (PreferenceLoader) |
 | `Sources/Module.m` | the Control Center button (CCSupport) |
 | `Sources/CCSettingsTable.m` | the settings both of them show |
@@ -16,3 +18,14 @@ Test the plain C: `gcc -std=gnu11 -fsanitize=address,undefined tools/test.c -o /
 
 Build the package on Linux: `python3 tools/build.py WORK`; the top of that file
 says what `WORK` has to hold.
+
+## Performance mode
+
+`thermalmonitord` keeps a list of ceilings and a list of floors for the power
+of the CPU and the GPU, in percent. `Power.m` takes a free place in both, so
+iOS's own limits go on working. It hooks one method, `-updateCPU` of
+`MitigationController`, to find that object. SpringBoard publishes the mode as
+the state of a notification; `thermalmonitord` answers the same way.
+
+The percent is of power, not of MHz. After installing, `thermalmonitord` has to
+start again (userspace reboot).

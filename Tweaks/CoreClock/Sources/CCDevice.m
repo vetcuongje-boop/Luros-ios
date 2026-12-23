@@ -246,6 +246,7 @@ static NSString *MemoryText(void) {
 - (void)tile:(const char *)icon color:(unsigned)color label:(NSString *)label value:(NSString *)value {
     if (_tileCount == CCMaxTiles) return;
     CCTile *tile = &_tiles[_tileCount++];
+    tile->wide = false;
     tile->icon = icon;
     tile->color = color;
     strlcpy(tile->label, label.UTF8String, sizeof(tile->label));
@@ -273,6 +274,15 @@ static NSString *MemoryText(void) {
 }
 
 - (void)readTiles:(NSDictionary<NSString *, NSNumber *> *)options at:(double)now {
+    int mode = options[@"mode"].intValue;
+    if (options[@"showMode"].boolValue && (mode == CCModeSaver || mode == CCModeGame)) {
+        bool saver = mode == CCModeSaver;
+        [self tile:saver ? "leaf.fill" : "gamecontroller.fill"
+             color:saver ? CCGood : CCHot
+             label:saver ? @"Tiết kiệm pin" : @"Chơi game"
+             value:CCPowerText()];
+        _tiles[_tileCount - 1].wide = true;
+    }
     if (options[@"showTemperature"].boolValue) {
         double chip = [self chipTemperature];
         [self tile:"thermometer"
@@ -343,6 +353,12 @@ static NSString *MemoryText(void) {
         NSNumber *value = Number(battery, @[ key ]);
         [text appendFormat:@"%@: %@\n", key, value ? @(value.longLongValue) : @"--"];
     }
+    CCPowerStatus power = CCUnpackStatus(CCPowerState(CC_POWER_STATUS));
+    uint64_t targets = CCPowerState(CC_POWER_TARGETS);
+    [text appendFormat:@"\n[power]\nwanted: %llx, flags: %d, mode: %d\n100%%: CPU %d mW, GPU %d mW\n",
+                       CCPowerState(CC_POWER_REQUEST), power.flags, power.mode, power.cpu, power.gpu];
+    [text appendFormat:@"targets: package %d, CPU %d, GPU %d mW\n", (int)(targets & 0xFFFF), (int)(targets >> 16 & 0xFFFF),
+                       (int)(targets >> 32 & 0xFFFF)];
     return text;
 }
 

@@ -22,6 +22,7 @@ typedef struct {
     unsigned color;
     char label[32];
     char value[32];
+    bool wide;  // a row of its own
 } CCTile;
 
 typedef struct {
@@ -235,9 +236,10 @@ static void CCLayoutFull(const CCModel *model, CCScene *scene) {
     }
 
     const float gap = 6, half = (Width - 2 * Margin - gap) / 2, tall = 35;
+    bool second = false;
     for (int i = 0; i < model->tileCount; i++) {
         const CCTile *tile = &model->tiles[i];
-        bool second = i % 2 == 1, alone = !second && i == model->tileCount - 1;
+        bool alone = !second && (tile->wide || i == model->tileCount - 1 || tile[1].wide);
         float x = second ? Margin + half + gap : Margin;
         CCBox(scene, CCOpCard, x, y, alone ? Width - 2 * Margin : half, tall, 10, CCCardColor);
         CCIcon(scene, x + 15, y + tall / 2, 14, tile->color, tile->icon);
@@ -245,6 +247,7 @@ static void CCLayoutFull(const CCModel *model, CCScene *scene) {
         CCText(scene, x + 28, y + 24, 11.5f, 2, CCLeft, CCWhite, tile->value);
         if (scene->count <= CCMaxOps) scene->ops[scene->count - 1].w = (alone ? Width - 2 * Margin : half) - 34;
         if (second || alone) y += tall + gap;
+        second = !second && !alone;
     }
     if (scene->count == 0) {
         CCText(scene, Width / 2, y + 12, 11, 1, CCCenter, CCGray, "Chưa bật thông số nào");

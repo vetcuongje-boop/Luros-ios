@@ -4,6 +4,7 @@
 // CPU core and of the GPU, and what the rest of the phone is doing.
 //
 // It hooks nothing: the dylib is loaded into SpringBoard and adds one window.
+// It also passes the performance mode on to Power.m, in thermalmonitord.
 //
 // Drag: move. Tap: full / one line. Long press: copy the diagnostic report,
 // also written to /var/mobile/Documents/CoreClock.txt.
@@ -251,6 +252,7 @@ static double Limited(NSNumber *value, double low, double high) {
     CFPreferencesAppSynchronize(CFSTR(CC_PACKAGE_ID));
     NSMutableDictionary<NSString *, NSNumber *> *options = [NSMutableDictionary dictionary];
     for (NSString *key in CCDefaults()) options[key] = CCPref(key);
+    CCSetPowerState(CC_POWER_REQUEST, CCPackRequest(CCWantedPower()));
     _enabled = options[@"enabled"].boolValue;
     _locked = options[@"locked"].boolValue;
     _interval = Limited(options[@"interval"], 0.1, 5);

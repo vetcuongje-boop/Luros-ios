@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the three binaries and the .deb on Linux, without Xcode or Theos.
+"""Builds the binaries and the .deb on Linux, without Xcode or Theos.
 
     python3 tools/build.py WORK
 
@@ -47,6 +47,7 @@ TARGETS = [
     # path in the package, sources, libraries
     ("/Library/MobileSubstrate/DynamicLibraries/CoreClock.dylib",
      ["Panel.m", "CCSampler.m", "CCDevice.m", "CCIOKit.m"], COMMON),
+    ("/Library/MobileSubstrate/DynamicLibraries/CoreClockPower.dylib", ["Power.m", "CCIOKit.m"], COMMON),
     ("/Library/PreferenceBundles/CoreClock.bundle/CoreClock",
      ["Preferences.m"] + SHARED, COMMON + [PRIVATE.format("Preferences")]),
     ("/Library/ControlCenter/Bundles/CoreClockModule.bundle/CoreClockModule",
@@ -174,7 +175,8 @@ def main():
         run(PYTHON, HERE / "tools/sign.py", scratch / "linked", target, name)
         target.chmod(0o755)
 
-    shutil.copy(HERE / "CoreClock.plist", package / "Library/MobileSubstrate/DynamicLibraries/CoreClock.plist")
+    for name in ("CoreClock.plist", "CoreClockPower.plist"):
+        shutil.copy(HERE / name, package / "Library/MobileSubstrate/DynamicLibraries" / name)
     bundle = {
         "CFBundleDevelopmentRegion": "vi",
         "CFBundleName": "CoreClock",

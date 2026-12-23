@@ -2,6 +2,7 @@
 #include <assert.h>
 
 #include "../Sources/CCLayout.h"
+#include "../Sources/CCPower.h"
 
 #define NEAR(a, b) assert(fabs((a) - (b)) < 1e-6)
 
@@ -47,6 +48,32 @@ static void Arithmetic(void) {
     assert(CCCombine(three, 3).mhz == -1 && CCCombine(three, 0).mhz == -1);
 }
 
+static void Power(void) {
+    CCPowerRequest r = CCUnpackRequest(CCPackRequest((CCPowerRequest){CCModeSaver, 40, 95}));
+    assert(r.mode == CCModeSaver && r.cpu == 40 && r.gpu == 95);
+    r = CCUnpackRequest(CCPackRequest((CCPowerRequest){CCModeGame, 500, -3}));
+    assert(r.mode == CCModeGame && r.cpu == 100 && r.gpu == CCLowestPercent);
+    assert(CCPackRequest((CCPowerRequest){CCModeNormal, 40, 40}) == 0 && CCPackRequest((CCPowerRequest){7, 40, 40}) == 0);
+    uint64_t junk[] = {0, 3, 255, ~0ull, 1ull << 40 | 1};
+    for (int i = 0; i < 5; i++) assert(CCUnpackRequest(junk[i]).mode == CCModeNormal);
+
+    CCPowerStatus s = CCUnpackStatus(CCPackStatus((CCPowerStatus){CCPowerReady | CCPowerPackage, CCModeGame, 4369, 4262}));
+    assert(s.flags == (CCPowerReady | CCPowerPackage) && s.mode == CCModeGame && s.cpu == 4369 && s.gpu == 4262);
+
+    CCLimits l = CCLimitsFor((CCPowerRequest){CCModeSaver, 40, 50}, true);
+    assert(l.cpuCeiling == 40 && l.gpuCeiling == 50 && l.cpuFloor == 0 && l.gpuFloor == 0);
+    l = CCLimitsFor((CCPowerRequest){CCModeGame, 90, 90}, false);
+    assert(l.cpuCeiling == 101 && l.cpuFloor == 90 && l.gpuFloor == 90);
+    l = CCLimitsFor((CCPowerRequest){CCModeGame, 90, 90}, true);
+    assert(l.cpuCeiling == 101 && l.cpuFloor == 0 && l.gpuFloor == 0);
+
+    assert(!CCTooHot(false, 44.9, 20) && CCTooHot(false, 45, 0) && CCTooHot(false, 30, 30));
+    assert(CCTooHot(true, 43, 0) && CCTooHot(true, 30, 20) && !CCTooHot(true, 41.9, 10));
+    // One of the two not known: the other decides. Neither: too hot.
+    assert(!CCTooHot(false, -100, 0) && CCTooHot(false, -100, 30) && !CCTooHot(false, 40, -1));
+    assert(CCTooHot(false, 45, -1) && CCTooHot(false, -100, -1) && !CCTooHot(true, 40, -1));
+}
+
 static void Print(const char *name, const CCModel *model) {
     CCScene scene;
     CCLayout(model, &scene);
@@ -61,6 +88,7 @@ static void Print(const char *name, const CCModel *model) {
 
 int main(void) {
     Arithmetic();
+    Power();
     CCModel m = {.cpu = 1, .coreRows = 1, .gpu = 1, .clock = 1, .load = 1, .bars = 1, .device = 1,
                  .coreCount = 6, .cpuLoad = .53, .topE = 1587, .topP = 2490, .topGPU = 1128,
                  .model = "iPhone XS Max", .chip = "A12 Bionic", .system = "iOS 16.3 · bật 12 ngày 23 giờ",
@@ -81,6 +109,11 @@ int main(void) {
     memcpy(m.tiles, tiles, sizeof(tiles));
     m.tileCount = 7;
     Print("full", &m);
+    memmove(m.tiles + 1, m.tiles, 7 * sizeof(CCTile));
+    m.tiles[0] = (CCTile){"leaf.fill", 0x4ADE80FF, "Tiết kiệm pin", "CPU 40% · GPU 50%", true};
+    m.tileCount = 5;
+    Print("saver", &m);
+    memmove(m.tiles, m.tiles + 1, 7 * sizeof(CCTile));
     m.coreRows = 0, m.tileCount = 4, m.device = 0;
     Print("clusters", &m);
     m.coreRows = 1, m.clock = 0, m.tileCount = 0;

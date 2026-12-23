@@ -3,7 +3,7 @@
 
 #import "CCPrefs.h"
 
-typedef NS_ENUM(NSInteger, CCRowKind) { CCRowSwitch, CCRowSlider, CCRowButton };
+typedef NS_ENUM(NSInteger, CCRowKind) { CCRowSwitch, CCRowSlider, CCRowButton, CCRowChoice, CCRowStatus };
 
 @interface CCSettingRow : NSObject
 @property(nonatomic) CCRowKind kind;
@@ -11,6 +11,7 @@ typedef NS_ENUM(NSInteger, CCRowKind) { CCRowSwitch, CCRowSlider, CCRowButton };
 @property(nonatomic, copy) NSString *title;
 @property(nonatomic, copy) NSString *icon;
 @property(nonatomic) double low, high, step;
+@property(nonatomic, copy) NSArray<NSString *> *choices;  // the setting is the number of one
 @property(nonatomic, copy) NSString * (^format)(double value);
 @end
 @implementation CCSettingRow
@@ -25,6 +26,7 @@ typedef NS_ENUM(NSInteger, CCRowKind) { CCRowSwitch, CCRowSlider, CCRowButton };
     CCSettingRow *_row;
     UISwitch *_switch;
     UISlider *_slider;
+    UISegmentedControl *_choice;
     UILabel *_value;
     double _written;
 }
@@ -51,11 +53,18 @@ typedef NS_ENUM(NSInteger, CCRowKind) { CCRowSwitch, CCRowSlider, CCRowButton };
         _switch = [UISwitch new];
         [_switch addTarget:self action:@selector(switched) forControlEvents:UIControlEventValueChanged];
         [views addObject:_switch];
-    } else if (row.kind == CCRowSlider) {
+    } else if (row.kind == CCRowChoice) {
+        _choice = [[UISegmentedControl alloc] initWithItems:row.choices];
+        _choice.accessibilityLabel = row.title;
+        [_choice addTarget:self action:@selector(chosen) forControlEvents:UIControlEventValueChanged];
+        [views addObject:_choice];
+    } else if (row.kind == CCRowSlider || row.kind == CCRowStatus) {
         _value = [UILabel new];
         _value.font = [UIFont monospacedDigitSystemFontOfSize:15 weight:UIFontWeightSemibold];
         _value.textColor = UIColor.secondaryLabelColor;
         [views addObject:_value];
+    }
+    if (row.kind == CCRowSlider) {
         _slider = [UISlider new];
         _slider.minimumValue = (float)row.low;
         _slider.maximumValue = (float)row.high;
@@ -89,11 +98,12 @@ typedef NS_ENUM(NSInteger, CCRowKind) { CCRowSwitch, CCRowSlider, CCRowButton };
     } else {
         [constraints addObject:[title.trailingAnchor constraintLessThanOrEqualToAnchor:margins.trailingAnchor]];
     }
-    if (_slider != nil) {
+    UIView *below = _slider ?: _choice;
+    if (below != nil) {
         [constraints addObjectsFromArray:@[
-            [_slider.leadingAnchor constraintEqualToAnchor:margins.leadingAnchor],
-            [_slider.trailingAnchor constraintEqualToAnchor:margins.trailingAnchor],
-            [_slider.centerYAnchor constraintEqualToAnchor:content.topAnchor constant:56],
+            [below.leadingAnchor constraintEqualToAnchor:margins.leadingAnchor],
+            [below.trailingAnchor constraintEqualToAnchor:margins.trailingAnchor],
+            [below.centerYAnchor constraintEqualToAnchor:content.topAnchor constant:56],
         ]];
     }
     [NSLayoutConstraint activateConstraints:constraints];
@@ -108,6 +118,15 @@ typedef NS_ENUM(NSInteger, CCRowKind) { CCRowSwitch, CCRowSlider, CCRowButton };
         _slider.value = (float)_written;
         _value.text = _row.format(_written);
     }
+    if (_choice != nil) {
+        NSInteger chosen = CCPref(_row.key).integerValue;
+        _choice.selectedSegmentIndex = chosen >= 0 && chosen < (NSInteger)_row.choices.count ? chosen : 0;
+    }
+    if (_row.kind == CCRowStatus) _value.text = CCPowerText();
+}
+
+- (void)chosen {
+    CCSetPref(_row.key, @(_choice.selectedSegmentIndex));
 }
 
 - (void)switched {
@@ -160,6 +179,19 @@ static CCSettingRow *Slider(NSString *key, NSString *icon, NSString *title, doub
     return row;
 }
 
+static CCSettingRow *Choice(NSString *key, NSString *icon, NSString *title, NSArray<NSString *> *choices) {
+    CCSettingRow *row = Switch(key, icon, title);
+    row.kind = CCRowChoice;
+    row.choices = choices;
+    return row;
+}
+
+static CCSettingRow *PowerStatus(NSString *icon, NSString *title) {
+    CCSettingRow *row = Switch(@"", icon, title);
+    row.kind = CCRowStatus;
+    return row;
+}
+
 static CCSettingSection *Section(NSString *title, NSString *footer, NSArray<CCSettingRow *> *rows) {
     CCSettingSection *section = [CCSettingSection new];
     section.title = title;
@@ -171,14 +203,14 @@ static CCSettingSection *Section(NSString *title, NSString *footer, NSArray<CCSe
 @implementation CCSettingsTable {
     BOOL _overlay;
     NSArray<CCSettingSection *> *_sections;
-    int _token;
+    int _token, _powerToken;
 }
 
 - (instancetype)initForOverlay:(BOOL)overlay {
     self = [super initWithStyle:UITableViewStyleInsetGrouped];
     if (self == nil) return nil;
     _overlay = overlay;
-    _token = NOTIFY_TOKEN_INVALID;
+    _token = _powerToken = NOTIFY_TOKEN_INVALID;
     NSString * (^percent)(double) = ^(double value) {
         return [NSString stringWithFormat:@"%.0f%%", value * 100];
     };
@@ -188,6 +220,18 @@ static CCSettingSection *Section(NSString *title, NSString *footer, NSArray<CCSe
             Switch(@"compact", @"rectangle.compress.vertical", @"Thu gọn một dòng"),
             Switch(@"locked", @"lock.fill", @"Khoá vị trí"),
         ]),
+        Section(@"Hiệu năng",
+                @"Tiết kiệm: CPU và GPU không được dùng quá mức đã đặt. Càng thấp càng đỡ hao pin, máy càng lag.\n\n"
+                @"Chơi game: khi máy nóng, iOS không được hạ CPU và GPU dưới mức đã đặt. Máy nóng và hao pin hơn. Tự tạm "
+                @"ngưng khi pin tới 45 °C hoặc iOS báo nóng nặng, máy nguội thì chạy tiếp. Xung không vượt được mức tối đa "
+                @"của chip.",
+                @[
+                    Choice(@"mode", @"gauge", @"Chế độ", @[ @"Thường", @"Tiết kiệm", @"Chơi game" ]),
+                    PowerStatus(@"checkmark.seal.fill", @"Trạng thái"),
+                    Slider(@"saverCPU", @"leaf.fill", @"Tiết kiệm: trần CPU", 0.2, 0.95, 0.05, percent),
+                    Slider(@"saverGPU", @"leaf.fill", @"Tiết kiệm: trần GPU", 0.2, 0.95, 0.05, percent),
+                    Slider(@"gameFloor", @"gamecontroller.fill", @"Chơi game: giữ từ", 0.5, 1, 0.05, percent),
+                ]),
         Section(@"Giao diện", nil, @[
             Slider(@"scale", @"arrow.up.left.and.arrow.down.right", @"Kích thước", 0.5, 1.8, 0.05, percent),
             Slider(@"corner", @"square.dashed", @"Bo tròn góc", 0, 32, 1, ^(double value) {
@@ -219,6 +263,7 @@ static CCSettingSection *Section(NSString *title, NSString *footer, NSArray<CCSe
             Switch(@"showStorage", @"internaldrive.fill", @"Bộ nhớ trống"),
             Switch(@"showHealth", @"heart.fill", @"Sức khoẻ pin, số lần sạc"),
             Switch(@"showThermal", @"flame.fill", @"Mức nhiệt iOS"),
+            Switch(@"showMode", @"gauge", @"Chế độ hiệu năng đang bật"),
         ]),
         Section(nil, @"CoreClock " CC_VERSION, @[
             Button(@"position", @"arrow.up.left", @"Đưa bảng về góc trên"),
@@ -230,6 +275,7 @@ static CCSettingSection *Section(NSString *title, NSString *footer, NSArray<CCSe
 
 - (void)dealloc {
     if (_token != NOTIFY_TOKEN_INVALID) notify_cancel(_token);
+    if (_powerToken != NOTIFY_TOKEN_INVALID) notify_cancel(_powerToken);
 }
 
 - (void)viewDidLoad {
@@ -246,6 +292,10 @@ static CCSettingSection *Section(NSString *title, NSString *footer, NSArray<CCSe
     }
     __weak CCSettingsTable *weakSelf = self;
     notify_register_dispatch(CC_CHANGED, &_token, dispatch_get_main_queue(), ^(int token) {
+        (void)token;
+        [weakSelf refresh];
+    });
+    notify_register_dispatch(CC_POWER_STATUS, &_powerToken, dispatch_get_main_queue(), ^(int token) {
         (void)token;
         [weakSelf refresh];
     });
@@ -287,7 +337,8 @@ static CCSettingSection *Section(NSString *title, NSString *footer, NSArray<CCSe
 
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)path {
     (void)tableView;
-    return _sections[(NSUInteger)path.section].rows[(NSUInteger)path.row].kind == CCRowSlider ? 80 : 44;
+    CCRowKind kind = _sections[(NSUInteger)path.section].rows[(NSUInteger)path.row].kind;
+    return kind == CCRowSlider || kind == CCRowChoice ? 80 : 44;
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
