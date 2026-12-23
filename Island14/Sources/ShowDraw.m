@@ -467,8 +467,8 @@ void IBShowDrawShape(CGContextRef context, CGRect pill, CGRect companion,
     IBShowFillRound(context, pill, pill.size.height / 2, fill);
     if (hasCompanion) {
         IBShowFillRound(context, companion, companion.size.height / 2, fill);
-        UIColor *dot = companionKind == IBCompanionGreen ? IBShowGreen()
-                     : companionKind == IBCompanionBlue ? IBShowRGB(41, 151, 255)
+        UIColor *dot = companionKind == IBShowCompanionGreen ? IBShowGreen()
+                     : companionKind == IBShowCompanionBlue ? IBShowRGB(41, 151, 255)
                                                         : IBShowRed();
         CGFloat r = 4.8 * s;
         IBShowFillRound(context, CGRectMake(CGRectGetMidX(companion) - r,

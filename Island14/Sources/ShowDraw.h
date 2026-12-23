@@ -5,6 +5,8 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 
+@class UIColor;
+
 typedef NS_ENUM(NSInteger, IBShowContent) {
     IBShowContentNone,              // empty black pill, while the content blurs away
     IBShowContentIdleDot,           // bare pill with the red camera dot
