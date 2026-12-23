@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 //
 // Settings' demos. The first swells the island and runs the ring round it
-// (Rainbow.m). The others have iOS show its own island for charging, the mute
-// switch or the flashlight as if it had happened, without changing anything.
-// iOS's classes are used only where they are there as expected; where one is
-// not, the first demo runs instead.
+// (Rainbow.m). The others have iOS show its own island for charging or the mute
+// switch as if it had happened, without changing anything. iOS's classes are
+// used only where they are there as expected; where one is not, the first demo
+// runs instead. Face ID's is Settings' own scan (Prefs.m).
 #import "Extras.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -17,10 +17,6 @@ static const NSTimeInterval IBShownFor = 4; // seconds, unless iOS drops it firs
                  batteryPercentage:(double)percentage
                lowPowerModeEnabled:(BOOL)lowPower
                             action:(id)action;
-@end
-
-@protocol IBFlashlightElement
-- (instancetype)initWithFlashlightOn:(BOOL)on;
 @end
 
 static id IBElement;   // the island holds it weakly
@@ -112,15 +108,6 @@ static BOOL IBShowSilent(void) {
     return NO;
 }
 
-// The flashlight's activity, the light itself left alone.
-static BOOL IBShowFlashlight(void) {
-    Class element = objc_getClass("SBFlashlightActivityElement");
-    if (!IBMethodFits(element, @selector(initWithFlashlightOn:), "@:B")) {
-        return NO;
-    }
-    return IBPresent([(id<IBFlashlightElement>)[element alloc] initWithFlashlightOn:YES]);
-}
-
 void IBShowDemo(IBDemo demo) {
     if (IBNewFeaturesOff()) {
         return;
@@ -135,9 +122,6 @@ void IBShowDemo(IBDemo demo) {
         } else if (demo == IBDemoSilent) {
             name = @"gạt im lặng";
             shown = IBShowSilent();
-        } else if (demo == IBDemoFlashlight) {
-            name = @"đèn pin";
-            shown = IBShowFlashlight();
         }
     } @catch (NSException *exception) {
         os_log_error(IBLog(), "demo %llu: %{public}@", demo, exception);

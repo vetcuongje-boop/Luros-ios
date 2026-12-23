@@ -41,6 +41,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 #import <notify.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #import <os/log.h>
 #import <sys/utsname.h>
@@ -141,14 +142,17 @@ static const char *const IBPopNotification = "com.vetcuongje.island14.pop"; // t
 
 // The notification's state is the level in its low two bits, a flag while the
 // island is split in two, one while it is pressed, how far a finger has pulled
-// it across (7 bits) and down (5 bits), in half points, and then the closed
+// it across (7 bits) and down (5 bits), in half points, then the closed
 // island's left, right, top and bottom edges on screen, as it is drawn, in
-// points, 12 bits each.
+// points, 11 bits each, and flags for icons that are not to dodge it, or not to
+// blur away under it.
 static const uint64_t IBLevelMask = 3;
 static const uint64_t IBSplitFlag = 1 << 2;
 static const uint64_t IBPressedFlag = 1 << 3;
 static const unsigned IBPullXShift = 4, IBPullYShift = 11;
-static const unsigned IBLeftShift = 16, IBRightShift = 28, IBTopShift = 40, IBBottomShift = 52;
+static const unsigned IBLeftShift = 16, IBRightShift = 27, IBTopShift = 38, IBBottomShift = 49;
+static const uint64_t IBStayFlag = 1ULL << 60;
+static const uint64_t IBSharpFlag = 1ULL << 61;
 
 static uint64_t IBPackPull(CGFloat x, CGFloat y) {
     long across = lround(MIN(MAX(x, -31.5), 31.5) * 2), down = lround(MIN(MAX(y, 0), 15.5) * 2);
@@ -165,7 +169,7 @@ static CGFloat IBUnpackPullY(uint64_t state) {
 }
 
 static uint64_t IBPackEdge(CGFloat edge, unsigned shift) {
-    return (uint64_t)MIN(MAX(edge, 0), 0xFFF) << shift;
+    return (uint64_t)MIN(MAX(edge, 0), 0x7FF) << shift;
 }
 
 static uint64_t IBPackIsland(CGRect island) {
@@ -179,8 +183,8 @@ static uint64_t IBPackIsland(CGRect island) {
 }
 
 static CGRect IBUnpackIsland(uint64_t state) {
-    CGFloat left = (state >> IBLeftShift) & 0xFFF, right = (state >> IBRightShift) & 0xFFF;
-    CGFloat top = (state >> IBTopShift) & 0xFFF, bottom = (state >> IBBottomShift) & 0xFFF;
+    CGFloat left = (state >> IBLeftShift) & 0x7FF, right = (state >> IBRightShift) & 0x7FF;
+    CGFloat top = (state >> IBTopShift) & 0x7FF, bottom = (state >> IBBottomShift) & 0x7FF;
     return right > left ? CGRectMake(left, top, right - left, bottom - top) : CGRectZero;
 }
 
@@ -200,15 +204,16 @@ static const CGFloat IBPopScale = 1.18;    // how big they pop as the island is 
 static const CGFloat IBPopKick = 2;        // and how far out
 static const CGFloat IBWidestHalf = 180;   // the closed island never reaches further from the middle
 static const CGFloat IBGap = 5;            // kept between the island and an icon
-static const CGFloat IBCover = 6;          // an icon still covered by more than this gives way
+static const CGFloat IBCover = 6;          // an icon still covered by more than this gives way,
+static const CGFloat IBBlurCover = 2;      // or this, when those under the island blur away
 static const CGFloat IBLeftInset = 17;     // icons come no closer to the screen's sides,
 static const CGFloat IBRightInset = 12;    // which leaves the battery the same room as the clock needs
 static const CGFloat IBWidestItem = 120;   // anything wider is a backdrop, not an icon
 static const CGFloat IBSqueeze = 0.4;      // share of a gap between icons to give up,
 static const CGFloat IBPullSqueeze = 0.6;  // and more while pulled, so that none has to go
 static const CGFloat IBGoneScale = 0.5;    // an icon with no room shrinks to this
-static const CGFloat IBGoneBlur = 6;
-static const NSTimeInterval IBGoneDuration = 0.25;
+static const CGFloat IBGoneBlur = 8;
+static const NSTimeInterval IBGoneDuration = 0.3;
 static const NSTimeInterval IBBackDuration = 0.45;
 static const CGFloat IBMoveStiffness = 220;
 static const CGFloat IBMoveDamping = 22;   // lower bounces more
@@ -235,6 +240,7 @@ static int IBListenToken = NOTIFY_TOKEN_INVALID;
 static IBLevel IBCurrent = IBLevelIdle;
 static BOOL IBSplit = NO;
 static BOOL IBPressed = NO;
+static BOOL IBStay = NO, IBSharp = NO;   // icons not to dodge, or not to blur away
 static CGFloat IBPullX = 0, IBPullY = 0; // how far the island is pulled
 static CGRect IBIsland; // on screen; empty if unknown
 
@@ -246,6 +252,8 @@ static void IBReadState(void) {
     IBCurrent = state & IBLevelMask;
     IBSplit = (state & IBSplitFlag) != 0;
     IBPressed = (state & IBPressedFlag) != 0;
+    IBStay = (state & IBStayFlag) != 0;
+    IBSharp = (state & IBSharpFlag) != 0;
     IBPullX = IBUnpackPullX(state);
     IBPullY = IBUnpackPullY(state);
     IBIsland = IBUnpackIsland(state);
@@ -596,6 +604,11 @@ static BOOL IBSameRow(CGRect a, CGRect b) {
     return CGRectGetMinY(a) < CGRectGetMaxY(b) && CGRectGetMaxY(a) > CGRectGetMinY(b);
 }
 
+// How far under the island an icon may stay.
+static CGFloat IBMostCover(void) {
+    return IBSharp ? IBCover : IBBlurCover;
+}
+
 // The signal, Wi-Fi and small indicators may give way; the battery stays.
 static BOOL IBMayGo(UIView *icon) {
     NSString *name = NSStringFromClass(icon.class);
@@ -641,7 +654,7 @@ static void IBLayOutLeft(NSArray<UIView *> *icons, UIView *statusBar, CGRect isl
         CGFloat least = MIN(edge, MAX(from - need, IBPullEdge));
         CGFloat moved = MIN(shift, MAX(from - least, 0));
         [offsets setObject:@(-moved) forKey:icon];
-        if (IBSameRow(island, frame) && CGRectGetMaxX(frame) - moved > CGRectGetMinX(island) + IBCover) {
+        if (IBSameRow(island, frame) && CGRectGetMaxX(frame) - moved > CGRectGetMinX(island) + IBMostCover()) {
             [gone addObject:icon];
         }
     }
@@ -679,7 +692,7 @@ static void IBLayOutRight(NSArray<UIView *> *icons, UIView *statusBar, CGRect is
             squeeze += IBSpare(row[i - 1], row[i], statusBar);
         }
         need = CGRectGetMaxX(island) + IBGap - CGRectGetMinX(IBFrameIn(row[count - 1], statusBar));
-        BOOL covered = need > tight + squeeze + IBCover;
+        BOOL covered = need > tight + squeeze + IBMostCover();
         if (need <= tight + squeeze || (!covered && (count == 1 || !IBMayGo(row[count - 1])))) {
             break;
         }
@@ -740,8 +753,22 @@ static CGFloat IBOrigin(UIView *statusBar, NSArray<UIView *> *icons, CGFloat scr
     return (screen - width) / 2;
 }
 
+// Those still under the island, offsets and all, blur away.
+static void IBHideCovered(NSArray<UIView *> *icons, UIView *statusBar, CGRect island,
+                          NSMapTable<UIView *, NSNumber *> *offsets, NSMutableSet<UIView *> *gone) {
+    for (UIView *icon in icons) {
+        CGRect frame = CGRectOffset(IBFrameIn(icon, statusBar), [[offsets objectForKey:icon] doubleValue], 0);
+        if (!CGRectIsEmpty(island) && IBSameRow(island, frame) &&
+            CGRectGetMaxX(frame) > CGRectGetMinX(island) + IBMostCover() &&
+            CGRectGetMinX(frame) < CGRectGetMaxX(island) - IBMostCover()) {
+            [gone addObject:icon];
+        }
+    }
+}
+
 // Aside as far as the closed island and a finger ask, off the screen while it
-// is open, and back where UIKit put them otherwise.
+// is open, and back where UIKit put them otherwise. Asked not to dodge, they
+// stay where they are.
 static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
     UIView *content = ((_UIStatusBar *)statusBar).foregroundView;
     CGFloat width = CGRectGetWidth(statusBar.bounds);
@@ -759,7 +786,7 @@ static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
         [(CGRectGetMidX(IBFrameIn(icon, statusBar)) + origin < screen / 2 ? left : right) addObject:icon];
     }
     NSMapTable<UIView *, NSNumber *> *blurs = [NSMapTable strongToStrongObjectsMapTable];
-    CGFloat leftBlur = IBPullRadius(YES), rightBlur = IBPullRadius(NO);
+    CGFloat leftBlur = IBStay ? 0 : IBPullRadius(YES), rightBlur = IBStay ? 0 : IBPullRadius(NO);
     for (UIView *icon in left) {
         [blurs setObject:@(leftBlur) forKey:icon];
     }
@@ -772,7 +799,7 @@ static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
     if (IBCurrent == IBLevelOpen) {
         // As it opens over the bar, each side slides off its edge of the screen
         // together, as beside a real island. Not in landscape.
-        if (screen < 500) {
+        if (screen < 500 && !IBStay) {
             CGFloat leftOut = 0, rightOut = 0;
             for (UIView *icon in left) {
                 leftOut = MAX(leftOut, CGRectGetMaxX(IBFrameIn(icon, statusBar)) - leftSide);
@@ -800,12 +827,17 @@ static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
                 island = CGRectMake(minX - origin, CGRectGetMinY(IBIsland), maxX - minX, CGRectGetHeight(IBIsland));
             }
         }
-        // A pull leans each side out from the middle, or in if negative.
-        CGFloat spread = IBPullY * IBPullSpread;
-        CGFloat leanLeft = spread - (IBPullX < 0 ? IBPullX : IBPullX * IBPullFollow);
-        CGFloat leanRight = spread + (IBPullX > 0 ? IBPullX : IBPullX * IBPullFollow);
-        IBLayOutLeft(left, statusBar, island, leanLeft, leftSide, offsets, gone);
-        IBLayOutRight(right, statusBar, island, leanRight, rightSide, offsets, gone);
+        if (!IBStay) {
+            // A pull leans each side out from the middle, or in if negative.
+            CGFloat spread = IBPullY * IBPullSpread;
+            CGFloat leanLeft = spread - (IBPullX < 0 ? IBPullX : IBPullX * IBPullFollow);
+            CGFloat leanRight = spread + (IBPullX > 0 ? IBPullX : IBPullX * IBPullFollow);
+            IBLayOutLeft(left, statusBar, island, leanLeft, leftSide, offsets, gone);
+            IBLayOutRight(right, statusBar, island, leanRight, rightSide, offsets, gone);
+        }
+        if (!IBSharp) {
+            IBHideCovered(icons, statusBar, island, offsets, gone);
+        }
     }
     IBApply(content, offsets, blurs, gone, animated, style);
 }
@@ -1048,7 +1080,8 @@ static CFTimeInterval IBHeldSince = 0, IBHeldSeen = 0; // this visit of Control 
 static BOOL IBWaiting = NO;                            // to look again once it has gone
 
 static void IBSend(void) {
-    uint64_t state = IBPressState != 0 ? (IBSettled & (IBLevelMask | IBSplitFlag)) | IBPressState : IBSettled;
+    uint64_t state = IBPressState != 0 ? (IBSettled & (IBLevelMask | IBSplitFlag | IBStayFlag | IBSharpFlag)) | IBPressState
+                                       : IBSettled;
     if (state == IBSent) {
         return;
     }
@@ -1564,7 +1597,7 @@ static void IBUpdateIsland(void) {
     }
     BOOL opened = level == IBLevelOpen && (IBSeen & IBLevelMask) != IBLevelOpen;
     // A press stretches the island, so its place is read only untouched.
-    uint64_t place = IBSeen & ~IBLevelMask;
+    uint64_t place = IBSeen & ~(IBLevelMask | IBStayFlag | IBSharpFlag);
     if (!IBStretched) {
         BOOL split = NO;
         place = IBPackIsland(IBIslandPlace(&split, NULL));
@@ -1572,9 +1605,13 @@ static void IBUpdateIsland(void) {
     }
     IBCheckHidden();
     IBRainbowSoon(); // shapes may have come or gone
-    BOOL icons = IBSettingBool(kIBIcons);
+    // Icons not to dodge still blur away under it, unless that is off too.
+    uint64_t flags = (IBSettingBool(kIBIcons) ? 0 : IBStayFlag) |
+                     (IBSettingBool(kIBBlur) && !IBNewFeaturesOff() ? 0 : IBSharpFlag);
     BOOL elsewhere = IBIslandIsHidden() || IBSettingBool(kIBBelowNotch);
-    uint64_t told = !icons || elsewhere ? IBLevelIdle : level | place;
+    uint64_t told = elsewhere                             ? IBLevelIdle
+                    : flags == (IBStayFlag | IBSharpFlag) ? IBLevelIdle | flags
+                                                          : level | place | flags;
     IBIslandIs(told);
     // A long press opened it; don't keep the big island stretched.
     if (opened) {
@@ -1615,6 +1652,70 @@ void IBRepublish(void) {
     IBUpdateIslandSoon();
 }
 
+#pragma mark The island's content coming into focus
+
+static const CGFloat IBFocusBlur = 10;
+static const NSTimeInterval IBFocusDuration = 0.45;
+static const CGFloat IBFocusChange = 24; // a shape changing by less is the same
+static NSString *const IBFocusAnimation = @"island14.focus";
+static const char IBFocusSizeKey;
+
+// As the island takes another shape, or other content, what it shows comes into
+// focus, as on the 14 Pro. The blur is over iOS's own fading and scaling.
+static void IBFocusContent(UIView *container, BOOL changed) {
+    CGSize size = container.bounds.size;
+    NSValue *last = objc_getAssociatedObject(container, &IBFocusSizeKey);
+    if (!changed && last != nil && fabs(size.width - last.CGSizeValue.width) < IBFocusChange &&
+        fabs(size.height - last.CGSizeValue.height) < IBFocusChange) {
+        return;
+    }
+    objc_setAssociatedObject(container, &IBFocusSizeKey, [NSValue valueWithCGSize:size],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // Not the bare island, nor a full screen.
+    BOOL content = size.width >= IBBareWidth + 20 || size.height >= IBExpandedMinHeight;
+    if (container.window == nil || !content || size.height > IBMaxHeight || !IBSettingBool(kIBBlur) ||
+        IBNewFeaturesOff()) {
+        return;
+    }
+    CALayer *layer = IBIslandContent(container).layer;
+    if (layer == nil || !IBAddFilter(layer)) {
+        return;
+    }
+    [CATransaction begin];
+    [CATransaction setCompletionBlock:^{
+        if ([layer animationForKey:IBFocusAnimation] == nil) {
+            IBRemoveFilter(layer);
+        }
+    }];
+    IBTween(layer, IBFocusAnimation, IBRadiusPath, @(IBFocusBlur), @0, IBFocusDuration, NO);
+    [CATransaction commit];
+}
+
+// iOS hands a shape its content, which may come with no change of size.
+static void (*IBOriginalSetElement)(UIView *self, SEL _cmd, id controller);
+static void IBSetElement(UIView *self, SEL _cmd, id controller) {
+    SEL get = NSSelectorFromString(@"elementViewController");
+    id before = [self respondsToSelector:get] ? ((id (*)(id, SEL))objc_msgSend)(self, get) : nil;
+    IBOriginalSetElement(self, _cmd, controller);
+    if (controller != nil && controller != before) {
+        IBFocusContent(self, YES);
+    }
+}
+
+#pragma mark Following the containers
+
+// A shape can still be fading in as it is first looked at, so look once more.
+static void IBLookAgainSoon(void) {
+    static BOOL waiting;
+    if (!waiting) {
+        waiting = YES;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            waiting = NO;
+            IBUpdateIsland();
+        });
+    }
+}
+
 static void IBSawContainer(UIView *container) {
     // Only containers in a window count, which also means never taking a weak
     // reference to one that is deallocating.
@@ -1622,8 +1723,10 @@ static void IBSawContainer(UIView *container) {
         [IBContainers addObject:container];
         IBWatchTouches(container.window);
         IBContainerAppeared(container);
+        IBFocusContent(container, NO);
     }
     IBUpdateIslandSoon();
+    IBLookAgainSoon();
 }
 
 static void (*IBOriginalContainerLayout)(UIView *self, SEL _cmd);
@@ -1651,6 +1754,30 @@ static void IBContainerDidMoveToWindow(UIView *self, SEL _cmd) {
     IBSawContainer(self);
 }
 
+// A shape may be faded or shown with no layout, and what is beside the island
+// has to follow that too.
+static void (*IBOriginalContainerSetAlpha)(UIView *self, SEL _cmd, CGFloat alpha);
+static void IBContainerSetAlpha(UIView *self, SEL _cmd, CGFloat alpha) {
+    IBOriginalContainerSetAlpha(self, _cmd, alpha);
+    IBUpdateIslandSoon();
+}
+
+static void (*IBOriginalContainerSetHidden)(UIView *self, SEL _cmd, BOOL hidden);
+static void IBContainerSetHidden(UIView *self, SEL _cmd, BOOL hidden) {
+    IBOriginalContainerSetHidden(self, _cmd, hidden);
+    IBUpdateIslandSoon();
+}
+
+// The corners can change with no layout to follow, so the rings take them on
+// here too.
+static void (*IBOriginalContainerSetRadius)(UIView *self, SEL _cmd, CGFloat radius);
+static void IBContainerSetRadius(UIView *self, SEL _cmd, CGFloat radius) {
+    IBOriginalContainerSetRadius(self, _cmd, radius);
+    if (self.window != nil) {
+        IBRainbowRefresh();
+    }
+}
+
 static void IBWatchIsland(void) {
     Class container = objc_getClass("SBSystemApertureContainerView");
     if (container == Nil) {
@@ -1669,6 +1796,12 @@ static void IBWatchIsland(void) {
     IBHook(container, @selector(setFrame:), (IMP)IBContainerSetFrame, (IMP *)&IBOriginalContainerSetFrame);
     IBHook(container, @selector(didMoveToWindow), (IMP)IBContainerDidMoveToWindow,
            (IMP *)&IBOriginalContainerDidMoveToWindow);
+    IBHook(container, @selector(setAlpha:), (IMP)IBContainerSetAlpha, (IMP *)&IBOriginalContainerSetAlpha);
+    IBHook(container, @selector(setHidden:), (IMP)IBContainerSetHidden, (IMP *)&IBOriginalContainerSetHidden);
+    IBTryHook("SBSystemApertureContainerView", "setIDCornerRadius:", "v:d", (IMP)IBContainerSetRadius,
+              (IMP *)&IBOriginalContainerSetRadius);
+    IBTryHook("SBSystemApertureContainerView", "setElementViewController:", "v:@", (IMP)IBSetElement,
+              (IMP *)&IBOriginalSetElement);
     IBHook(objc_getClass("SBSystemApertureWindow"), @selector(hitTest:withEvent:), (IMP)IBWindowHitTest,
            (IMP *)&IBOriginalWindowHitTest);
 }

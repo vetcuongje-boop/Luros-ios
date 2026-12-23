@@ -35,7 +35,7 @@ static void IBLoadSettings(void) {
 }
 
 // With the newer features off, as version 2.1 was: the defaults.
-static id IBSetting(NSString *key) {
+id IBSetting(NSString *key) {
     if (IBSettings == nil) {
         IBSettings = IBDefaults();
     }
@@ -414,6 +414,25 @@ UIView *IBIslandBody(UIView *container) {
     return container;
 }
 
+UIView *IBIslandContent(UIView *container) {
+    return IBIvarView(container, "_scalingContentView") ?: IBIvarView(container, "_rotatingContentView");
+}
+
+CGRect IBIslandBodyRect(UIView *container) {
+    UIView *body = IBIslandBody(container);
+    if (body == container) {
+        return container.bounds;
+    }
+    // The views iOS moves them into are given the container's frame, so their
+    // coordinates are its own, even while the frames are on their way there.
+    UIView *parent = body.superview;
+    if (parent == IBIvarView(container, "_subBackgroundGroupingView") ||
+        parent == IBIvarView(container, "_backgroundGroupingView")) {
+        return body.frame;
+    }
+    return [body convertRect:body.bounds toView:container];
+}
+
 static void IBPaint(UIView *container) {
     static const char IBPaintedKey;
     UIColor *color = IBIslandColor();
@@ -483,6 +502,7 @@ void IBContainerAppeared(UIView *container) {
         }
     }
     IBCheckHidden();
+    IBRainbowRefresh(); // inside iOS's animation, which the ring then follows
     IBRainbowSoon();
 }
 

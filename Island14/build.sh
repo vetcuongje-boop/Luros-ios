@@ -39,7 +39,7 @@ for arch in arm64 arm64e; do
         -framework UIKit -framework QuartzCore -framework CoreGraphics
     link "Island14Prefs-$arch" -bundle "$work/Prefs-$arch.o" "$work/Cache-$arch.o" \
         -F"$SDK/System/Library/PrivateFrameworks" -framework Preferences \
-        -framework UIKit -framework QuartzCore -framework CoreGraphics
+        -framework UIKit -framework QuartzCore -framework CoreGraphics -framework LocalAuthentication
 done
 for name in Island14.dylib Island14Prefs; do
     case $name in

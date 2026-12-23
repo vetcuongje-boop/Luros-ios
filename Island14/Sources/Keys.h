@@ -25,7 +25,6 @@ typedef NS_ENUM(uint64_t, IBDemo) {
     IBDemoRing,       // the island swelling, with the ring
     IBDemoCharging,   // and iOS's own, without anything changing
     IBDemoSilent,
-    IBDemoFlashlight,
 };
 
 static NSString *const kIBIsland = @"island";               // iOS's island on
@@ -44,6 +43,9 @@ static NSString *const kIBHaptic = @"haptic";
 static NSString *const kIBIcons = @"icons";                 // status bar keeps clear
 static NSString *const kIBRainbow = @"rainbow";             // a rainbow ring around it
 static NSString *const kIBRingIdle = @"ringIdle";           // kept, island and all, while empty
+static NSString *const kIBRingStyle = @"ringStyle";         // its colors: a preset, or "custom"
+static NSString *const kIBRingColor = @"ringColor";         // "#RRGGBB" for "custom"
+static NSString *const kIBBlur = @"blur";                   // the island's content blurs as it changes
 static NSString *const kIBBanner = @"banner";               // banners moved down
 static NSString *const kIBBannerX = @"bannerX";             // and by these
 static NSString *const kIBBannerY = @"bannerY";             // further
@@ -53,7 +55,8 @@ static inline NSDictionary<NSString *, id> *IBDefaults(void) {
         kIBIsland : @YES, kIBWidth : @76, kIBScale : @100, kIBOpacity : @100, kIBColor : @"",
         kIBNoOutline : @NO, kIBHideIdle : @YES, kIBHideLandscape : @YES, kIBBelowNotch : @NO, kIBOffsetX : @0,
         kIBOffsetY : @0, kIBBounce : @YES, kIBHaptic : @YES, kIBIcons : @YES, kIBRainbow : @YES,
-        kIBRingIdle : @NO, kIBBanner : @NO, kIBBannerX : @0, kIBBannerY : @0,
+        kIBRingIdle : @NO, kIBRingStyle : @"rainbow", kIBRingColor : @"#00E5FF", kIBBlur : @YES,
+        kIBBanner : @NO, kIBBannerX : @0, kIBBannerY : @0,
     };
 }
 

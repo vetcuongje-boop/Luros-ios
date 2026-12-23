@@ -26,6 +26,7 @@ void IBKeepGestures(void); // an iPhone 8 on iPhone X's gestures stays so
 // sensors has to go.
 BOOL IBCustomized(void);
 BOOL IBShows(UIView *view); // view and all it is in
+id IBSetting(NSString *key);
 BOOL IBSettingBool(NSString *key);
 CGFloat IBSettingNumber(NSString *key);
 UIColor *IBIslandColor(void); // nil for iOS's black
@@ -41,12 +42,15 @@ UIWindow *IBIslandWindow(void); // iOS's, once it shows one of its shapes or cov
 UIView *IBIslandCurtain(void);  // iOS's cover that draws the empty island in it
 CGFloat IBIslandRadius(UIView *container, BOOL live); // as drawn now if live
 UIView *IBIslandBody(UIView *container); // what draws its black, or itself
+CGRect IBIslandBodyRect(UIView *container); // and where, in its coordinates
+UIView *IBIslandContent(UIView *container);  // what holds what it shows, if found
 void IBContainerAppeared(UIView *container); // after each of its layouts
 void IBCheckHidden(void);
 void IBReportExtras(NSMutableString *report);
 
 // Rainbow.m
-void IBRainbowDraw(void); // the ring, about the island as it is now
+void IBRainbowRefresh(void); // the rings of its shapes, inside iOS's animations
+void IBRainbowDraw(void);    // and the empty island's, as it is now
 void IBRainbowSoon(void); // and as it moves
 void IBRunDemo(void);     // what Settings' demo button asks for
 BOOL IBDemoRunning(void);

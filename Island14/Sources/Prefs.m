@@ -6,6 +6,7 @@
 #import "Cache.h"
 #import "Keys.h"
 #import "Rainbow.h"
+#import <LocalAuthentication/LocalAuthentication.h>
 #import <UIKit/UIKit.h>
 #import <notify.h>
 #import <objc/message.h>
@@ -56,6 +57,7 @@ typedef NS_ENUM(NSInteger, PSCellType) {
 #pragma mark - Settings
 
 static NSString *const IBChangedNotification = @"IBSettingsChanged"; // within Settings
+static NSString *const IBPickRingNotification = @"IBPickRingColor";   // a color of one's own
 
 // As this process has it, without asking cfprefsd; only Settings writes these.
 static id IBValue(NSString *key) {
@@ -106,6 +108,30 @@ static UIImage *IBRowIcon(NSString *symbol, UIColor *color) {
     }];
 }
 
+// TikTok's note, white with its cyan and red shadows, on black.
+static UIImage *IBTikTokIcon(void) {
+    CGSize size = CGSizeMake(29, 29);
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:size] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [UIColor.blackColor setFill];
+        [[UIBezierPath bezierPathWithRoundedRect:(CGRect){CGPointZero, size} cornerRadius:6.5] fill];
+        UIImageSymbolConfiguration *configuration =
+            [UIImageSymbolConfiguration configurationWithPointSize:16 weight:UIImageSymbolWeightBold];
+        UIImage *note = [UIImage systemImageNamed:@"music.note" withConfiguration:configuration];
+        CGRect middle = CGRectMake((29 - note.size.width) / 2, (29 - note.size.height) / 2, note.size.width,
+                                   note.size.height);
+        NSArray<NSArray *> *layers = @[
+            @[ [UIColor colorWithRed:0.15 green:0.96 blue:0.93 alpha:1], @(-1.2) ],
+            @[ [UIColor colorWithRed:1 green:0.17 blue:0.33 alpha:1], @1.2 ],
+            @[ UIColor.whiteColor, @0 ],
+        ];
+        for (NSArray *layer in layers) {
+            CGFloat by = [layer[1] doubleValue];
+            [[note imageWithTintColor:layer[0] renderingMode:UIImageRenderingModeAlwaysOriginal]
+                drawInRect:CGRectOffset(middle, by, by / 2)];
+        }
+    }];
+}
+
 static UIImage *IBSwatch(UIColor *color) {
     CGSize size = CGSizeMake(29, 29);
     return [[[UIGraphicsImageRenderer alloc] initWithSize:size] imageWithActions:^(UIGraphicsImageRendererContext *context) {
@@ -143,7 +169,7 @@ static CGFloat IBPreviewHeight(CGFloat width) {
         self.backgroundColor = UIColor.clearColor;
         self.contentMode = UIViewContentModeRedraw;
         _around = [CALayer layer];
-        _ring = IBRainbowLayer();
+        _ring = IBRainbowLayer(IBRainbowColors(IBRead(kIBRingStyle), IBRead(kIBRingColor)));
         [_around addSublayer:_ring];
         [self.layer addSublayer:_around];
         [NSNotificationCenter.defaultCenter addObserver:self
@@ -222,6 +248,8 @@ static CGFloat IBPreviewHeight(CGFloat width) {
     _around.frame = self.bounds;
     _around.mask = mask;
     _around.hidden = !shown;
+    ((CAGradientLayer *)_ring.sublayers.firstObject).colors =
+        IBRainbowColors(IBValue(kIBRingStyle), IBValue(kIBRingColor));
     [CATransaction commit];
     IBRainbowPlace(_ring, island, island.size.height / 2);
 }
@@ -410,6 +438,124 @@ static CGFloat IBPreviewHeight(CGFloat width) {
 
 @end
 
+#pragma mark - The ring's colors
+
+// A row of round swatches, one for each set of colors the ring can take, the
+// last a color of the user's own.
+@interface IBStyleCell : PSTableCell
+@end
+
+@implementation IBStyleCell {
+    UILabel *_title;
+    NSArray<UIButton *> *_swatches;
+    NSArray<CAGradientLayer *> *_fills;
+}
+
++ (NSArray<NSString *> *)styles {
+    return @[ @"rainbow", @"neon", @"fire", @"ocean", @"custom" ];
+}
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style
+              reuseIdentifier:(NSString *)identifier
+                    specifier:(PSSpecifier *)specifier {
+    if ((self = [super initWithStyle:style reuseIdentifier:identifier specifier:specifier])) {
+        self.selectionStyle = UITableViewCellSelectionStyleNone;
+        _title = [[UILabel alloc] init];
+        _title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+        _title.text = @"Màu viền";
+        NSArray<NSString *> *names = @[ @"Cầu vồng", @"Neon", @"Lửa", @"Biển", @"Tự chọn" ];
+        NSMutableArray<UIButton *> *swatches = [NSMutableArray array];
+        NSMutableArray<CAGradientLayer *> *fills = [NSMutableArray array];
+        for (NSUInteger i = 0; i < names.count; i++) {
+            UIButton *swatch = [UIButton buttonWithType:UIButtonTypeCustom];
+            swatch.tag = i;
+            swatch.accessibilityLabel = names[i];
+            swatch.layer.cornerRadius = 16;
+            CAGradientLayer *fill = [CAGradientLayer layer];
+            IBRainbowConic(fill);
+            fill.frame = CGRectMake(4, 4, 24, 24);
+            fill.cornerRadius = 12;
+            fill.masksToBounds = YES;
+            [swatch.layer addSublayer:fill];
+            if (i == names.count - 1) {
+                UIImage *picker = [UIImage systemImageNamed:@"eyedropper"
+                                          withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:12
+                                                                                                            weight:UIImageSymbolWeightBold]];
+                UIImageView *mark = [[UIImageView alloc] initWithImage:[picker imageWithTintColor:UIColor.whiteColor
+                                                                                   renderingMode:UIImageRenderingModeAlwaysOriginal]];
+                mark.center = CGPointMake(16, 16);
+                [swatch addSubview:mark];
+            }
+            [swatch addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
+            [swatch.widthAnchor constraintEqualToConstant:32].active = YES;
+            [swatch.heightAnchor constraintEqualToConstant:32].active = YES;
+            [swatches addObject:swatch];
+            [fills addObject:fill];
+        }
+        _swatches = swatches;
+        _fills = fills;
+        UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:swatches];
+        row.spacing = 6;
+        for (UIView *view in @[ _title, row ]) {
+            view.translatesAutoresizingMaskIntoConstraints = NO;
+            [self.contentView addSubview:view];
+        }
+        UILayoutGuide *margins = self.contentView.layoutMarginsGuide;
+        [NSLayoutConstraint activateConstraints:@[
+            [_title.leadingAnchor constraintEqualToAnchor:margins.leadingAnchor],
+            [_title.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
+            [row.trailingAnchor constraintEqualToAnchor:margins.trailingAnchor],
+            [row.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
+        ]];
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(showPicked)
+                                                   name:IBChangedNotification
+                                                 object:nil];
+    }
+    return self;
+}
+
+- (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
+    [super refreshCellContentsWithSpecifier:specifier];
+    self.userInteractionEnabled = YES;
+    self.textLabel.text = nil;
+    [self showPicked];
+}
+
+- (void)showPicked {
+    NSString *picked = IBValue(kIBRingStyle);
+    NSString *own = IBValue(kIBRingColor);
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    for (NSUInteger i = 0; i < _swatches.count; i++) {
+        NSString *style = IBStyleCell.styles[i];
+        _fills[i].colors = IBRainbowColors(style, own);
+        BOOL chosen = [style isEqualToString:picked];
+        _swatches[i].layer.borderWidth = chosen ? 2 : 0;
+        _swatches[i].layer.borderColor = [UIColor.labelColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+        _swatches[i].selected = chosen;
+    }
+    [CATransaction commit];
+}
+
+- (void)picked:(UIButton *)swatch {
+    NSString *style = IBStyleCell.styles[swatch.tag];
+    IBWrite(kIBRingStyle, style);
+    if ([style isEqualToString:@"custom"]) {
+        [NSNotificationCenter.defaultCenter postNotificationName:IBPickRingNotification object:nil];
+    }
+}
+
+@end
+
+#pragma mark - Face ID
+
+static BOOL IBHasFaceID(void) {
+    LAContext *context = [[LAContext alloc] init];
+    [context canEvaluatePolicy:LAPolicyDeviceOwnerAuthenticationWithBiometrics error:NULL];
+    return context.biometryType == LABiometryTypeFaceID;
+}
+
 #pragma mark - Respringing
 
 static void IBRespring(void) {
@@ -449,7 +595,9 @@ static void IBAskDemo(IBDemo demo) {
 @interface IBPRootListController : PSListController <UIColorPickerViewControllerDelegate>
 @end
 
-@implementation IBPRootListController
+@implementation IBPRootListController {
+    NSString *_picking; // the setting the color picker is for
+}
 
 - (PSSpecifier *)group:(NSString *)name footer:(NSString *)footer {
     PSSpecifier *group = [PSSpecifier groupSpecifierWithName:name];
@@ -562,6 +710,17 @@ static void IBAskDemo(IBDemo demo) {
                                 @"“Ẩn khi không có gì” (tốn pin hơn một chút). Hai nút demo cho island phồng ra và "
                                 @"chạy viền vài giây, kể cả khi đang tắt viền."]];
     [list addObject:[self toggle:@"Viền cầu vồng" key:kIBRainbow icon:@"circle.dashed" color:UIColor.systemPurpleColor]];
+    PSSpecifier *colors = [PSSpecifier preferenceSpecifierNamed:@"Màu viền"
+                                                         target:self
+                                                            set:nil
+                                                            get:nil
+                                                         detail:nil
+                                                           cell:PSStaticTextCell
+                                                           edit:nil];
+    [colors setProperty:IBStyleCell.class forKey:@"cellClass"];
+    [colors setProperty:@YES forKey:@"enabled"];
+    [colors setProperty:@52 forKey:@"height"];
+    [list addObject:colors];
     [list addObject:[self toggle:@"Giữ viền khi island trống" key:kIBRingIdle icon:@"circle"
                            color:UIColor.systemPurpleColor]];
     [list addObject:[self button:@"Demo trên hình xem trước" action:@selector(demoPreview)
@@ -569,24 +728,34 @@ static void IBAskDemo(IBDemo demo) {
     [list addObject:[self button:@"Demo trên island thật" action:@selector(demoIsland)
                             icon:IBRowIcon(@"sparkles", UIColor.systemOrangeColor)]];
 
+    BOOL faceID = IBHasFaceID();
     [list addObject:[self group:@"Demo như máy thật"
-                         footer:@"iOS hiện đúng island của nó như khi cắm sạc, gạt im lặng hay bật đèn pin, mà "
-                                @"pin, chuông và đèn vẫn giữ nguyên. Cần đang bật island; iOS không cho gọi cái "
-                                @"nào thì chạy demo viền thay."]];
+                         footer:[NSString stringWithFormat:@"iOS hiện đúng island của nó như khi cắm sạc hay gạt "
+                                                           @"im lặng, mà pin và chuông vẫn giữ nguyên. Cần đang bật "
+                                                           @"island; iOS không cho gọi cái nào thì chạy demo viền "
+                                                           @"thay.%@",
+                                                           faceID ? @" Face ID là quét thật trên island, không "
+                                                                    @"mở khoá hay lưu gì."
+                                                                  : @""]]];
     [list addObject:[self button:@"Cắm sạc" action:@selector(demoCharging)
                             icon:IBRowIcon(@"battery.100.bolt", UIColor.systemGreenColor)]];
     [list addObject:[self button:@"Gạt im lặng" action:@selector(demoSilent)
                             icon:IBRowIcon(@"bell.slash.fill", UIColor.systemRedColor)]];
-    [list addObject:[self button:@"Đèn pin" action:@selector(demoFlashlight)
-                            icon:IBRowIcon(@"flashlight.on.fill", UIColor.systemYellowColor)]];
+    if (faceID) {
+        [list addObject:[self button:@"Face ID" action:@selector(demoFaceID)
+                                icon:IBRowIcon(@"faceid", UIColor.systemGreenColor)]];
+    }
 
-    [list addObject:[self group:@"Hiệu ứng" footer:@"Chấm mic/camera luôn được vẽ thêm bên dưới tai thỏ, mic có "
-                                                   @"viền trắng."]];
+    [list addObject:[self group:@"Hiệu ứng"
+                         footer:@"“Hiệu ứng mờ”: nội dung island hiện dần từ mờ sang rõ, icon bị island che thì mờ "
+                                @"rồi biến mất. Chấm mic/camera luôn được vẽ thêm bên dưới tai thỏ, mic có viền "
+                                @"trắng."]];
     [list addObject:[self toggle:@"Chạm thì phồng ra" key:kIBBounce icon:@"hand.tap.fill" color:UIColor.systemBlueColor]];
     [list addObject:[self toggle:@"Rung khi chạm" key:kIBHaptic icon:@"iphone.radiowaves.left.and.right"
                            color:UIColor.systemPinkColor]];
     [list addObject:[self toggle:@"Icon né island" key:kIBIcons icon:@"arrow.left.and.right"
                            color:UIColor.systemGreenColor]];
+    [list addObject:[self toggle:@"Hiệu ứng mờ" key:kIBBlur icon:@"drop.fill" color:UIColor.systemTealColor]];
 
     [list addObject:[self group:@"Thông báo"
                          footer:@"Đưa thông báo (banner) xuống dưới tai thỏ, giống Fix Notification Banner của "
@@ -594,6 +763,9 @@ static void IBAskDemo(IBDemo demo) {
     [list addObject:[self toggle:@"Banner xuống dưới" key:kIBBanner icon:@"bell.badge.fill" color:UIColor.systemRedColor]];
     [list addObject:[self slider:@"Banner lệch ngang" key:kIBBannerX from:-60 to:60 unit:@" pt"]];
     [list addObject:[self slider:@"Banner lệch dọc" key:kIBBannerY from:-30 to:80 unit:@" pt"]];
+
+    [list addObject:[self group:@"Tác giả" footer:nil]];
+    [list addObject:[self button:@"TikTok @lvc38_" action:@selector(openTikTok) icon:IBTikTokIcon()]];
 
     [list addObject:[self group:nil footer:@"Island14 · làm cho iPhone tai thỏ, iOS 16–18"]];
     [list addObject:[self button:@"Respring" action:@selector(respring)
@@ -609,6 +781,10 @@ static void IBAskDemo(IBDemo demo) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"Island14";
+    [NSNotificationCenter.defaultCenter addObserver:self
+                                           selector:@selector(pickRingColor)
+                                               name:IBPickRingNotification
+                                             object:nil];
     CGFloat width = UIScreen.mainScreen.bounds.size.width;
     IBPreview *preview = [[IBPreview alloc] initWithFrame:CGRectMake(0, 0, width, IBPreviewHeight(width))];
     preview.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -659,10 +835,22 @@ static void IBAskDemo(IBDemo demo) {
 }
 
 - (void)pickColor {
+    [self pickColorFor:kIBColor title:@"Màu island (đen là mặc định)"];
+}
+
+- (void)pickRingColor {
+    [self pickColorFor:kIBRingColor title:@"Màu viền"];
+}
+
+- (void)pickColorFor:(NSString *)key title:(NSString *)title {
+    if (self.presentedViewController != nil) {
+        return;
+    }
+    _picking = key;
     UIColorPickerViewController *picker = [[UIColorPickerViewController alloc] init];
-    picker.title = @"Màu island (đen là mặc định)";
+    picker.title = title;
     picker.supportsAlpha = NO;
-    picker.selectedColor = IBColorFrom(IBRead(kIBColor));
+    picker.selectedColor = IBColorFrom(IBRead(key));
     picker.delegate = self;
     [self presentViewController:picker animated:YES completion:nil];
 }
@@ -676,7 +864,12 @@ static void IBAskDemo(IBDemo demo) {
     }
     long r = lround(MIN(MAX(red, 0), 1) * 255), g = lround(MIN(MAX(green, 0), 1) * 255),
          b = lround(MIN(MAX(blue, 0), 1) * 255);
-    IBWrite(kIBColor, r + g + b == 0 ? @"" : [NSString stringWithFormat:@"#%02lX%02lX%02lX", r, g, b]);
+    NSString *hex = [NSString stringWithFormat:@"#%02lX%02lX%02lX", r, g, b];
+    if ([_picking isEqualToString:kIBRingColor]) {
+        IBWrite(kIBRingColor, hex);
+        return;
+    }
+    IBWrite(kIBColor, r + g + b == 0 ? @"" : hex);
     PSSpecifier *button = [self specifierForID:@"colorButton"];
     [button setProperty:IBSwatch(IBColorFrom(IBRead(kIBColor))) forKey:@"iconImage"];
     [self reloadSpecifier:button];
@@ -705,8 +898,43 @@ static void IBAskDemo(IBDemo demo) {
     IBAskDemo(IBDemoSilent);
 }
 
-- (void)demoFlashlight {
-    IBAskDemo(IBDemoFlashlight);
+// The real thing: iOS scans, and shows it in the island.
+- (void)demoFaceID {
+    LAContext *context = [[LAContext alloc] init];
+    context.localizedFallbackTitle = @""; // no passcode button
+    NSError *error = nil;
+    if (![context canEvaluatePolicy:LAPolicyDeviceOwnerAuthenticationWithBiometrics error:&error]) {
+        [self saySorryFaceID:error];
+        return;
+    }
+    [context evaluatePolicy:LAPolicyDeviceOwnerAuthenticationWithBiometrics
+            localizedReason:@"Demo Face ID trên island, không mở khoá hay lưu gì."
+                      reply:^(BOOL success, NSError *failure) {
+        (void)context; // held until done
+        // Not for a scan given up by hand.
+        if (success || failure.code == LAErrorUserCancel || failure.code == LAErrorSystemCancel ||
+            failure.code == LAErrorAppCancel || failure.code == LAErrorUserFallback) {
+            return;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self saySorryFaceID:failure];
+        });
+    }];
+}
+
+- (void)saySorryFaceID:(NSError *)error {
+    UIAlertController *alert = [UIAlertController
+        alertControllerWithTitle:@"Face ID không chạy được"
+                         message:[NSString stringWithFormat:@"%@ (mã %ld)", error.localizedDescription, (long)error.code]
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)openTikTok {
+    [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://www.tiktok.com/@lvc38_"]
+                                     options:@{}
+                           completionHandler:nil];
 }
 
 - (void)rearm {
