@@ -112,17 +112,18 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
   (không nhận được báo đã lưu thì 30 giây sau khi dừng quay).
 - Cỡ giờ và icon giữ nguyên như gốc.
 
-## Bản 4.0: hiệu ứng iPhone 14 cho mọi trạng thái thật
+## Bản 4.1: né island chuẩn theo từng khung hình, không rung khi né
 
 Bỏ hẳn phần dựng lại hoạt ảnh theo video: Island14 để **iOS vẽ chính island của
 nó** cho mọi tác vụ, và thêm hiệu ứng chuyển trạng thái giống iPhone 14 Pro lên
 trên mọi thời điểm đổi trạng thái (công tắc **“Hiệu ứng iPhone 14”**, mặc định bật):
 
-- **Mọi trạng thái đều có hoạt ảnh**: cắm sạc, gạt im lặng / đổ chuông, bật mic
-  hay camera, quay màn hình và lưu video, Siri, Đổ chuông/Không làm phiền, nhạc
-  đang phát và **Live Activity / Now Playing khi vuốt YouTube, Spotify ra khỏi
-  app để đưa vào Dynamic Island**. Mỗi lần xuất hiện, đổi dạng hay đổi nội dung
-  đều mờ → hiện rõ, nảy nhẹ bằng lò xo, kèm rung nhẹ (tắt riêng được bằng
+- **Né chuẩn như iPhone 14**: Island14 đo đúng *thân đen đang vẽ* của island
+  (kể cả phần iOS chuyển ra sau container, độ rộng/cỡ/độ lệch mình chỉnh, và
+  trạng thái mở rộng như sạc/im lặng/nhạc), rồi cho giờ, sóng, Wi-Fi, pin bám
+  theo **từng khung hình** lúc island phồng/thu/tách đôi. Icon trượt né bằng lò
+  xo, hơi co mờ lúc đi và nảy về, không bị đè lên. **Bỏ hoàn toàn rung khi
+  thanh trạng thái bung/né**; rung chỉ còn khi bạn chạm vào island (nếu bật
   “Rung khi chạm”).
 - **Giờ, sóng, Wi-Fi, pin né có lực như iPhone 14**: khi island phồng ra, đồng
   hồ trượt sát mép trái; sóng, Wi-Fi, pin ép khoảng cách rồi trượt sát mép phải,
@@ -138,8 +139,8 @@ trên mọi thời điểm đổi trạng thái (công tắc **“Hiệu ứng i
 
 Chọn gói đúng với jailbreak đang dùng:
 
-- **RootHide**: [com.vetcuongje.island14_4.0_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_4.0_iphoneos-arm64e.deb)
-- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_4.0_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_4.0_iphoneos-arm64.deb)
+- **RootHide**: [com.vetcuongje.island14_4.1_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_4.1_iphoneos-arm64e.deb)
+- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_4.1_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_4.1_iphoneos-arm64.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài (cài đè lên 2.1 được, Sileo tự cài thêm

@@ -821,9 +821,8 @@ static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
         if (statusBar.window != nil && !CGRectIsEmpty(IBIsland)) {
             // Placed by the screen's middle and top, so that a bar being zoomed
             // or slid, as apps switch or into Control Center, is not misjudged.
-            CGFloat middle = screen / 2;
-            CGFloat minX = MAX(CGRectGetMinX(IBIsland), middle - IBWidestHalf);
-            CGFloat maxX = MIN(CGRectGetMaxX(IBIsland), middle + IBWidestHalf);
+            CGFloat minX = MAX(CGRectGetMinX(IBIsland), 0);
+            CGFloat maxX = MIN(CGRectGetMaxX(IBIsland), screen);
             if (maxX > minX) {
                 island = CGRectMake(minX - origin, CGRectGetMinY(IBIsland), maxX - minX, CGRectGetHeight(IBIsland));
             }
@@ -860,6 +859,55 @@ static void IBSpreadSoon(UIView *statusBar, BOOL animated) {
 }
 
 // Puts every bar the way the island now is.
+// While iOS springs the island open, closed or split, follow its drawn shape
+// every frame so the clock, signal, Wi-Fi and battery never lag behind it and
+// get covered. Called from the container hooks and left running briefly after
+// the last change.
+static void IBFollowStep(CADisplayLink *link);
+static CGRect IBIslandPlace(BOOL *split, CGFloat *widest);
+static CADisplayLink *IBDodgeLink;
+static CFTimeInterval IBFollowingUntil = 0;
+
+@interface IBDodgeFollower : NSObject
+- (void)step:(CADisplayLink *)link;
+@end
+
+@implementation IBDodgeFollower
+- (void)step:(CADisplayLink *)link {
+    IBFollowStep(link);
+}
+@end
+
+static void IBFollowStep(CADisplayLink *link) {
+    if (CACurrentMediaTime() > IBFollowingUntil) {
+        [link invalidate];
+        IBDodgeLink = nil;
+        return;
+    }
+    BOOL split = NO;
+    IBIsland = IBIslandPlace(&split, NULL);
+    IBSplit = split;
+    for (UIView *bar in IBStatusBars.allObjects) {
+        if (IBMayAnimate(bar)) {
+            IBSpread(bar, YES, IBFollowing);
+        }
+    }
+}
+
+static void IBFollowDodge(void) {
+    if (IBOff || IBNewFeaturesOff() || !IBSettingBool(kIBStateAnim)) {
+        return;
+    }
+    IBFollowingUntil = CACurrentMediaTime() + 0.7;
+    if (IBDodgeLink != nil) {
+        return;
+    }
+    static IBDodgeFollower *follower;
+    follower = follower ?: [[IBDodgeFollower alloc] init];
+    IBDodgeLink = [CADisplayLink displayLinkWithTarget:follower selector:@selector(step:)];
+    [IBDodgeLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
 static void IBArrange(BOOL mayAnimate) {
     IBLevel level = IBCurrent;
     BOOL split = IBSplit, pressed = IBPressed, pulled = IBPullX != 0 || IBPullY != 0;
@@ -884,7 +932,7 @@ static void IBArrange(BOOL mayAnimate) {
 
 // As the island is pressed the items pop, bigger for a moment and nudged out,
 // then settle back.
-static void IBPop(UIView *statusBar, BOOL gentle) {
+static void IBPop(UIView *statusBar) {
     UIView *content = ((_UIStatusBar *)statusBar).foregroundView;
     CGFloat width = CGRectGetWidth(statusBar.bounds);
     if (content == nil || width >= 500 || IBIsHidden(content) || IBIsExpandedBar(statusBar)) {
@@ -895,10 +943,9 @@ static void IBPop(UIView *statusBar, BOOL gentle) {
     CAMediaTimingFunction *easeOut = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
     CAMediaTimingFunction *easeBoth = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
     for (UIView *icon in icons) {
-        CGFloat scale = gentle ? 1.08 : IBPopScale;
         CAKeyframeAnimation *pop = [CAKeyframeAnimation animationWithKeyPath:@"transform"];
         pop.values = @[[NSValue valueWithCATransform3D:CATransform3DIdentity],
-                       [NSValue valueWithCATransform3D:CATransform3DMakeScale(scale, scale, 1)],
+                       [NSValue valueWithCATransform3D:CATransform3DMakeScale(IBPopScale, IBPopScale, 1)],
                        [NSValue valueWithCATransform3D:CATransform3DMakeScale(0.97, 0.97, 1)],
                        [NSValue valueWithCATransform3D:CATransform3DIdentity]];
         pop.keyTimes = @[@0, @0.3, @0.65, @1];
@@ -906,8 +953,7 @@ static void IBPop(UIView *statusBar, BOOL gentle) {
         pop.duration = IBMotionDuration;
         pop.additive = YES; // on top of the item's own transform
         [icon.layer addAnimation:pop forKey:IBPopAnimation];
-        CGFloat kick = gentle ? 1.5 : IBPopKick;
-        CGFloat away = CGRectGetMidX(IBFrameIn(icon, statusBar)) < width / 2 ? -kick : kick;
+        CGFloat away = CGRectGetMidX(IBFrameIn(icon, statusBar)) < width / 2 ? -IBPopKick : IBPopKick;
         IBPulse(icon.layer, IBPopKickAnimation, @"position.x", @[@0, @(away), @0], YES);
     }
 }
@@ -1204,21 +1250,36 @@ static IBLevel IBContainerLevel(UIView *container) {
     return size.width >= IBBareWidth + 20 ? IBLevelCompact : IBLevelIdle;
 }
 
-// Where the closed island is on screen, with every part of it, such as the
-// circle that splits off for a second activity, which *split tells of; and, if
-// asked, how wide its widest part is.
+// Our width/scale/offset transform, applied to the island's rect on screen.
+static CGRect IBScalePlace(CGRect rect) {
+    CGFloat scale = IBIslandScale();
+    CGPoint shift = IBIslandShift();
+    if (IBOff || IBLandscape || (scale == 1 && shift.x == 0 && shift.y == 0)) {
+        return rect;
+    }
+    CGFloat w = CGRectGetWidth(rect) * scale, h = CGRectGetHeight(rect) * scale;
+    return CGRectMake(CGRectGetMidX(rect) - w / 2 + shift.x, CGRectGetMinY(rect) + shift.y, w, h);
+}
+
+// Where the island is really drawn on screen, with every part of it (including
+// the circle splitting off and wide states such as charging, silent or music),
+// and *split tells of two side by side parts. iOS moves the black fill into
+// views behind the container, so container.bounds is not the shape you see:
+// IBIslandBodyRect finds the black body itself, and IBScalePlace adds our own
+// size and position settings to it.
 static CGRect IBIslandPlace(BOOL *split, CGFloat *widest) {
     CGRect place = CGRectNull;
     NSMutableArray<NSValue *> *parts = [NSMutableArray array];
     *split = NO;
     for (UIView *container in IBContainers.allObjects) {
         CGSize size = container.bounds.size;
-        if (container.window == nil || size.width < 20 || size.height < 20 || size.height > IBClosedMaxHeight ||
-            IBIsOpenSize(size) || !IBIsShown(container)) {
+        if (container.window == nil || size.width < 20 || size.height < 20 ||
+            size.height > IBMaxHeight || !IBIsShown(container)) {
             continue;
         }
         id<UICoordinateSpace> screen = container.window.screen.coordinateSpace;
-        CGRect part = [container convertRect:container.bounds toCoordinateSpace:screen];
+        CGRect part = IBScalePlace([container convertRect:IBIslandBodyRect(container)
+                                          toCoordinateSpace:screen]);
         for (NSValue *other in parts) {
             // Side by side, not one over the other as while they morph.
             CGRect there = other.CGRectValue;
@@ -1232,7 +1293,7 @@ static CGRect IBIslandPlace(BOOL *split, CGFloat *widest) {
             *widest = MAX(*widest, CGRectGetWidth(part));
         }
     }
-    return CGRectIsNull(place) || CGRectGetWidth(place) > IBClosedMaxWidth ? CGRectZero : place;
+    return CGRectIsNull(place) ? CGRectZero : place;
 }
 
 NSArray<UIView *> *IBIslandContainers(void) {
@@ -1671,9 +1732,8 @@ static NSString *IBLastState = nil;
 
 // Every real iOS island state goes here: charging, silent, mic, screen
 // recording saved, Siri, and now playing / Live Activities (YouTube, Spotify)
-// when an app is swiped away into the island. Focus blur, a soft spring pop,
-// status icon dodge and a light haptic make every state animate the same way,
-// as on the iPhone 14 Pro.
+// when an app is swiped away into the island. Content comes into focus and the
+// status icons follow the island's real shape, with no vibration on dodge.
 void IBStateChanged(UIView *container, NSString *reason) {
     if (IBNewFeaturesOff() || !IBSettingBool(kIBStateAnim)) {
         return;
@@ -1693,16 +1753,7 @@ void IBStateChanged(UIView *container, NSString *reason) {
         IBFocusContent(container, YES);
     }
     IBUpdateIslandSoon();
-    if (IBSettingBool(kIBHaptic)) {
-        static UIImpactFeedbackGenerator *haptic;
-        haptic = haptic ?: [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
-        [haptic impactOccurred];
-    }
-    for (UIView *bar in IBStatusBars.allObjects) {
-        if (IBMayAnimate(bar)) {
-            IBPop(bar, YES);
-        }
-    }
+    IBFollowDodge();
 }
 
 // As the island takes another shape, or other content, what it shows comes into
@@ -1791,6 +1842,7 @@ static void IBSawContainer(UIView *container) {
         IBFocusContent(container, NO);
     }
     IBUpdateIslandSoon();
+    IBFollowDodge();
     IBLookAgainSoon();
 }
 
@@ -1807,6 +1859,7 @@ static void IBContainerLayout(UIView *self, SEL _cmd) {
 static void IBContainerSetBounds(UIView *self, SEL _cmd, CGRect bounds) {
     IBOriginalContainerSetBounds(self, _cmd, bounds);
     IBSawContainer(self);
+    IBFollowDodge();
     IBStateChanged(self, @"đổi dạng island");
 }
 
@@ -2084,7 +2137,7 @@ __attribute__((constructor)) static void IBInitialize(void) {
         notify_register_dispatch(IBPopNotification, &popToken, dispatch_get_main_queue(), ^(int token) {
             for (UIView *bar in IBStatusBars.allObjects) {
                 if (IBMayAnimate(bar)) {
-                    IBPop(bar, NO);
+                    IBPop(bar);
                 }
             }
         });

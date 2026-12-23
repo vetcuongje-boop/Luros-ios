@@ -750,8 +750,9 @@ static void IBAskDemo(IBDemo demo) {
 
     [list addObject:[self group:@"Hiệu ứng"
                          footer:@"“Hiệu ứng iPhone 14”: mọi trạng thái thật (sạc, im lặng, mic, quay màn hình, "
-                                @"nhạc YouTube/Spotify, Live Activity) đều mờ rồi hiện rõ, nảy nhẹ bằng lò xo và icon né "
-                                @"ra có lực. “Hiệu ứng mờ” bật làm mờ nội dung và icon khi bị che."]];
+                                @"nhạc YouTube/Spotify, Live Activity) đều mờ rồi hiện rõ; giờ, sóng, Wi-Fi, pin bám "
+                                @"sát hình island đang vẽ từng khung hình để né mà không bị đè, **không rung** khi né. "
+                                @"“Hiệu ứng mờ” bật làm mờ nội dung và icon khi bị che."]];
     [list addObject:[self toggle:@"Chạm thì phồng ra" key:kIBBounce icon:@"hand.tap.fill" color:UIColor.systemBlueColor]];
     [list addObject:[self toggle:@"Rung khi chạm" key:kIBHaptic icon:@"iphone.radiowaves.left.and.right"
                            color:UIColor.systemPinkColor]];
