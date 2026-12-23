@@ -1675,7 +1675,7 @@ static NSString *IBLastState = nil;
 // status icon dodge and a light haptic make every state animate the same way,
 // as on the iPhone 14 Pro.
 void IBStateChanged(UIView *container, NSString *reason) {
-    if (IBOff || IBNewFeaturesOff() || !IBSettingBool(kIBStateAnim)) {
+    if (IBNewFeaturesOff() || !IBSettingBool(kIBStateAnim)) {
         return;
     }
     CFTimeInterval now = CACurrentMediaTime();
