@@ -29,16 +29,19 @@ VisibleIsland (làm cho XS Max, Dopamine roothide hoặc rootless).
   trượt vào.
 - Đang chuyển app hay island đang đổi hình thì icon không chạy theo từng khung
   hình, để không bị giật.
-- Quay màn hình chỉ hiện trên island: đồng hồ không còn viên đỏ (muốn dừng quay thì
-  dùng Trung tâm điều khiển).
+- Quay màn hình chỉ hiện trên island: đồng hồ không còn viên đỏ.
+- Mở island đang quay thì video vẫn quay tiếp, không còn tạm dừng. Đổi lại, island
+  đang mở to sẽ lọt vào video (trông nó có thể vẫn như đang tạm dừng).
+- Video đã lưu xong mà vòng quay còn kẹt trên island thì khoảng 10 giây sau tự gỡ
+  (không nhận được báo đã lưu thì 30 giây sau khi dừng quay).
 - Cỡ giờ và icon giữ nguyên như gốc. Vị trí island vẫn chỉnh trong VisibleIsland.
 
 ## Tải và cài
 
 Chọn gói đúng với jailbreak đang dùng:
 
-- **RootHide**: [com.vetcuongje.island14_1.9.1_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.9.1_iphoneos-arm64e.deb)
-- **Rootless** (Dopamine thường): [com.vetcuongje.island14_1.9.1_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.9.1_iphoneos-arm64.deb)
+- **RootHide**: [com.vetcuongje.island14_1.10_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.10_iphoneos-arm64e.deb)
+- **Rootless** (Dopamine thường): [com.vetcuongje.island14_1.10_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_1.10_iphoneos-arm64.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài và respring. App đang mở thì tắt đi
@@ -49,7 +52,9 @@ ngay trong Sileo.
 
 ## Lưu ý
 
-- Bản 1.9.1 chưa được chạy thử trên máy thật.
+- Bản 1.10 chưa được chạy thử trên máy thật.
+- Hai sửa cho quay màn hình viết theo mã iOS 17.6 và 18.2; với iOS 16 thì chưa xem
+  được mã nên có thể chưa ăn. Vòng vẫn kẹt thì khoá rồi mở máy.
 - Hiện 3 hoạt động cùng lúc như iPhone 18 Pro thì iOS 16–18 không làm được.
 - App nằm trong danh sách đen của RootHide sẽ không có hiệu ứng.
 - Nên tắt "Giảm chuyển động" (Trợ năng) để island bung ra mượt như máy thật.

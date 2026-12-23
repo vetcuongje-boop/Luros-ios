@@ -21,7 +21,8 @@
 //  - While Control Center is up they stay as they were, so that it can morph the
 //    status bar as it does on its own, and its copy of the bar matches theirs.
 //  - Recording the screen shows in the island alone: the status bar's red
-//    pill is gone, as on a real island.
+//    pill is gone, as on a real island. Opening the island no longer pauses
+//    the recording, and the island goes once the video is saved.
 //
 // SpringBoard watches the island and publishes its level, place, press and pull
 // as the state of a Darwin notification. Every app, SpringBoard included,
@@ -1597,6 +1598,75 @@ static void IBWatchIsland(void) {
            (IMP *)&IBOriginalWindowHitTest);
 }
 
+#pragma mark - The recording island, in ReplayKitAngel
+
+// ReplayKitAngel draws the screen recording's island. Opening it pauses the
+// recording, and the island can stay behind after the video is saved.
+@interface RPSessionProxy : NSObject
+- (NSString *)currentSessionID; // nil once the island's activity has ended
+- (void)finish;                 // ends it
+@end
+
+static NSString *IBRecordingSession(void) {
+    RPSessionProxy *proxy = [[objc_getClass("RPSessionProxy") alloc] init];
+    return [proxy currentSessionID];
+}
+
+// Ends a stopped recording's island after a while, unless iOS has ended it
+// by then or a new recording has taken its place.
+static void IBEndRecording(NSString *session, NSTimeInterval delay) {
+    if (session.length == 0) {
+        return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if ([session isEqualToString:IBRecordingSession()]) {
+            os_log(IBLog(), "ending the island left behind by a recording");
+            [(RPSessionProxy *)[[objc_getClass("RPSessionProxy") alloc] init] finish];
+        }
+    });
+}
+
+static void IBHookRecording(void) {
+    Class angel = objc_getClass("RPAngelConnectionManager");
+    if (angel == Nil) {
+        os_log_error(IBLog(), "no RPAngelConnectionManager on this iOS");
+        return;
+    }
+
+    // Keep recording while the island is open, so it goes into the video.
+    static BOOL kept; // a pause was kept from happening
+    SEL pause = NSSelectorFromString(@"pauseCurrentSystemSession");
+    IBHook(angel, pause, imp_implementationWithBlock(^(id manager) {
+        os_log(IBLog(), "kept the recording running");
+        kept = YES;
+    }), NULL);
+    SEL resume = NSSelectorFromString(@"resumeCurrentSystemSession");
+    static IMP originalResume;
+    IBHook(angel, resume, imp_implementationWithBlock(^(id manager) {
+        if (kept) {
+            kept = NO;
+            return;
+        }
+        ((void (*)(id, SEL))originalResume)(manager, resume);
+    }), &originalResume);
+
+    // Saved: the island has nothing left to show.
+    SEL saved = NSSelectorFromString(@"showSavedToPhotosBannerWithPhotosURL:identifier:sessionID:completionHandler:");
+    static IMP originalSaved;
+    IBHook(angel, saved, imp_implementationWithBlock(^(id manager, id url, id identifier, NSString *session, id done) {
+        ((void (*)(id, SEL, id, id, id, id))originalSaved)(manager, saved, url, identifier, session, done);
+        IBEndRecording(session, 10);
+    }), &originalSaved);
+    // In case it is never told the video is saved.
+    SEL stopped = NSSelectorFromString(@"stopRecordingCalled");
+    static IMP originalStopped;
+    IBHook(angel, stopped, imp_implementationWithBlock(^(id manager) {
+        NSString *session = IBRecordingSession();
+        ((void (*)(id, SEL))originalStopped)(manager, stopped);
+        IBEndRecording(session, 30);
+    }), &originalStopped);
+}
+
 #pragma mark - Constructor
 
 __attribute__((constructor)) static void IBInitialize(void) {
@@ -1604,6 +1674,9 @@ __attribute__((constructor)) static void IBInitialize(void) {
         // App extensions have no status bar.
         if ([NSBundle.mainBundle.bundlePath hasSuffix:@".appex"]) {
             return;
+        }
+        if ([NSProcessInfo.processInfo.processName isEqualToString:@"ReplayKitAngel"]) {
+            IBHookRecording();
         }
         Class statusBar = objc_getClass("_UIStatusBar");
         if (statusBar == Nil) {
