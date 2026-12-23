@@ -10,7 +10,7 @@
 #import "CCPower.h"
 
 #define CC_PACKAGE_ID "com.vetcuongje.coreclock"
-#define CC_VERSION "2.2.0"
+#define CC_VERSION "2.3.0"
 #define CC_CHANGED CC_PACKAGE_ID ".changed"
 
 static inline NSDictionary<NSString *, NSNumber *> *CCDefaults(void) {
@@ -21,7 +21,8 @@ static inline NSDictionary<NSString *, NSNumber *> *CCDefaults(void) {
             @"enabled" : @YES,
             @"compact" : @NO,
             @"mode" : @(CCModeNormal),
-            @"saverCPU" : @0.4,   // most power in saver mode, 0.2...0.95
+            @"saverClock" : @1400,  // MHz of the performance cores in saver mode, 600...2400
+            @"saver30" : @YES,      // apps at 30 fps in saver mode
             @"gameFloor" : @1.0,  // least power in game mode, 0.5...1
             @"locked" : @NO,
             @"interval" : @1.0,     // seconds, 0.1...5
@@ -62,10 +63,10 @@ static inline void CCSetPref(NSString *key, id value) {
     notify_post(CC_CHANGED);
 }
 
-/// What the settings ask of Power.m.
+/// What the settings ask of Power.m. Of saver mode, CCGovernor.m finds the percent.
 static inline CCPowerRequest CCWantedPower(void) {
     CCMode mode = (CCMode)CCPref(@"mode").intValue;
-    NSNumber *part = mode == CCModeSaver ? CCPref(@"saverCPU") : mode == CCModeGame ? CCPref(@"gameFloor") : @1;
+    NSNumber *part = mode == CCModeGame ? CCPref(@"gameFloor") : @1;
     return (CCPowerRequest){mode, (int)lround(part.doubleValue * 100)};
 }
 
@@ -85,10 +86,16 @@ static inline NSString *CCPowerText(void) {
     if (status.flags & CCPowerUnsupported) return @"iOS này không hỗ trợ";
     if (!working) return @"Đang chờ iOS…";
     if (status.mode != wanted.mode) return @"Đang áp dụng…";
-    if (wanted.mode == CCModeSaver) return [NSString stringWithFormat:@"CPU tối đa %d%%", wanted.cpu];
+    if (wanted.mode == CCModeSaver) return [NSString stringWithFormat:@"P tối đa %d MHz", CCPref(@"saverClock").intValue];
     if (wanted.mode == CCModeGame) {
         if (status.flags & CCPowerTooHot) return @"Máy nóng, tạm ngưng";
         return [NSString stringWithFormat:@"Giữ CPU từ %d%%", wanted.cpu];
     }
     return @"Sẵn sàng";
+}
+
+/// Where the result of a check is kept: first, steady P, steady E, and P and E
+/// as iOS counts them, in MHz.
+static inline NSString *CCCheckKey(int mode) {
+    return [NSString stringWithFormat:@"check%d", mode];
 }

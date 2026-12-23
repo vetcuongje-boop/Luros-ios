@@ -2,8 +2,8 @@
 
 A floating panel for SpringBoard on arm64e iPhones with iOS 16 and Dopamine
 (roothide): clock and load of every CPU core and of the GPU, chip temperature,
-battery, RAM and network. Its performance mode limits the CPU to save the
-battery, keeps iOS from slowing it down in a game, or forces every core to a
+battery, RAM and network. Its performance mode holds the CPU at a clock and
+apps at 30 fps to save the battery, keeps iOS from slowing it down in a game, or forces every core to a
 high clock.
 
 | | |
@@ -12,6 +12,9 @@ high clock.
 | `Sources/CCLayout.h`, `CCMath.h` | layout and arithmetic, plain C |
 | `Sources/Power.m`, `CCPower.h` | the performance mode, inside `thermalmonitord` |
 | `Sources/CCForce.m`, `CCHeat.m` | force mode, inside SpringBoard; the check for heat |
+| `Sources/CCGovernor.m` | saver mode: measures the clock and moves the limit until it fits |
+| `Sources/CCCheck.m`, `CCTimed.h` | measures the clock with timed loops, to check what iOS says |
+| `Sources/FPS.m` | 30 fps, inside installed apps |
 | `Sources/Preferences.m` | the page in Settings (PreferenceLoader) |
 | `Sources/Module.m` | the Control Center button (CCSupport) |
 | `Sources/CCSettingsTable.m` | the settings both of them show |

@@ -4,6 +4,12 @@
 
 #import "CCLayout.h"
 
+/// The chip, known once any sampler is prepared. 0 before that, but for the
+/// number of performance cores, which every iPhone so far has two of.
+double CCTopClock(CCKind kind);  // MHz
+CCKind CCKindOfCPU(size_t cpu);
+int CCPerformanceCores(void);
+
 /// Everything here runs on one serial queue.
 @interface CCSampler : NSObject
 - (void)prepare;

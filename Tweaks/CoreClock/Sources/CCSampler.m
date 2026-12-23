@@ -15,13 +15,14 @@
 
 #import <dlfcn.h>
 #import <mach/mach.h>
-#import <mach/mach_time.h>
 #import <pthread.h>
+#import <stdatomic.h>
 #import <sys/sysctl.h>
 
 #import "CCDevice.h"
 #import "CCIOKit.h"
 #import "CCPrefs.h"
+#import "CCTimed.h"
 
 typedef const struct CCSubscription *CCSubscriptionRef;
 
@@ -151,30 +152,31 @@ static bool LoadReport(void) {
 
 // MARK: - Timed estimate
 
-// Dependent additions retire one per cycle. The best of a few short runs is
-// kept: an interruption can only make one slower.
+// The best of a few short runs is kept: an interruption can only make one
+// slower.
 static double TimedMHz(void) {
-    mach_timebase_info_data_t base;
-    mach_timebase_info(&base);
     double best = -1;
-    for (int run = 0; run < 4; run++) {
-        uint64_t loops = 20000, value = 0;
-        uint64_t start = mach_absolute_time();
-        __asm__ volatile(
-            "1:\n"
-            "add %[v], %[v], #1\n add %[v], %[v], #1\n add %[v], %[v], #1\n add %[v], %[v], #1\n"
-            "add %[v], %[v], #1\n add %[v], %[v], #1\n add %[v], %[v], #1\n add %[v], %[v], #1\n"
-            "add %[v], %[v], #1\n add %[v], %[v], #1\n add %[v], %[v], #1\n add %[v], %[v], #1\n"
-            "add %[v], %[v], #1\n add %[v], %[v], #1\n add %[v], %[v], #1\n add %[v], %[v], #1\n"
-            "subs %[n], %[n], #1\n"
-            "b.ne 1b\n"
-            : [v] "+r"(value), [n] "+r"(loops)
-            :
-            : "cc");
-        double ns = (double)(mach_absolute_time() - start) * base.numer / base.denom;
-        if (ns > 0) best = MAX(best, 20000.0 * 16.0 * 1000.0 / ns);
-    }
+    for (int run = 0; run < 4; run++) best = MAX(best, CCTimedMHz(20000));
     return best;
+}
+
+// MARK: - The chip
+
+static _Atomic(double) TopE, TopP;
+static _Atomic(int) KindOf[CCMaxCores];
+
+double CCTopClock(CCKind kind) {
+    return kind == CCKindP ? TopP : TopE;
+}
+
+CCKind CCKindOfCPU(size_t cpu) {
+    return cpu < CCMaxCores ? (CCKind)KindOf[cpu] : CCKindNone;
+}
+
+int CCPerformanceCores(void) {
+    int count = 0;
+    for (int i = 0; i < CCMaxCores; i++) count += KindOf[i] == CCKindP;
+    return count ?: 2;
 }
 
 // MARK: - Sampler
@@ -216,6 +218,9 @@ typedef NS_ENUM(NSInteger, CCOrigin) { CCOriginCore, CCOriginCluster, CCOriginTi
         _tableP = [self tableIn:tables keys:@[ @"voltage-states5-sram", @"voltage-states5" ]];
         _tableGPU = [self tableIn:tables keys:@[ @"voltage-states9", @"voltage-states9-sram" ]];
     }
+    TopE = _tableE.count > 0 ? _tableE.mhz[_tableE.count - 1] : 0;
+    TopP = _tableP.count > 0 ? _tableP.mhz[_tableP.count - 1] : 0;
+    for (NSUInteger i = 0; i < _kinds.count && i < CCMaxCores; i++) KindOf[i] = _kinds[i].intValue;
     if (_hasReport) {
         _coreSource = [[CCSource alloc] initWithGroup:@"CPU Stats" subGroup:@"CPU Core Performance States"];
         _clusterSource = [[CCSource alloc] initWithGroup:@"CPU Stats" subGroup:@"CPU Complex Performance States"];

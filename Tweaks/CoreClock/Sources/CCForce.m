@@ -1,37 +1,77 @@
 // SPDX-License-Identifier: MIT
 //
 // iOS has no call that sets a clock: the kernel raises it for a core that has
-// work. So this gives every core work, one empty loop each, at a priority below
-// that of apps: the scheduler takes the core away from it as soon as a game
-// wants to run there.
+// work. So this gives every core work: one loop of additions each, at a low
+// priority, so that apps come first.
+//
+// Which cores a thread gets, and how fast they run, follows from its quality of
+// service. "Utility" work stays on the efficiency cores. For the performance
+// cores there are two ways, and the first that brings them up is kept: the one
+// that gets least in the way of a game is tried first.
 #import "CCForce.h"
 
 #import <Foundation/Foundation.h>
 #import <pthread.h>
 #import <stdatomic.h>
+#import <unistd.h>
 
 #import "CCHeat.h"
 #import "CCPower.h"
+#import "CCSampler.h"
+#import "CCTimed.h"
 
 static _Atomic(unsigned) Run;  // the loops of any other run end
+static _Atomic(int) Way;       // 0: not known yet
 
-static void Loop(unsigned run) {
+int CCForceWay(void) {
+    return atomic_load(&Way);
+}
+
+static void TakeWay(int way) {
+    if (way == 1) pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, QOS_MIN_RELATIVE_PRIORITY);
+    else pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, QOS_MIN_RELATIVE_PRIORITY);
+}
+
+static void EfficiencyLoop(unsigned run) {
+    pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
+    while (atomic_load_explicit(&Run, memory_order_relaxed) == run) CCTimedMHz(10000);
+}
+
+static void PerformanceLoop(unsigned run) {
+    double topE = CCTopClock(CCKindE), fast = topE > 0 ? topE * 1.15 : 1800;
+    int way = atomic_load(&Way) ?: 1;
+    TakeWay(way);
+    unsigned tries = 0, good = 0;
+    uint64_t began = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+    double best = 0;
     while (atomic_load_explicit(&Run, memory_order_relaxed) == run) {
-        unsigned long count = 1000000;  // under a millisecond
-        // One instruction after the other: high clock, little else at work.
-        __asm__ volatile("1: subs %0, %0, #1\n b.ne 1b" : "+r"(count) : : "cc");
+        double mhz = CCTimedMHz(10000);  // a tenth of a millisecond
+        int chosen = atomic_load(&Way);
+        if (chosen == 0) {
+            // Only a performance core at a high clock is this fast.
+            tries++;
+            good += mhz > fast;
+            if (clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - began < NSEC_PER_SEC) continue;
+            chosen = good * 2 > tries ? 1 : 2;
+            atomic_store(&Way, chosen);
+        }
+        if (chosen != way) TakeWay(way = chosen);
+        // Much slower than just before: something else wants this core, and
+        // keeps the clock up by itself.
+        best = MAX(mhz, best * 0.999);
+        if (mhz < best / 2) usleep(5000);
     }
 }
 
 static void Start(void) {
     unsigned run = atomic_fetch_add(&Run, 1) + 1;
-    NSUInteger cores = NSProcessInfo.processInfo.activeProcessorCount;
-    for (NSUInteger i = 0; i < cores; i++) {
+    int cores = (int)NSProcessInfo.processInfo.activeProcessorCount, performance = MIN(CCPerformanceCores(), cores);
+    for (int i = 0; i < cores; i++) {
         NSThread *thread = [[NSThread alloc] initWithBlock:^{
-            Loop(run);
+            if (i < performance) PerformanceLoop(run);
+            else EfficiencyLoop(run);
         }];
         thread.name = @"CoreClock force";
-        thread.qualityOfService = NSQualityOfServiceUtility;
         [thread start];
     }
 }
@@ -46,7 +86,7 @@ void CCForceCores(bool on) {
         // Above the loops, or it could not stop them.
         queue = dispatch_queue_create("com.vetcuongje.coreclock.force",
                                       dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,
-                                                                              QOS_CLASS_USER_INITIATED, 0));
+                                                                              QOS_CLASS_USER_INTERACTIVE, 0));
     }
     if (!on) {
         dispatch_source_cancel(timer);

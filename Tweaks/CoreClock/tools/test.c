@@ -71,6 +71,25 @@ static void Power(void) {
         assert(l.ceiling == 101 && l.floor == 0);
     }
 
+    // A chip whose clock follows its power, held at every clock there is to
+    // choose, with a heavy and a light task: it settles there and stays.
+    for (double clock = 1000; clock <= 2400; clock += 100) {
+        for (double need = 60; need <= 200; need += 70) {  // percent for the full clock
+            int percent = CCFirstPercent(clock, 2496);
+            double mhz = 0;
+            for (int i = 0; i < 60; i++) {
+                mhz = 2496 * fmin(1, pow(percent / need, 1 / 2.5));
+                if (i > 40) assert(fabs(mhz - clock) < clock * 0.05 || (percent == 100 && mhz < clock) || percent == 10);
+                percent = CCNextPercent(percent, mhz, 1, clock);
+            }
+        }
+    }
+    assert(CCNextPercent(40, 0, 0, 1400) == 40 && CCNextPercent(40, 700, 0.2, 1400) == 40);
+    assert(CCNextPercent(40, 1500, 0.2, 1400) < 40 && CCNextPercent(10, 2400, 1, 600) == 10);
+    unsigned bins[5] = {1, 0, 5, 3, 0}, none[5] = {0};
+    NEAR(CCMedianBin(bins, 5), 2.5);
+    NEAR(CCMedianBin(none, 5), -1);
+
     assert(!CCTooHot(false, 44.9, 20) && CCTooHot(false, 45, 0) && CCTooHot(false, 30, 30));
     assert(CCTooHot(true, 43, 0) && CCTooHot(true, 30, 20) && !CCTooHot(true, 41.9, 10));
     // One of the two not known: the other decides. Neither: too hot.
@@ -114,7 +133,7 @@ int main(void) {
     m.tileCount = 7;
     Print("full", &m);
     memmove(m.tiles + 1, m.tiles, 7 * sizeof(CCTile));
-    m.tiles[0] = (CCTile){"leaf.fill", 0x4ADE80FF, "Tiết kiệm pin", "CPU tối đa 40%", true};
+    m.tiles[0] = (CCTile){"leaf.fill", 0x4ADE80FF, "Tiết kiệm pin", "P tối đa 1400 MHz", true};
     m.tileCount = 5;
     Print("saver", &m);
     memmove(m.tiles, m.tiles + 1, 7 * sizeof(CCTile));

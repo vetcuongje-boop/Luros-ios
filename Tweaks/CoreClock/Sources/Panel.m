@@ -12,7 +12,9 @@
 #import <notify.h>
 #import <os/log.h>
 
+#import "CCCheck.h"
 #import "CCForce.h"
+#import "CCGovernor.h"
 #import "CCPrefs.h"
 #import "CCSampler.h"
 
@@ -165,7 +167,9 @@ static void NoticeScene(CCScene *scene, const char *text) {
     NSUserDefaults *_defaults;
     CGPoint _origin;  // where it was put; the window is kept on screen
     CGPoint _grab;
-    bool _enabled, _locked, _blanked, _dragging, _force;
+    bool _enabled, _locked, _blanked, _dragging;
+    CCPowerRequest _power;
+    double _saverClock;
     double _interval;
 
     // On the main queue; the timer is running when it is not nil.
@@ -226,6 +230,10 @@ static void NoticeScene(CCScene *scene, const char *text) {
         (void)changed;
         [self readSettings];
     });
+    notify_register_dispatch(CC_CHECK_START, &token, dispatch_get_main_queue(), ^(int asked) {
+        (void)asked;
+        CCRunCheck(CCPref(@"mode").intValue);
+    });
     [self watchScreen];
 }
 
@@ -255,8 +263,9 @@ static double Limited(NSNumber *value, double low, double high) {
     CFPreferencesAppSynchronize(CFSTR(CC_PACKAGE_ID));
     NSMutableDictionary<NSString *, NSNumber *> *options = [NSMutableDictionary dictionary];
     for (NSString *key in CCDefaults()) options[key] = CCPref(key);
-    CCSetPowerState(CC_POWER_REQUEST, CCPackRequest(CCWantedPower()));
-    _force = options[@"mode"].intValue == CCModeForce;
+    _power = CCWantedPower();
+    _saverClock = Limited(options[@"saverClock"], 300, 6000);
+    CCSetPowerState(CC_FPS, _power.mode == CCModeSaver && options[@"saver30"].boolValue ? 30 : 0);
     _enabled = options[@"enabled"].boolValue;
     _locked = options[@"locked"].boolValue;
     _interval = Limited(options[@"interval"], 0.1, 5);
@@ -334,7 +343,8 @@ static double Limited(NSNumber *value, double low, double high) {
 }
 
 - (void)update {
-    CCForceCores(_force && !_blanked);
+    CCForceCores(_power.mode == CCModeForce && !_blanked);
+    CCGovern(_power, _saverClock, !_blanked);
     if (_window.hidden == _enabled) _window.hidden = !_enabled;
     [self place];
     bool running = _enabled && !_blanked;
@@ -423,7 +433,15 @@ static double Limited(NSNumber *value, double low, double high) {
         if (self->_notice != nil) return;
         self->_notice = @"Đang đọc…";
         [self redraw];
-        NSString *report = [self->_sampler report];
+        NSMutableString *report = [[self->_sampler report] mutableCopy];
+        [report appendFormat:@"\n[check] first, P, E, P and E by iOS; way %d\n", CCForceWay()];
+        for (int mode = CCModeNormal; mode <= CCModeForce; mode++) {
+            NSArray *result = CFBridgingRelease(
+                CFPreferencesCopyAppValue((__bridge CFStringRef)CCCheckKey(mode), CFSTR(CC_PACKAGE_ID)));
+            if ([result isKindOfClass:NSArray.class]) {
+                [report appendFormat:@"mode %d: %@\n", mode, [result componentsJoinedByString:@" "]];
+            }
+        }
         [report writeToFile:CCReportPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
         self->_notice = @"Đã copy báo cáo";
         [self redraw];

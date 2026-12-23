@@ -18,7 +18,7 @@ typedef struct {
     int cpu;
 } CCPowerRequest;
 
-enum { CCLowestPercent = 20 };  // below this the phone is hardly usable
+enum { CCLowestPercent = 10 };  // below this the phone is hardly usable
 
 typedef enum {
     CCPowerLoaded = 1,       // Power.m runs in thermalmonitord
@@ -81,6 +81,42 @@ static bool CCTooHot(bool already, double battery, int pressure) {
     return (hasBattery && battery >= 45) || pressure >= 30;
 }
 
+// Saver mode holds a clock (CCGovernor.m). The first guess for `clock`: power
+// grows faster than the clock.
+static int CCFirstPercent(double clock, double top) {
+    double part = clock / (top > 0 ? top : 2500);
+    return CCPercent((int)(part * part * 100));
+}
+
+/// The limit for the next half second, from the average clock while running and
+/// the load of the performance cores.
+static int CCNextPercent(int percent, double mhz, double load, double clock) {
+    if (mhz <= 0 || load < 0.05 || clock <= 0) return percent;
+    double ratio = clock / mhz;
+    if (ratio < 0.98) {
+        int lower = (int)(percent * (ratio < 0.6 ? 0.6 : ratio));
+        return CCPercent(lower < percent ? lower : percent - 1);
+    }
+    // Below it with little to do is not the limit's doing: raising that would
+    // only let the next burst run too fast.
+    if (ratio > 1.03 && load > 0.4) {
+        int higher = (int)(percent * (ratio > 1.15 ? 1.15 : ratio));
+        return CCPercent(higher > percent ? higher : percent + 1);
+    }
+    return percent;
+}
+
+/// The middle of the measurements, as a (fractional) bin; -1 without any.
+static double CCMedianBin(const unsigned *counts, int bins) {
+    unsigned long total = 0, seen = 0;
+    for (int i = 0; i < bins; i++) total += counts[i];
+    if (total == 0) return -1;
+    for (int i = 0; i < bins; i++) {
+        if ((seen += counts[i]) * 2 >= total) return i + 0.5;
+    }
+    return -1;
+}
+
 #ifdef __OBJC__
 #import <Foundation/Foundation.h>
 #import <notify.h>
@@ -94,6 +130,12 @@ static bool CCTooHot(bool already, double battery, int pressure) {
 enum { CCForceOff, CCForceOn, CCForceHot };
 // For the report: the targets iOS works with, in mW: package, CPU.
 #define CC_POWER_TARGETS "com.vetcuongje.coreclock.cpu.targets"
+
+// Frames per second for the apps, 0: no limit.
+#define CC_FPS "com.vetcuongje.coreclock.fps"
+// The check of the clocks: a request, and as state the mode it runs for + 1.
+#define CC_CHECK_START "com.vetcuongje.coreclock.check"
+#define CC_CHECK_STATE "com.vetcuongje.coreclock.check.state"
 
 /// notifyd forgets a state once nobody has the name open: every name used here
 /// stays open for good.

@@ -46,8 +46,10 @@ SHARED = ["CCSettingsTable.m"]
 TARGETS = [
     # path in the package, sources, libraries
     ("/Library/MobileSubstrate/DynamicLibraries/CoreClock.dylib",
-     ["Panel.m", "CCSampler.m", "CCDevice.m", "CCIOKit.m", "CCForce.m", "CCHeat.m"], COMMON),
+     ["Panel.m", "CCSampler.m", "CCDevice.m", "CCIOKit.m", "CCForce.m", "CCHeat.m",
+      "CCGovernor.m", "CCCheck.m"], COMMON),
     ("/Library/MobileSubstrate/DynamicLibraries/CoreClockPower.dylib", ["Power.m", "CCIOKit.m", "CCHeat.m"], COMMON),
+    ("/Library/MobileSubstrate/DynamicLibraries/CoreClockFPS.dylib", ["FPS.m"], COMMON),
     ("/Library/PreferenceBundles/CoreClock.bundle/CoreClock",
      ["Preferences.m"] + SHARED, COMMON + [PRIVATE.format("Preferences")]),
     ("/Library/ControlCenter/Bundles/CoreClockModule.bundle/CoreClockModule",
@@ -112,6 +114,7 @@ def exports(library):
                 for name in entry.get("objc-classes", []):
                     found |= {"_OBJC_CLASS_$_" + name, "_OBJC_METACLASS_$_" + name}
                 found |= {"_OBJC_IVAR_$_" + name for name in entry.get("objc-ivars", [])}
+                found |= {"_OBJC_EHTYPE_$_" + name for name in entry.get("objc-eh-types", [])}
     return found
 
 
@@ -175,7 +178,7 @@ def main():
         run(PYTHON, HERE / "tools/sign.py", scratch / "linked", target, name)
         target.chmod(0o755)
 
-    for name in ("CoreClock.plist", "CoreClockPower.plist"):
+    for name in ("CoreClock.plist", "CoreClockPower.plist", "CoreClockFPS.plist"):
         shutil.copy(HERE / name, package / "Library/MobileSubstrate/DynamicLibraries" / name)
     bundle = {
         "CFBundleDevelopmentRegion": "vi",
