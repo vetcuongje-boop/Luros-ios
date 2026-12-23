@@ -37,6 +37,7 @@
 #import "Extras.h"
 #import "Keys.h"
 #import "Recorders.h"
+#import "Showcase.h"
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
