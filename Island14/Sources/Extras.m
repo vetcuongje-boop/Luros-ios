@@ -344,6 +344,9 @@ static UIView *IBIvarView(id object, const char *name) {
     return [value isKindOfClass:UIView.class] ? value : nil;
 }
 
+static void (*IBOriginalKeyLineMode)(UIView *self, SEL _cmd, NSInteger mode);
+static const char IBKeyLineKey; // the line iOS asked for last
+
 static void IBPaint(UIView *container) {
     static const char IBPaintedKey;
     UIColor *color = IBIslandColor();
@@ -356,10 +359,15 @@ static void IBPaint(UIView *container) {
         UIView *gain = IBIvarView(container, "_gainMapView");
         fill.backgroundColor = color ?: UIColor.blackColor;
         fill.alpha = opacity;
-        gain.alpha = color != nil && !fill.hidden ? 0 : opacity;
+        gain.alpha = custom && !fill.hidden ? 0 : opacity;
         objc_setAssociatedObject(container, &IBPaintedKey, @(custom), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    if (IBSettingBool(kIBNoOutline)) {
+    BOOL bare = IBSettingBool(kIBNoOutline);
+    NSNumber *asked = objc_getAssociatedObject(container, &IBKeyLineKey);
+    if (IBOriginalKeyLineMode != NULL && asked != nil) {
+        IBOriginalKeyLineMode(container, sel_registerName("setKeyLineMode:"), bare ? 0 : asked.integerValue);
+    }
+    if (bare) {
         IBIvarView(container, "_darkBkgKeyLineView").alpha = 0;
         IBIvarView(container, "_lightBkgKeyLineView").alpha = 0;
     }
@@ -427,8 +435,8 @@ UIWindowScene *IBIslandScene(void) {
 
 #pragma mark - iOS's methods
 
-static void (*IBOriginalKeyLineMode)(UIView *self, SEL _cmd, NSInteger mode);
 static void IBKeyLineMode(UIView *self, SEL _cmd, NSInteger mode) {
+    objc_setAssociatedObject(self, &IBKeyLineKey, @(mode), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     IBOriginalKeyLineMode(self, _cmd, IBSettingBool(kIBNoOutline) ? 0 : mode);
 }
 

@@ -385,10 +385,10 @@ static CGRect IBBareFrame(void) {
     return CGRectMake(top.x - width / 2, top.y, width, IBStockHeight);
 }
 
+// Open, it is nearly as wide as the screen, so it stays in the middle of it.
 static CGRect IBPanelFrame(CGFloat height) {
-    CGPoint top = IBCenterTop();
     CGFloat width = UIScreen.mainScreen.bounds.size.width - 2 * IBStockTop;
-    return CGRectMake(top.x - width / 2, top.y, width, height);
+    return CGRectMake(IBStockTop, IBCenterTop().y, width, height);
 }
 
 static void IBSpringAnimate(void (^animations)(void), void (^completion)(BOOL)) {
