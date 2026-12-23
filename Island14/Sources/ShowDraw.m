@@ -359,6 +359,11 @@ void IBShowDrawContent(CGContextRef context, CGRect rect, IBShowContent content,
             IBShowSiriIcon(context, CGRectMake(left + 14 * scale, midY - icon / 2, icon, icon));
             break;
         }
+        case IBShowContentMusicCompact: {
+            CGFloat art = 24 * scale;
+            IBShowAlbumArt(CGRectMake(left + 12 * scale, midY - art / 2, art, art), scale);
+            break;
+        }
         case IBShowContentMusic: {
             CGFloat artW = 50 * scale, artH = 56 * scale;
             CGRect art = CGRectMake(left + 18 * scale, midY - artH / 2, artW, artH);

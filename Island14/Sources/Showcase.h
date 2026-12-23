@@ -24,3 +24,9 @@ void IBStartShowcase(void);
 void IBPlayShow(IBShow show);
 BOOL IBShowcaseRunning(void);
 void IBReportShowcase(NSMutableString *report);
+
+// Real iOS events that the recreation can take over (when kIBMirror is on).
+void IBObserveElement(id controller);       // SBSystemApertureContainerView's element
+void IBObserveRinger(BOOL muted);           // ringer / silent switch
+void IBObserveSensor(BOOL visible, BOOL mic); // camera / mic indicator
+void IBObserveSaved(void);                  // screen recording saved to Photos

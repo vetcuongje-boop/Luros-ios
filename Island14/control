@@ -1,11 +1,11 @@
 Package: com.vetcuongje.island14
 Name: Island14
-Version: 3.4
+Version: 3.5
 Architecture: iphoneos-arm64e
 Description: Dynamic Island cho iPhone tai thỏ (iOS 16–18), không cần VisibleIsland.
  Tùy chỉnh trong Cài đặt: độ rộng, kích thước, màu, độ mờ, dời xuống dưới tai thỏ, ẩn, banner, viền cầu vồng.
  Chạm vào island rung và phồng ra; icon thanh trạng thái né theo island; nội dung hiện từ mờ sang rõ; chấm mic có viền trắng; hết vệt đen nhoè; sửa island khi ghi màn hình và hoạt ảnh Face ID.
- Bản 3.4 tái hiện từng hoạt ảnh trong video mẫu: đổ chuông / im lặng, không làm phiền, ghi âm, đã lưu quay màn hình, trợ lý giọng nói "Listening...", nhạc đang phát, dịch trực tiếp — đúng biểu tượng, màu sắc, chuyển động phồng/thu, mờ rõ và chấm tách đôi.
+ Bản 3.5 tái hiện từng hoạt ảnh trong video mẫu: đổ chuông / im lặng, không làm phiền, ghi âm, đã lưu quay màn hình, trợ lý giọng nói "Listening...", nhạc đang phát, dịch trực tiếp — đúng biểu tượng, màu sắc, chuyển động phồng/thu, mờ rõ và chấm tách đôi.
  Gỡ gói là trả lại như cũ.
 Maintainer: vetcuongje <vetcuongje@gmail.com>
 Author: vetcuongje

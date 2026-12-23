@@ -1720,6 +1720,9 @@ static void IBSetElement(UIView *self, SEL _cmd, id controller) {
     if (controller != nil && controller != before) {
         IBFocusContent(self, YES);
     }
+    if (controller != before) {
+        IBObserveElement(controller);
+    }
 }
 
 #pragma mark Following the containers
@@ -1918,6 +1921,7 @@ static void IBHookRecording(void) {
     IBHook(angel, saved, imp_implementationWithBlock(^(id manager, id url, id identifier, NSString *session, id done) {
         ((void (*)(id, SEL, id, id, id, id))originalSaved)(manager, saved, url, identifier, session, done);
         IBEndRecording(session, 10);
+        IBObserveSaved();
     }), &originalSaved);
     // In case it is never told the video is saved, however it was stopped.
     SEL stop = NSSelectorFromString(@"stopCurrentSession");

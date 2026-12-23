@@ -62,6 +62,7 @@ static NSString *const kIBBannerX = @"bannerX";             // and by these
 static NSString *const kIBBannerY = @"bannerY";             // further
 static NSString *const kIBIdleDot = @"idleDot";             // red camera dot in the bare island
 static NSString *const kIBShowHaptic = @"showHaptic";       // buzz as a video scene changes shape
+static NSString *const kIBMirror = @"mirror";               // play the recreated scenes on real iOS events
 
 static inline NSDictionary<NSString *, id> *IBDefaults(void) {
     return @{
@@ -70,7 +71,7 @@ static inline NSDictionary<NSString *, id> *IBDefaults(void) {
         kIBOffsetY : @0, kIBBounce : @YES, kIBHaptic : @YES, kIBIcons : @YES, kIBRainbow : @YES,
         kIBRingIdle : @NO, kIBRingStyle : @"rainbow", kIBRingColor : @"#00E5FF", kIBBlur : @YES,
         kIBBanner : @NO, kIBBannerX : @0, kIBBannerY : @0,
-        kIBIdleDot : @NO, kIBShowHaptic : @YES,
+        kIBIdleDot : @NO, kIBShowHaptic : @YES, kIBMirror : @YES,
     };
 }
 

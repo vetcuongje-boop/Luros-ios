@@ -851,6 +851,8 @@ static void IBAskDemo(IBDemo demo) {
                             icon:IBRowIcon(@"music.note", UIColor.systemPurpleColor)]];
     [list addObject:[self button:@"Dịch trực tiếp" action:@selector(showTranslate)
                             icon:IBRowIcon(@"text.bubble.fill", UIColor.systemTealColor)]];
+    [list addObject:[self toggle:@"Áp vào sự kiện thật" key:kIBMirror icon:@"bolt.circle.fill"
+                           color:UIColor.systemOrangeColor]];
     [list addObject:[self toggle:@"Chấm đỏ khi island trống" key:kIBIdleDot icon:@"circle.fill"
                            color:UIColor.systemRedColor]];
     [list addObject:[self toggle:@"Rung khi đổi hoạt ảnh" key:kIBShowHaptic

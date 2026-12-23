@@ -5,6 +5,7 @@
 // this only shows it again where the notch does not cover it.
 #import "Extras.h"
 #import "Keys.h"
+#import "Showcase.h"
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -148,6 +149,7 @@ static uintptr_t IBIndicatorVisible(id self, SEL _cmd, BOOL visible) {
     IBSensorActive = visible;
     IBSensorNews += visible;
     IBUpdateDot();
+    IBObserveSensor(visible, IBSensorMic);
     IBCheckHidden();
     return result;
 }

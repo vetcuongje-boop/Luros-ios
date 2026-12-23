@@ -6,6 +6,7 @@
 // used only where they are there as expected; where one is not, the first demo
 // runs instead. Face ID's is Settings' own scan (Prefs.m).
 #import "Extras.h"
+#import "Showcase.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -31,9 +32,31 @@ static void IBRingerSetup(id self, SEL _cmd, BOOL muted) {
     IBOriginalRingerSetup(self, _cmd, muted);
 }
 
+static BOOL IBInRingerDemo = NO; // don't mirror our own Settings demo back to us
+
+static void (*IBOriginalRingerHUD)(id self, SEL _cmd, BOOL muted);
+static void IBRingerHUD(id self, SEL _cmd, BOOL muted) {
+    if (!IBInRingerDemo) {
+        IBObserveRinger(muted);
+    }
+    IBOriginalRingerHUD(self, _cmd, muted);
+}
+
+static void (*IBOriginalRingerSwitch)(id self, SEL _cmd, long long state);
+static void IBRingerSwitch(id self, SEL _cmd, long long state) {
+    if (!IBInRingerDemo) {
+        IBObserveRinger(state != 0);
+    }
+    IBOriginalRingerSwitch(self, _cmd, state);
+}
+
 void IBHookDemo(void) {
     IBTryHook("SBRingerControl", "completeSetupWithRingerMuted:", "v:B", (IMP)IBRingerSetup,
               (IMP *)&IBOriginalRingerSetup);
+    IBTryHook("SBRingerControl", "activateRingerHUDForMuteChange:", "v:B", (IMP)IBRingerHUD,
+              (IMP *)&IBOriginalRingerHUD);
+    IBTryHook("SBRingerControl", "activateRingerHUDFromMuteSwitch:", "v:q", (IMP)IBRingerSwitch,
+              (IMP *)&IBOriginalRingerSwitch);
 }
 
 static void IBDismiss(void) {
@@ -95,17 +118,21 @@ static BOOL IBShowSilent(void) {
         } @catch (NSException *exception) {
         }
     }
+    IBInRingerDemo = YES;
     SEL change = NSSelectorFromString(@"activateRingerHUDForMuteChange:");
+    BOOL shown = NO;
     if (IBMethodFits(object_getClass(ringer), change, "v:B")) { // iOS 17 and 18
         ((void (*)(id, SEL, BOOL))objc_msgSend)(ringer, change, YES);
-        return YES;
+        shown = YES;
+    } else {
+        SEL flip = NSSelectorFromString(@"activateRingerHUDFromMuteSwitch:");
+        if (IBMethodFits(object_getClass(ringer), flip, "v:q")) { // iOS 16
+            ((void (*)(id, SEL, int))objc_msgSend)(ringer, flip, 0);
+            shown = YES;
+        }
     }
-    SEL flip = NSSelectorFromString(@"activateRingerHUDFromMuteSwitch:");
-    if (IBMethodFits(object_getClass(ringer), flip, "v:q")) { // iOS 16
-        ((void (*)(id, SEL, int))objc_msgSend)(ringer, flip, 0);
-        return YES;
-    }
-    return NO;
+    IBInRingerDemo = NO;
+    return shown;
 }
 
 void IBShowDemo(IBDemo demo) {

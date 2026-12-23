@@ -20,6 +20,7 @@ typedef NS_ENUM(NSInteger, IBShowContent) {
     IBShowContentSiri,              // wide: blue swirl, "Listening...", bars, X
     IBShowContentSiriCompact,       // compact: blue swirl
     IBShowContentMusic,             // wide: album art, "bye", "Atiare"
+    IBShowContentMusicCompact,      // compact: small album art
     IBShowContentTranslateListening,// "English Listening" / "Vietnamese Đang nghe"
     IBShowContentTranslateSwapped,  // "Vietnamese Listening" / "English Đang nghe"
     IBShowContentTranslateText,     // translated text + play/pause

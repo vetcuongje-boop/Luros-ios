@@ -100,11 +100,18 @@ static const CFTimeInterval IBShowSiriDuration = 8.6;
 static const IBShowBeat IBShowMusicBeats[] = {
     IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
     IB_BEAT(0.55, 0.45, IBShapeWide, IBShowContentMusic, IBShowCompanionNone, NO, NO, IBShowLevelOpen),
-    IB_BEAT(4.10, 0.24, IBShapeWide, IBShowContentNone, IBShowCompanionNone, NO, NO, IBShowLevelOpen),
-    IB_BEAT(4.50, 0.38, IBShapePill, IBShowContentIdleDot, IBShowCompanionRed, NO, NO, IBShowLevelCompact),
-    IB_BEAT(5.30, 0.30, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
+    IB_BEAT(2.70, 0.38, IBShapePill, IBShowContentMusicCompact, IBShowCompanionRed, NO, NO, IBShowLevelCompact),
+    IB_BEAT(4.50, 0.24, IBShapePill, IBShowContentNone, IBShowCompanionNone, NO, NO, IBShowLevelCompact),
+    IB_BEAT(4.90, 0.35, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
 };
-static const CFTimeInterval IBShowMusicDuration = 5.8;
+static const CFTimeInterval IBShowMusicDuration = 5.6;
+
+// Short collapse played when a real iOS activity ends while we were holding it.
+static const IBShowBeat IBShowCollapseBeats[] = {
+    IB_BEAT(0.00, 0.00, IBShapeCompact, IBShowContentNone, IBShowCompanionNone, NO, NO, IBShowLevelCompact),
+    IB_BEAT(0.02, 0.36, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
+};
+static const CFTimeInterval IBShowCollapseDuration = 0.42;
 
 static const IBShowBeat IBShowTranslateBeats[] = {
     IB_BEAT(0.00, 0.00, IBShapeIdle, IBShowContentIdleDot, IBShowCompanionNone, NO, NO, IBShowLevelIdle),
@@ -139,6 +146,8 @@ static IBShowScript IBShowScriptFor(IBShow show) {
             return (IBShowScript){IBShowMusicBeats, sizeof(IBShowMusicBeats) / sizeof(IBShowBeat), IBShowMusicDuration};
         case IBShowTranslate:
             return (IBShowScript){IBShowTranslateBeats, sizeof(IBShowTranslateBeats) / sizeof(IBShowBeat), IBShowTranslateDuration};
+        case (IBShow)99:
+            return (IBShowScript){IBShowCollapseBeats, sizeof(IBShowCollapseBeats) / sizeof(IBShowBeat), IBShowCollapseDuration};
         default:
             return (IBShowScript){IBShowRingBeats, sizeof(IBShowRingBeats) / sizeof(IBShowBeat), IBShowRingDuration};
     }
@@ -235,6 +244,10 @@ static CFTimeInterval IBSceneBegan = 0;
 static uint64_t IBPublishedState = UINT64_MAX;
 static IBShowShape IBLastShape = IBShapeIdle;
 static NSString *IBLastScene = nil;
+static BOOL IBHolding = NO;          // keep the active state until iOS clears the event
+static IBShow IBLastPlayed = 0;
+static CFTimeInterval IBLastPlayedAt = 0;
+static NSString *IBLastEvent = nil;
 
 static void IBSetBlur(UIView *view, CGFloat radius) {
     CALayer *layer = view.layer;
@@ -352,6 +365,7 @@ static void IBStopShow(BOOL restore) {
     [IBTicker invalidate];
     IBTicker = nil;
     IBVisible = NO;
+    IBHolding = NO;
     IBPublishedState = UINT64_MAX;
     IBWindow.hidden = YES;
     IBSetBlur(IBContentA, 0);
@@ -369,7 +383,9 @@ static void IBStep(CADisplayLink *link) {
     if (!IBVisible) {
         return;
     }
-    CFTimeInterval elapsed = CACurrentMediaTime() - IBSceneBegan;
+    CFTimeInterval now = CACurrentMediaTime();
+    CFTimeInterval clock = now - IBSceneBegan;
+    CFTimeInterval elapsed = clock;
     IBShowScript script;
     if (IBPlaying == IBShowSequence) {
         script = IBShowScriptFor(IBShowSequenceOrder[MIN(IBPlayIndex,
@@ -387,8 +403,21 @@ static void IBStep(CADisplayLink *link) {
     } else {
         script = IBShowScriptFor(IBPlaying);
         if (elapsed >= script.duration) {
-            IBStopShow(YES);
-            return;
+            if (IBHolding) {
+                // A real activity is still going: stay on its last active beat
+                // with the waveform still moving, until iOS clears it.
+                CFTimeInterval holdAt = 0;
+                for (NSUInteger i = 0; i < script.count; i++) {
+                    if (script.beats[i].content != IBShowContentIdleDot &&
+                        script.beats[i].content != IBShowContentNone) {
+                        holdAt = script.beats[i].at + script.beats[i].morph + 0.001;
+                    }
+                }
+                elapsed = holdAt;
+            } else {
+                IBStopShow(YES);
+                return;
+            }
         }
     }
 
@@ -456,7 +485,7 @@ static void IBStep(CADisplayLink *link) {
     if (showA != IBShowContentNone && alphaA > 0.01) {
         IBContentA.frame = pill;
         IBContentA.content = showA;
-        IBContentA.time = elapsed;
+        IBContentA.time = clock;
         IBContentA.scale = scale;
         IBContentA.alpha = alphaA;
         IBSetBlur(IBContentA, blurA * scale);
@@ -468,7 +497,7 @@ static void IBStep(CADisplayLink *link) {
     if (showB != IBShowContentNone && alphaB > 0.01) {
         IBContentB.frame = pill;
         IBContentB.content = showB;
-        IBContentB.time = elapsed;
+        IBContentB.time = clock;
         IBContentB.scale = scale;
         IBContentB.alpha = alphaB;
         IBSetBlur(IBContentB, blurB * scale);
@@ -513,6 +542,9 @@ void IBPlayShow(IBShow show) {
     IBPlaying = show;
     IBPlayIndex = 0;
     IBVisible = YES;
+    IBHolding = NO;
+    IBLastPlayed = show;
+    IBLastPlayedAt = CACurrentMediaTime();
     IBPublishedState = UINT64_MAX;
     IBLastShape = IBShapeIdle;
     IBSceneBegan = CACurrentMediaTime();
@@ -540,6 +572,110 @@ void IBStartShowcase(void) {
 }
 
 void IBReportShowcase(NSMutableString *report) {
-    [report appendFormat:@"Hoạt ảnh video: %@, đang chạy: %@\n",
-                         IBLastScene ?: @"chưa bấm", IBVisible ? @"có" : @"không"];
+    [report appendFormat:@"Hoạt ảnh video: %@, đang chạy: %@, giữ theo sự kiện: %@\n",
+                         IBLastScene ?: @"chưa bấm", IBVisible ? @"có" : @"không",
+                         IBHolding ? @"có" : @"không"];
+    if (IBLastEvent != nil) {
+        [report appendFormat:@"Sự kiện thật gần nhất: %@\n", IBLastEvent];
+    }
+}
+
+#pragma mark - Real iOS events
+
+static BOOL IBCanMirror(void) {
+    return !IBNewFeaturesOff() && IBSettingBool(kIBMirror);
+}
+
+// Plays a scene in response to a real event, without restarting the same scene
+// on every layout pass while iOS is presenting it.
+static void IBPlayForEvent(IBShow show, BOOL hold) {
+    CFTimeInterval now = CACurrentMediaTime();
+    if (IBVisible && show == IBLastPlayed && now - IBLastPlayedAt < 0.9) {
+        IBHolding = IBHolding || hold;
+        return;
+    }
+    IBPlayShow(show);
+    IBHolding = hold;
+}
+
+static void IBCollapseHeld(void) {
+    if (IBVisible && IBHolding) {
+        IBPlayShow((IBShow)99); // short collapse, then hand back to iOS
+    }
+}
+
+void IBObserveElement(id controller) {
+    if (!IBCanMirror()) {
+        return;
+    }
+    if (controller == nil) {
+        IBCollapseHeld();
+        return;
+    }
+    NSString *info = NSStringFromClass([controller class]);
+    @try {
+        id element = [controller valueForKey:@"element"];
+        if (element != nil) {
+            info = [info stringByAppendingFormat:@" %@", NSStringFromClass([element class])];
+        }
+        id identifier = [controller valueForKey:@"elementIdentifier"] ?: [element valueForKey:@"identifier"];
+        if ([identifier isKindOfClass:NSString.class]) {
+            info = [info stringByAppendingFormat:@" %@", identifier];
+        }
+    } @catch (NSException *exception) {
+    }
+    NSString *name = info.lowercaseString;
+    IBShow show = 0;
+    BOOL hold = NO;
+    if ([name containsString:@"siri"] || [name containsString:@"assistant"] ||
+        [name containsString:@"dictation"] || [name containsString:@"voicetrigger"]) {
+        show = IBShowSiri; hold = YES;
+    } else if ([name containsString:@"translate"]) {
+        show = IBShowTranslate; hold = YES;
+    } else if ([name containsString:@"voicememo"] || [name containsString:@"audiorecord"] ||
+               [name containsString:@"recording"]) {
+        show = IBShowVoiceMemo; hold = YES;
+    } else if ([name containsString:@"music"] || [name containsString:@"nowplaying"] ||
+               [name containsString:@"mediaplayback"]) {
+        show = IBShowMusic; hold = YES;
+    } else if ([name containsString:@"replaykit"] || [name containsString:@"screenrecord"] ||
+               [name containsString:@"capture"] || [name containsString:@"saved"]) {
+        show = IBShowSaved; hold = NO;
+    } else if ([name containsString:@"donotdisturb"] || [name containsString:@"focusmode"]) {
+        show = IBShowDND; hold = NO;
+    } else if ([name containsString:@"ringer"] || [name containsString:@"mute"]) {
+        show = IBShowRing; hold = NO;
+    }
+    if (show != 0) {
+        IBLastEvent = name;
+        IBPlayForEvent(show, hold);
+    }
+}
+
+void IBObserveRinger(BOOL muted) {
+    if (!IBCanMirror()) {
+        return;
+    }
+    IBLastEvent = muted ? @"ringer silent" : @"ringer ring";
+    IBPlayForEvent(muted ? IBShowSilent : IBShowRing, NO);
+}
+
+void IBObserveSensor(BOOL visible, BOOL mic) {
+    if (!IBCanMirror()) {
+        return;
+    }
+    if (visible && mic) {
+        IBLastEvent = @"microphone";
+        IBPlayForEvent(IBShowVoiceMemo, YES);
+    } else if (!visible) {
+        IBCollapseHeld();
+    }
+}
+
+void IBObserveSaved(void) {
+    if (!IBCanMirror()) {
+        return;
+    }
+    IBLastEvent = @"recording saved";
+    IBPlayForEvent(IBShowSaved, NO);
 }

@@ -112,7 +112,7 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
   (không nhận được báo đã lưu thì 30 giây sau khi dừng quay).
 - Cỡ giờ và icon giữ nguyên như gốc.
 
-## Bản 3.4: hoạt ảnh theo video mẫu
+## Bản 3.5: hoạt ảnh theo video mẫu
 
 Tái hiện từng hoạt ảnh của Dynamic Island trong video `hi`, dùng chính mã vẽ của
 Island14 để xem trong Cài đặt lẫn chạy trên island thật (Cài đặt → Island14 →
@@ -138,13 +138,18 @@ Island14 để xem trong Cài đặt lẫn chạy trên island thật (Cài đ�
   cho hiện chấm đỏ ngay lúc island không có hoạt động.
 - **“Rung khi đổi hoạt ảnh”** bật rung nhẹ mỗi khi island đổi dạng (mặc định bật).
 - Các demo gốc của iOS (Cắm sạc, Gạt im lặng, Face ID) vẫn giữ nguyên.
+- **Áp vào sự kiện thật** (mặc định bật): không cần bấm demo — khi gạt chuông/im
+  lặng, bật mic/ghi âm, quay màn hình xong và lưu, mở Siri, phát nhạc hay dịch
+  trực tiếp, Island14 nhận sự kiện từ iOS và hiện **chính hoạt ảnh tái hiện** này
+  trên island, giữ nguyên trạng thái thu gọn suốt lúc hoạt động còn chạy rồi thu
+  lại khi kết thúc. Có thể tắt riêng công tắc này nếu một bản iOS nào đó hiện lệch.
 
 ## Tải và cài
 
 Chọn gói đúng với jailbreak đang dùng:
 
-- **RootHide**: [com.vetcuongje.island14_3.4_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.4_iphoneos-arm64e.deb)
-- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_3.4_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.4_iphoneos-arm64.deb)
+- **RootHide**: [com.vetcuongje.island14_3.5_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.5_iphoneos-arm64e.deb)
+- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_3.5_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/9cf02755-luros-ios/Island14/dist/com.vetcuongje.island14_3.5_iphoneos-arm64.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài (cài đè lên 2.1 được, Sileo tự cài thêm
