@@ -23,23 +23,23 @@ static CADisplayLink *IBFollower;
 static CFTimeInterval IBChangedAt;
 static BOOL IBDemoing = NO;
 
-@interface IBColorsView : UIView
+@interface IBRainbowColorsView : UIView
 @end
 
-@implementation IBColorsView
+@implementation IBRainbowColorsView
 + (Class)layerClass {
     return CAGradientLayer.class;
 }
 @end
 
 // The ring about one shape: colors, turning, seen through borders just outside it.
-@interface IBRingView : UIView
+@interface IBRainbowRing : UIView
 - (void)paint:(NSArray *)colors;
 - (void)fit:(CGRect)pill radius:(CGFloat)radius;
 @end
 
-@implementation IBRingView {
-    IBColorsView *_colors;
+@implementation IBRainbowRing {
+    IBRainbowColorsView *_colors;
     UIView *_outline;
     NSArray *_painted;
 }
@@ -47,7 +47,7 @@ static BOOL IBDemoing = NO;
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         self.userInteractionEnabled = NO;
-        _colors = [[IBColorsView alloc] initWithFrame:CGRectMake(0, 0, IBColorsSide, IBColorsSide)];
+        _colors = [[IBRainbowColorsView alloc] initWithFrame:CGRectMake(0, 0, IBColorsSide, IBColorsSide)];
         IBRainbowConic((CAGradientLayer *)_colors.layer);
         [self addSubview:_colors];
         _outline = [[UIView alloc] init];
@@ -124,7 +124,7 @@ static CGFloat IBArea(CGRect rect) {
 }
 
 // Fades a ring in or out: along with iOS's animation, or by itself.
-static void IBShowRing(IBRingView *ring, BOOL shown) {
+static void IBShowRing(IBRainbowRing *ring, BOOL shown) {
     CGFloat alpha = shown ? 1 : 0;
     if (ring == nil || ring.alpha == alpha) {
         return;
@@ -158,7 +158,7 @@ void IBRainbowRefresh(void) {
     BOOL ringed = NO;
     for (NSUInteger i = 0; i < containers.count; i++) {
         UIView *container = containers[i];
-        IBRingView *ring = objc_getAssociatedObject(container, &IBRingKey);
+        IBRainbowRing *ring = objc_getAssociatedObject(container, &IBRingKey);
         if (!wanted) {
             IBShowRing(ring, NO);
             continue;
@@ -184,7 +184,7 @@ void IBRainbowRefresh(void) {
         CGFloat radius = IBIslandRadius(container, NO);
         radius = radius > 0 ? radius : MIN(pill.size.height / 2, 44);
         if (ring == nil || ring.superview != container) {
-            ring = ring ?: [[IBRingView alloc] initWithFrame:CGRectZero];
+            ring = ring ?: [[IBRainbowRing alloc] initWithFrame:CGRectZero];
             objc_setAssociatedObject(container, &IBRingKey, ring, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             [UIView performWithoutAnimation:^{
                 [container addSubview:ring];
