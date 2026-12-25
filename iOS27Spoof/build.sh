@@ -15,7 +15,7 @@ compile() {
     shift
     for source; do
         "$CLANG" -target "$arch-apple-ios15.0" -isysroot "$SDK" \
-            -fobjc-arc -Os -Wall -Wextra -Wno-unused-parameter \
+            -fobjc-arc -Os -Wall -Wextra -Wno-unused-parameter -DIS_VERSION=\"$version\" \
             -c "Sources/$source.m" -o "$work/$source-$arch.o"
     done
 }

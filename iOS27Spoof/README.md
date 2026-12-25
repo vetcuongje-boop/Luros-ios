@@ -45,3 +45,7 @@ nhánh API không tồn tại. Gỡ tweak là trở lại số thật.
 ## Bản 1.5: sửa App Store (itunesstored + MIBundle) & Settings chọn app gọn hơn
 - Thêm giả UA trong `itunesstored` (nơi App Store thật sự gửi yêu cầu tải) và hook `-[MIBundle minimumOSVersion]` trong installd theo cách của LowerInstall.
 - Trang **Chọn app được giả** riêng: có icon app, ô tìm kiếm theo tên/bundle ID, nhóm theo A–Z, nút Bật/Tắt tất cả, mặc định tắt hết.
+
+## Bản 1.6: nhật ký có mã phiên bản & tự xoay
+- Mỗi dòng nhật ký bắt đầu bằng `v1.6`, file tự xoay khi quá 12 KB, có nút **Xoá nhật ký cũ**.
+- Trang Settings hiện **phiên bản dylib đang nạp** để xác nhận máy đang chạy đúng bản vừa cài.

@@ -302,11 +302,24 @@ typedef NS_ENUM(NSInteger, PSCellType) {
     [list addObject:[self group:@"Từng app"
         footer:@"Mặc định TẮT HẾT. Vào danh sách, tìm theo tên hoặc bundle ID, bật riêng app cần giả sau khi cài."]];
     [list addObject:picker];
+    [list addObject:[self button:@"Xoá nhật ký cũ" action:@selector(clearLog)]];
     [list addObject:[self button:@"Xem nhật ký chẩn đoán" action:@selector(showLog)]];
+    [list addObject:[self group:nil
+        footer:[NSString stringWithFormat:@"Phiên bản dylib đang nạp: %@ (nếu hiện ‘chưa nạp’ hoặc bản cũ thì Respring lại / cài lại gói).", ISRunningVersion()]]];
     [list addObject:[self group:@"Lưu ý"
         footer:@"Chỉ đổi số phiên bản, không cấp API thật của iOS 27; app dùng API mới có thể crash. Tắt ‘Bật giả phiên bản’ để trả lại toàn bộ số thật."]];
     _specifiers = list;
     return _specifiers;
+}
+
+- (void)clearLog {
+    ISClearLog();
+    UIAlertController *alert = [UIAlertController
+        alertControllerWithTitle:@"Đã xoá nhật ký"
+                         message:@"Mở lại App Store / app cần thử rồi vào Xem nhật ký để lấy log mới."
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)showLog {

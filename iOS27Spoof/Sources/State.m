@@ -13,6 +13,10 @@
 NSString *const ISReloadNotification = @"com.lvc38.ios27spoof/reload";
 static const char *const kISLogPath = "/var/tmp/com.lvc38.ios27spoof.log";
 static const char *const kISAppsPath = "/var/tmp/com.lvc38.ios27spoof.apps";
+static const char *const kISVersionPath = "/var/tmp/com.lvc38.ios27spoof.version";
+#ifndef IS_VERSION
+#define IS_VERSION "dev"
+#endif
 static const char *const kISStatePath = "/var/tmp/com.lvc38.ios27spoof.state";
 static os_unfair_lock gLock = OS_UNFAIR_LOCK_INIT;
 static BOOL gSeen = NO;
@@ -35,11 +39,42 @@ void ISLog(NSString *fmt, ...) {
     char line[1024];
     int n = snprintf(line, sizeof(line), "[%s %s] %s\n", ts, getprogname(),
                      body.UTF8String ?: "(null)");
+    struct stat st;
+    if (stat(kISLogPath, &st) == 0 && st.st_size > 12000) {
+        ISClearLog();
+    }
     int fd = open(kISLogPath, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0666);
     if (fd >= 0) {
+        fchmod(fd, 0666);
         write(fd, line, (size_t)(n > 0 ? (n < (int)sizeof(line) ? n : (int)sizeof(line)) : 0));
         close(fd);
     }
+}
+
+void ISClearLog(void) {
+    int fd = open(kISLogPath, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0666);
+    if (fd >= 0) {
+        fchmod(fd, 0666);
+        close(fd);
+    }
+}
+
+void ISMarkVersion(void) {
+    int fd = open(kISVersionPath, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0666);
+    if (fd >= 0) {
+        fchmod(fd, 0666);
+        write(fd, IS_VERSION, strlen(IS_VERSION));
+        close(fd);
+    }
+}
+
+NSString *ISRunningVersion(void) {
+    int fd = open(kISVersionPath, O_RDONLY | O_NOFOLLOW);
+    if (fd < 0) return @"(chưa nạp)";
+    char buf[32] = {0};
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    return n > 0 ? [NSString stringWithUTF8String:buf] : @"(chưa nạp)";
 }
 
 static void ISCopyLine(const char *src, char *dst, size_t cap) {
@@ -140,11 +175,12 @@ NSString *ISReadLog(void) {
     fseek(f, 0, SEEK_END);
     long len = ftell(f);
     if (len < 0) { fclose(f); return @"(lỗi đọc nhật ký)"; }
-    if (len > 6000) fseek(f, len - 6000, SEEK_SET);
+    long take = len > 4000 ? 4000 : len;
+    if (len > take) fseek(f, len - take, SEEK_SET);
     else fseek(f, 0, SEEK_SET);
-    char *buf = (char *)malloc((size_t)(len > 6000 ? 6000 : len) + 1);
+    char *buf = (char *)malloc((size_t)take + 1);
     if (!buf) { fclose(f); return @"(hết bộ nhớ)"; }
-    size_t n = fread(buf, 1, len > 6000 ? 6000 : (size_t)len, f);
+    size_t n = fread(buf, 1, (size_t)take, f);
     buf[n] = '\0';
     fclose(f);
     NSString *out = [NSString stringWithUTF8String:buf] ?: @"(nhật ký lỗi mã hoá)";

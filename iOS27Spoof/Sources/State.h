@@ -23,3 +23,6 @@ void ISSetAppWhitelisted(NSString *bundleID, BOOL on);
 NSArray<NSString *> *ISWhitelistedApps(void);
 void ISLog(NSString *fmt, ...);
 NSString *ISReadLog(void);
+void ISClearLog(void);
+NSString *ISRunningVersion(void);
+void ISMarkVersion(void);

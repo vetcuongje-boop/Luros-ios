@@ -368,7 +368,8 @@ __attribute__((constructor)) static void ISInit(void) {
         CFBundleRef main = CFBundleGetMainBundle();
         CFStringRef bid = main ? CFBundleGetIdentifier(main) : NULL;
         BOOL active = ISProcessAllowed();
-        ISLog(@"loaded bundle=%@ exe=%@ active=%d appstore=%d installd=%d whitelisted=%d",
+        ISMarkVersion();
+        ISLog(@"v%s loaded bundle=%@ exe=%@ active=%d appstore=%d installd=%d whitelisted=%d", IS_VERSION,
               bid ? (__bridge NSString *)bid : @"(none)", ISExecutableLogPath(),
               active, ISAppStoreProcess(), ISInstallDaemon(),
               bid ? ISAppWhitelisted((__bridge NSString *)bid) : NO);
