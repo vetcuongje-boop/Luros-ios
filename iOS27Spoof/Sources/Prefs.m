@@ -1,4 +1,4 @@
-// Settings pane for iOS27Spoof: global version + per-app whitelist.
+// Settings pane for iOS27Spoof: global version + searchable A-Z per-app picker.
 #import "State.h"
 #import <MobileCoreServices/MobileCoreServices.h>
 #import <UIKit/UIKit.h>
@@ -33,6 +33,7 @@ typedef NS_ENUM(NSInteger, PSCellType) {
 }
 - (NSMutableArray *)specifiers;
 - (void)reloadSpecifiers;
+- (UITableView *)table;
 @end
 
 @interface LSApplicationProxy : NSObject
@@ -46,26 +47,10 @@ typedef NS_ENUM(NSInteger, PSCellType) {
 - (NSArray<LSApplicationProxy *> *)allApplications;
 @end
 
-static id ISValue(NSString *key) {
-    id value = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key,
-                                                           (__bridge CFStringRef)ISDomain));
-    if (value) return value;
-    if ([key isEqualToString:@"enabled"]) return @YES;
-    if ([key isEqualToString:@"version"]) return @"27.0";
-    if ([key isEqualToString:@"kernel"]) return @"27.0.0";
-    if ([key isEqualToString:@"build"]) return @"27A1";
-    return @"";
-}
-
-static void ISSyncToState(void) {
-    ISSaveConfig([ISValue(@"enabled") boolValue], YES, NO,
-                 ISValue(@"version"), ISValue(@"kernel"), ISValue(@"build"));
-}
-
-@interface ISPRootListController : PSListController
+@interface ISPBaseController : PSListController
 @end
 
-@implementation ISPRootListController
+@implementation ISPBaseController
 
 - (PSSpecifier *)group:(NSString *)name footer:(NSString *)footer {
     PSSpecifier *group = [PSSpecifier groupSpecifierWithName:name];
@@ -112,68 +97,18 @@ static void ISSyncToState(void) {
     return s;
 }
 
-- (NSArray<LSApplicationProxy *> *)installedThirdPartyApps {
-    Class workspace = NSClassFromString(@"LSApplicationWorkspace");
-    if (!workspace) return @[];
-    NSArray *all = [[workspace defaultWorkspace] allApplications] ?: @[];
-    NSMutableArray *apps = [NSMutableArray array];
-    for (LSApplicationProxy *app in all) {
-        NSString *bid = app.applicationIdentifier;
-        if (bid.length == 0 || [bid hasPrefix:@"com.apple."]) continue;
-        if (!app.localizedName.length) continue;
-        [apps addObject:app];
-    }
-    [apps sortUsingComparator:^NSComparisonResult(LSApplicationProxy *a, LSApplicationProxy *b) {
-        return [a.localizedName localizedCaseInsensitiveCompare:b.localizedName ?: @""];
-    }];
-    return apps;
-}
-
-- (NSMutableArray *)specifiers {
-    if (_specifiers) return _specifiers;
-    NSMutableArray *list = [NSMutableArray array];
-
-    [list addObject:[self group:@"App Store"
-        footer:@"App Store / appstored / installd luôn được giả phiên bản để tải được bản đầy đủ mọi app, không cần tick ở danh sách bên dưới."]];
-    [list addObject:[self toggle:@"Bật giả phiên bản" key:@"enabled"]];
-    [list addObject:[self field:@"Phiên bản hiển thị" key:@"version" placeholder:@"27.0"]];
-    [list addObject:[self field:@"Phiên bản kernel" key:@"kernel" placeholder:@"27.0.0"]];
-    [list addObject:[self field:@"Mã build" key:@"build" placeholder:@"27A1"]];
-    [list addObject:[self button:@"Áp dụng ngay" action:@selector(apply)]];
-
-    NSArray *apps = [self installedThirdPartyApps];
-    [list addObject:[self group:[NSString stringWithFormat:@"Chọn app được giả (%lu app, mặc định tất cả TẮT)", (unsigned long)apps.count]
-        footer:@"Sau khi cài app từ App Store, vào đây bật công tắc của app đó để nó thấy iOS 27.0. Tắt công tắc để app về số thật. Đóng hẳn app rồi mở lại sau khi đổi."]];
-
-    NSArray *whitelist = ISWhitelistedApps();
-    for (LSApplicationProxy *app in apps) {
-        NSString *bid = app.applicationIdentifier;
-        PSSpecifier *s = [self toggle:app.localizedName key:bid];
-        [s setProperty:bid forKey:@"id"];
-        if ([whitelist containsObject:bid]) {
-            [s setProperty:@"1" forKey:@"value"];
-        }
-        if ([app respondsToSelector:@selector(iconForDisplay)]) {
-            UIImage *icon = [app performSelector:@selector(iconForDisplay)];
-            if (icon) [s setProperty:icon forKey:@"iconImage"];
-        }
-        [list addObject:s];
-    }
-
-    [list addObject:[self button:@"Làm mới danh sách app" action:@selector(refreshApps)]];
-    [list addObject:[self button:@"Xem nhật ký chẩn đoán" action:@selector(showLog)]];
-    [list addObject:[self group:@"Lưu ý"
-        footer:@"Chỉ đổi số phiên bản, không cấp API thật của iOS 27; app dùng API mới có thể crash. Tắt công tắc ‘Bật giả phiên bản’ để trả lại toàn bộ số thật."]];
-
-    _specifiers = list;
-    return _specifiers;
-}
-
 - (id)readPreferenceValue:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];
     if ([key isEqualToString:@"enabled"] || [key isEqualToString:@"version"] ||
         [key isEqualToString:@"kernel"] || [key isEqualToString:@"build"]) {
-        return ISValue(key);
+        id value = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key,
+                                                               (__bridge CFStringRef)ISDomain));
+        if (value) return value;
+        if ([key isEqualToString:@"enabled"]) return @YES;
+        if ([key isEqualToString:@"version"]) return @"27.0";
+        if ([key isEqualToString:@"kernel"]) return @"27.0.0";
+        if ([key isEqualToString:@"build"]) return @"27A1";
+        return @"";
     }
     return @(ISAppWhitelisted(key));
 }
@@ -185,15 +120,193 @@ static void ISSyncToState(void) {
         CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFPropertyListRef)value,
                                  (__bridge CFStringRef)ISDomain);
         CFPreferencesAppSynchronize((__bridge CFStringRef)ISDomain);
-        ISSyncToState();
+        [self syncState];
         return;
     }
     ISSetAppWhitelisted(key, [value boolValue]);
 }
 
-- (void)refreshApps {
+- (void)syncState {
+    BOOL on = YES;
+    id raw = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("enabled"),
+                                                         (__bridge CFStringRef)ISDomain));
+    if (raw) on = [raw boolValue];
+    id v = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("version"), (__bridge CFStringRef)ISDomain));
+    id k = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("kernel"), (__bridge CFStringRef)ISDomain));
+    id b = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("build"), (__bridge CFStringRef)ISDomain));
+    ISSaveConfig(on, YES, NO, v ?: @"27.0", k ?: @"27.0.0", b ?: @"27A1");
+}
+
+- (NSArray<LSApplicationProxy *> *)installedThirdPartyApps {
+    Class workspace = NSClassFromString(@"LSApplicationWorkspace");
+    if (!workspace) return @[];
+    NSArray *all = [[workspace defaultWorkspace] allApplications] ?: @[];
+    NSMutableArray *apps = [NSMutableArray array];
+    for (LSApplicationProxy *app in all) {
+        NSString *bid = app.applicationIdentifier;
+        if (bid.length == 0 || [bid hasPrefix:@"com.apple."]) continue;
+        if (!app.localizedName.length) continue;
+        [apps addObject:app];
+    }
+    return apps;
+}
+
+- (UIImage *)iconForApp:(LSApplicationProxy *)app {
+    if ([app respondsToSelector:@selector(iconForDisplay)]) {
+        UIImage *icon = [app performSelector:@selector(iconForDisplay)];
+        if (icon) return icon;
+    }
+    return nil;
+}
+
+@end
+
+#pragma mark - App picker sub-page
+
+@interface ISPAppPickerController : ISPBaseController <UISearchBarDelegate> {
+    NSArray<LSApplicationProxy *> *_allApps;
+    NSArray<LSApplicationProxy *> *_visibleApps;
+    UISearchBar *_searchBar;
+}
+@end
+
+@implementation ISPAppPickerController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    _allApps = [self installedThirdPartyApps];
+    _visibleApps = _allApps;
+    _searchBar = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, 320, 44)];
+    _searchBar.placeholder = @"Tìm theo tên app hoặc bundle ID";
+    _searchBar.autocorrectionType = UITextAutocorrectionTypeNo;
+    _searchBar.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    _searchBar.delegate = self;
+    _searchBar.barStyle = UIBarStyleBlack;
+    self.table.tableHeaderView = _searchBar;
+}
+
+- (void)attachSearchBar {
+    self.table.tableHeaderView = _searchBar;
+}
+
+- (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText {
+    NSString *q = searchText.lowercaseString;
+    if (q.length == 0) {
+        _visibleApps = _allApps;
+    } else {
+        NSMutableArray *found = [NSMutableArray array];
+        for (LSApplicationProxy *app in _allApps) {
+            if ([app.localizedName.lowercaseString containsString:q] ||
+                [app.applicationIdentifier.lowercaseString containsString:q]) {
+                [found addObject:app];
+            }
+        }
+        _visibleApps = found;
+    }
     _specifiers = nil;
     [self reloadSpecifiers];
+    [self attachSearchBar];
+}
+
+- (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar {
+    [searchBar resignFirstResponder];
+}
+
+- (void)selectAll:(BOOL)on {
+    for (LSApplicationProxy *app in _visibleApps) {
+        ISSetAppWhitelisted(app.applicationIdentifier, on);
+    }
+    _specifiers = nil;
+    [self reloadSpecifiers];
+    [self attachSearchBar];
+}
+
+- (void)selectAll {
+    [self selectAll:YES];
+}
+
+- (void)deselectAll {
+    [self selectAll:NO];
+}
+
+- (NSMutableArray *)specifiers {
+    if (_specifiers) return _specifiers;
+    if (!_allApps) _allApps = [self installedThirdPartyApps];
+    if (!_visibleApps) _visibleApps = _allApps;
+
+    NSMutableArray *list = [NSMutableArray array];
+    [list addObject:[self group:nil
+        footer:@"Bấm công tắc từng app để bật/tắt giả iOS 27. Mặc định tất cả TẮT. Đóng hẳn app rồi mở lại sau khi đổi."]];
+    [list addObject:[self button:@"Bật tất cả (đang hiện)" action:@selector(selectAll)]];
+    [list addObject:[self button:@"Tắt tất cả (đang hiện)" action:@selector(deselectAll)]];
+
+    UILocalizedIndexedCollation *collation = [UILocalizedIndexedCollation currentCollation];
+    NSUInteger sections = collation.sectionTitles.count;
+    NSMutableArray *buckets = [NSMutableArray arrayWithCapacity:sections];
+    for (NSUInteger i = 0; i < sections; i++) [buckets addObject:[NSMutableArray array]];
+    for (LSApplicationProxy *app in _visibleApps) {
+        NSInteger s = [collation sectionForObject:app collationStringSelector:@selector(localizedName)];
+        if (s >= 0 && (NSUInteger)s < sections) [buckets[s] addObject:app];
+    }
+    for (NSUInteger i = 0; i < sections; i++) {
+        NSArray *bucket = [collation sortedArrayFromArray:buckets[i]
+                                  collationStringSelector:@selector(localizedName)];
+        if (bucket.count == 0) continue;
+        [list addObject:[self group:collation.sectionTitles[i] footer:nil]];
+        for (LSApplicationProxy *app in bucket) {
+            NSString *bid = app.applicationIdentifier;
+            PSSpecifier *s = [self toggle:app.localizedName key:bid];
+            UIImage *icon = [self iconForApp:app];
+            if (icon) [s setProperty:icon forKey:@"iconImage"];
+            [list addObject:s];
+        }
+    }
+    _specifiers = list;
+    return _specifiers;
+}
+
+@end
+
+#pragma mark - Main page
+
+@interface ISPRootListController : ISPBaseController
+@end
+
+@implementation ISPRootListController
+
+- (NSMutableArray *)specifiers {
+    if (_specifiers) return _specifiers;
+    NSMutableArray *list = [NSMutableArray array];
+
+    [list addObject:[self group:@"App Store"
+        footer:@"App Store, itunesstored, appstored và installd luôn được giả phiên bản để tải được bản đầy đủ mọi app, không cần tick ở danh sách bên dưới."]];
+    [list addObject:[self toggle:@"Bật giả phiên bản" key:@"enabled"]];
+    [list addObject:[self field:@"Phiên bản hiển thị" key:@"version" placeholder:@"27.0"]];
+    [list addObject:[self field:@"Phiên bản kernel" key:@"kernel" placeholder:@"27.0.0"]];
+    [list addObject:[self field:@"Mã build" key:@"build" placeholder:@"27A1"]];
+    [list addObject:[self button:@"Áp dụng ngay" action:@selector(apply)]];
+
+    NSUInteger total = [self installedThirdPartyApps].count;
+    NSUInteger enabled = ISWhitelistedApps().count;
+    PSSpecifier *picker = [PSSpecifier preferenceSpecifierNamed:
+                           [NSString stringWithFormat:@"Chọn app được giả (%lu/%lu)",
+                            (unsigned long)enabled, (unsigned long)total]
+                                                         target:self
+                                                            set:nil
+                                                            get:nil
+                                                         detail:[ISPAppPickerController class]
+                                                           cell:PSLinkCell
+                                                           edit:nil];
+    [picker setProperty:@YES forKey:@"isController"];
+    [picker setProperty:@"Chọn app" forKey:@"label"];
+    [list addObject:[self group:@"Từng app"
+        footer:@"Mặc định TẮT HẾT. Vào danh sách, tìm theo tên hoặc bundle ID, bật riêng app cần giả sau khi cài."]];
+    [list addObject:picker];
+    [list addObject:[self button:@"Xem nhật ký chẩn đoán" action:@selector(showLog)]];
+    [list addObject:[self group:@"Lưu ý"
+        footer:@"Chỉ đổi số phiên bản, không cấp API thật của iOS 27; app dùng API mới có thể crash. Tắt ‘Bật giả phiên bản’ để trả lại toàn bộ số thật."]];
+    _specifiers = list;
+    return _specifiers;
 }
 
 - (void)showLog {
@@ -214,7 +327,7 @@ static void ISSyncToState(void) {
 }
 
 - (void)apply {
-    ISSyncToState();
+    [self syncState];
     UIAlertController *alert = [UIAlertController
         alertControllerWithTitle:@"Đã áp dụng"
                          message:@"Đóng hẳn app đang mở rồi mở lại để nhận phiên bản mới. App Store và installd đã cập nhật."

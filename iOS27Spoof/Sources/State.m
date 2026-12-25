@@ -235,7 +235,9 @@ BOOL ISAppStoreProcess(void) {
     if ([bid isEqualToString:@"com.apple.AppStore"]) return YES;
     NSString *exe = ISExecutablePath();
     NSString *base = exe.lastPathComponent;
-    return [base isEqualToString:@"AppStore"] || [base isEqualToString:@"appstored"];
+    return [base isEqualToString:@"AppStore"] ||
+           [base isEqualToString:@"appstored"] ||
+           [base isEqualToString:@"itunesstored"];
 }
 
 BOOL ISInstallDaemon(void) {

@@ -209,7 +209,33 @@ static void ISHookAddValue(id self, SEL _cmd, id value, id field) {
     OrigAddValue(self, _cmd, value, field);
 }
 
-#pragma mark - installd MinimumOSVersion bypass
+#pragma mark - installd MinimumOSVersion bypass (LowerInstall technique)
+
+static NSString *(*OrigMinimumOSVersion)(id, SEL);
+
+static NSString *ISHookMinimumOSVersion(id self, SEL _cmd) {
+    if (ISProcessAllowed()) {
+        ISConfig cfg = ISLoadConfig();
+        static int logged = 0;
+        if (!logged) { logged = 1; ISLog(@"MIBundle.minimumOSVersion -> %s", cfg.version); }
+        return [NSString stringWithUTF8String:cfg.version];
+    }
+    return OrigMinimumOSVersion(self, _cmd);
+}
+
+static void ISHookMinimumOSVersion(void) {
+    dlopen("/System/Library/PrivateFrameworks/InstalledContentLibrary.framework/InstalledContentLibrary",
+           RTLD_LAZY | RTLD_LOCAL);
+    Class bundle = NSClassFromString(@"MIBundle");
+    if (!bundle) return;
+    Method m = class_getInstanceMethod(bundle, @selector(minimumOSVersion));
+    if (!m) return;
+    OrigMinimumOSVersion = (void *)method_getImplementation(m);
+    method_setImplementation(m, (IMP)ISHookMinimumOSVersion);
+    ISLog(@"hooked -[MIBundle minimumOSVersion]");
+}
+
+#pragma mark - installd compatibility checks
 
 typedef BOOL (*ISCompatErrIMP)(id, SEL, NSError **);
 typedef BOOL (*ISCompatArgErrIMP)(id, SEL, id, NSError **);
@@ -368,6 +394,7 @@ __attribute__((constructor)) static void ISInit(void) {
         }
         ISInstallObjCHooks();
         if (ISInstallDaemon()) {
+            ISHookMinimumOSVersion();
             ISHookInstallCompatibility();
             ISLog(@"installd compatibility hooks installed");
         }

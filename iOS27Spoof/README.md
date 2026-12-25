@@ -41,3 +41,7 @@ nhánh API không tồn tại. Gỡ tweak là trở lại số thật.
 - App Store / appstored / installd **luôn** được giả để tải bản đầy đủ mọi app, bất kể cài đặt từng app.
 - **Cài đặt → iOS27Spoof** liệt kê toàn bộ app đã cài, **mặc định tất cả TẮT**; chỉ bật công tắc app nào cần giả iOS 27 sau khi cài.
 - Có nút **Làm mới danh sách app** và **Xem nhật ký chẩn đoán**.
+
+## Bản 1.5: sửa App Store (itunesstored + MIBundle) & Settings chọn app gọn hơn
+- Thêm giả UA trong `itunesstored` (nơi App Store thật sự gửi yêu cầu tải) và hook `-[MIBundle minimumOSVersion]` trong installd theo cách của LowerInstall.
+- Trang **Chọn app được giả** riêng: có icon app, ô tìm kiếm theo tên/bundle ID, nhóm theo A–Z, nút Bật/Tắt tất cả, mặc định tắt hết.

@@ -1,6 +1,6 @@
 Package: com.lvc38.ios27spoof
 Name: iOS27Spoof
-Version: 1.4
+Version: 1.5
 Architecture: iphoneos-arm64e
 Description: Giả iOS 27.0 trên iOS 16.3 để tải và chạy app đòi iOS 17+ (Claude, Gemini, app AI...).
  Báo phiên bản mới cho App Store, installd và mọi app bên thứ ba; app hệ thống giữ số thật. Có màn hình Cài đặt để bật/tắt và chỉnh số phiên bản. Chỉ giả số phiên bản, không cấp API thật của iOS mới.
