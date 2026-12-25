@@ -1,0 +1,27 @@
+name: Sync lvc38 to user Pages site
+on:
+  push:
+    branches: [arena/9cf02755-luros-ios]
+    paths: ['repo/Packages*', 'repo/Release*', 'repo/InRelease', 'repo/debs/*.deb']
+  workflow_dispatch:
+jobs:
+  sync:
+    if: ${{ secrets.LVC38_SITE_TOKEN != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish apt files to vetcuongje-boop.github.io
+        env:
+          TOKEN: ${{ secrets.LVC38_SITE_TOKEN }}
+        run: |
+          set -e
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/vetcuongje-boop/vetcuongje-boop.github.io.git" /tmp/site
+          rm -rf /tmp/site/{Packages,Packages.gz,Release,Release.gpg,InRelease,public.asc,public.key,pubkey.gpg,debs}
+          cp repo/{Packages,Packages.gz,Release,Release.gpg,InRelease,public.asc,public.key,pubkey.gpg} /tmp/site/
+          cp -r repo/debs /tmp/site/
+          cd /tmp/site
+          git config user.name "lvc38-bot"
+          git config user.email "vetcuongje@gmail.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Sync lvc38 apt repo"
+          git push origin HEAD:main

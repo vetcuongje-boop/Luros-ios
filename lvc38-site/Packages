@@ -1,0 +1,42 @@
+Package: com.vetcuongje.island14
+Name: Island14
+Version: 4.2
+Architecture: iphoneos-arm64
+Description: Dynamic Island cho iPhone tai thỏ (iOS 16–18), không cần VisibleIsland.
+ Tùy chỉnh trong Cài đặt: độ rộng, kích thước, màu, độ mờ, dời xuống dưới tai thỏ, ẩn, banner, viền cầu vồng.
+ Mọi trạng thái thật (sạc, im lặng, mic/camera, quay màn hình, nhạc YouTube/Spotify, Live Activity) đều có hiệu ứng mờ rồi hiện rõ; icon giờ/sóng/Wi-Fi/pin bám sát island từng khung hình để né mà không bị đè, không rung khi né; chấm mic/camera đúng toạ độ iPhone 14; chỉnh độ mờ sạch không vạch kẻ.
+ Gỡ gói là trả lại như cũ.
+Maintainer: vetcuongje <vetcuongje@gmail.com>
+Author: vetcuongje
+Section: Tweaks
+Depends: mobilesubstrate, preferenceloader, firmware (>= 16.0), firmware (<< 19.0)
+Filename: debs/com.vetcuongje.island14_4.2_iphoneos-arm64.deb
+Size: 124612
+MD5sum: d9ebbb5d04528d030f65e032aaa3ca0f
+SHA1: d072357a739ccbaa554c9d13a2c5097aeaa2f5de
+SHA256: 127a08bb4adaa9f01f090ea983ada0c271cbc0a4a4a6f7c8a92519ce4b0487cc
+Section: Tweaks
+Priority: Optional
+Homepage: https://github.com/vetcuongje-boop/Luros-ios
+
+Package: com.vetcuongje.island14
+Name: Island14
+Version: 4.2
+Architecture: iphoneos-arm64e
+Description: Dynamic Island cho iPhone tai thỏ (iOS 16–18), không cần VisibleIsland.
+ Tùy chỉnh trong Cài đặt: độ rộng, kích thước, màu, độ mờ, dời xuống dưới tai thỏ, ẩn, banner, viền cầu vồng.
+ Mọi trạng thái thật (sạc, im lặng, mic/camera, quay màn hình, nhạc YouTube/Spotify, Live Activity) đều có hiệu ứng mờ rồi hiện rõ; icon giờ/sóng/Wi-Fi/pin bám sát island từng khung hình để né mà không bị đè, không rung khi né; chấm mic/camera đúng toạ độ iPhone 14; chỉnh độ mờ sạch không vạch kẻ.
+ Gỡ gói là trả lại như cũ.
+Maintainer: vetcuongje <vetcuongje@gmail.com>
+Author: vetcuongje
+Section: Tweaks
+Depends: mobilesubstrate, preferenceloader, firmware (>= 16.0), firmware (<< 19.0)
+Filename: debs/com.vetcuongje.island14_4.2_iphoneos-arm64e.deb
+Size: 124832
+MD5sum: d38aeb59a840a26e80a03319d0ace6e2
+SHA1: 11577b703cdcee1079a1e179e89c334abed3540e
+SHA256: fe390ba5a7705748772d169da8e72674fe26c5133ff7159614674c20b9a3d008
+Section: Tweaks
+Priority: Optional
+Homepage: https://github.com/vetcuongje-boop/Luros-ios
+
