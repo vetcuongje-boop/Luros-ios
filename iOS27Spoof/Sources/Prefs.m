@@ -212,7 +212,7 @@ typedef NS_ENUM(NSInteger, PSCellType) {
     [searchBar resignFirstResponder];
 }
 
-- (void)selectAll:(BOOL)on {
+- (void)setVisible:(BOOL)on {
     for (LSApplicationProxy *app in _visibleApps) {
         ISSetAppWhitelisted(app.applicationIdentifier, on);
     }
@@ -221,12 +221,12 @@ typedef NS_ENUM(NSInteger, PSCellType) {
     [self attachSearchBar];
 }
 
-- (void)selectAll {
-    [self selectAll:YES];
+- (void)ISSelectAllVisible {
+    [self setVisible:YES];
 }
 
-- (void)deselectAll {
-    [self selectAll:NO];
+- (void)ISDeselectAllVisible {
+    [self setVisible:NO];
 }
 
 - (NSMutableArray *)specifiers {
@@ -237,8 +237,8 @@ typedef NS_ENUM(NSInteger, PSCellType) {
     NSMutableArray *list = [NSMutableArray array];
     [list addObject:[self group:nil
         footer:@"Bấm công tắc từng app để bật/tắt giả iOS 27. Mặc định tất cả TẮT. Đóng hẳn app rồi mở lại sau khi đổi."]];
-    [list addObject:[self button:@"Bật tất cả (đang hiện)" action:@selector(selectAll)]];
-    [list addObject:[self button:@"Tắt tất cả (đang hiện)" action:@selector(deselectAll)]];
+    [list addObject:[self button:@"Bật tất cả (đang hiện)" action:@selector(ISSelectAllVisible)]];
+    [list addObject:[self button:@"Tắt tất cả (đang hiện)" action:@selector(ISDeselectAllVisible)]];
 
     UILocalizedIndexedCollation *collation = [UILocalizedIndexedCollation currentCollation];
     NSUInteger sections = collation.sectionTitles.count;
