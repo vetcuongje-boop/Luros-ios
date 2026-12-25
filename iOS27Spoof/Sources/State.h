@@ -13,7 +13,7 @@ typedef struct {
 } ISConfig;
 
 ISConfig ISLoadConfig(void);
-void ISSaveConfig(BOOL enabled, BOOL excludeSystem, NSString *version,
+void ISSaveConfig(BOOL enabled, BOOL excludeSystem, BOOL thirdParty, NSString *version,
                   NSString *kernel, NSString *build);
 BOOL ISProcessAllowed(void);
 BOOL ISAppStoreProcess(void);
