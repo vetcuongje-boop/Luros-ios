@@ -26,3 +26,8 @@ Tweak chỉ đổi **số phiên bản được báo cáo**, không mang framewo
 với iOS 16.3. App gọi trực tiếp API chỉ có từ iOS 17+ vẫn có thể crash; vì vậy
 `#available` / `@available` được giữ nguyên trên phiên bản thật để app không đi vào
 nhánh API không tồn tại. Gỡ tweak là trở lại số thật.
+
+## Bản 1.1: chẩn đoán & UA App Store
+- User-Agent trong App Store/appstored được đổi thành `iOS/99.0.0` (cách của AppStoreTroller) và chặn thêm `NSURLSessionConfiguration.HTTPAdditionalHeaders`.
+- Filter nạp cả `Executables: *` lẫn `Bundles: com.apple.AppStore / com.apple.UIKit`.
+- **Cài đặt → iOS27Spoof → Xem nhật ký chẩn đoán** → Sao chép để gửi cho người làm tweak khi App Store vẫn báo yêu cầu iOS mới.

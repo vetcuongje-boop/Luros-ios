@@ -4,12 +4,34 @@
 #include <fcntl.h>
 #include <mach-o/dyld.h>
 #include <notify.h>
+#include <stdarg.h>
 #include <os/lock.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 NSString *const ISReloadNotification = @"com.lvc38.ios27spoof/reload";
+static const char *const kISLogPath = "/var/tmp/com.lvc38.ios27spoof.log";
+
+void ISLog(NSString *fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    NSString *body = [[NSString alloc] initWithFormat:fmt arguments:args];
+    va_end(args);
+    NSDate *now = [NSDate date];
+    NSDateFormatter *df = [[NSDateFormatter alloc] init];
+    df.dateFormat = @"HH:mm:ss";
+    NSString *line = [NSString stringWithFormat:@"[%@ %@] %@\n",
+                      [df stringFromDate:now],
+                      [[NSProcessInfo processInfo] processName] ?: @"?",
+                      body];
+    int fd = open(kISLogPath, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0666);
+    if (fd >= 0) {
+        fchmod(fd, 0666);
+        write(fd, line.UTF8String, line.length);
+        close(fd);
+    }
+}
 
 static const char *const kISStatePath = "/var/tmp/com.lvc38.ios27spoof.state";
 static os_unfair_lock gLock = OS_UNFAIR_LOCK_INIT;
@@ -100,6 +122,24 @@ void ISSaveConfig(BOOL enabled, BOOL excludeSystem, NSString *version,
     }
     os_unfair_lock_unlock(&gLock);
     notify_post(ISReloadNotification.UTF8String);
+}
+
+NSString *ISReadLog(void) {
+    FILE *f = fopen(kISLogPath, "r");
+    if (!f) return @"(chưa có nhật ký)";
+    fseek(f, 0, SEEK_END);
+    long len = ftell(f);
+    if (len < 0) { fclose(f); return @"(lỗi đọc nhật ký)"; }
+    if (len > 6000) fseek(f, len - 6000, SEEK_SET);
+    else fseek(f, 0, SEEK_SET);
+    char *buf = (char *)malloc((size_t)(len > 6000 ? 6000 : len) + 1);
+    if (!buf) { fclose(f); return @"(hết bộ nhớ)"; }
+    size_t n = fread(buf, 1, len > 6000 ? 6000 : (size_t)len, f);
+    buf[n] = '\0';
+    fclose(f);
+    NSString *out = [NSString stringWithUTF8String:buf] ?: @"(nhật ký lỗi mã hoá)";
+    free(buf);
+    return out;
 }
 
 static NSString *ISExecutablePath(void) {

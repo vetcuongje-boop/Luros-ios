@@ -110,6 +110,16 @@ static void ISSyncToState(void) {
     apply.buttonAction = @selector(apply);
     [list addObject:apply];
 
+    PSSpecifier *log = [PSSpecifier preferenceSpecifierNamed:@"Xem nhật ký chẩn đoán"
+                                                      target:self
+                                                         set:nil
+                                                         get:nil
+                                                      detail:nil
+                                                        cell:PSButtonCell
+                                                        edit:nil];
+    log.buttonAction = @selector(showLog);
+    [list addObject:log];
+
     [list addObject:[self group:@"Lưu ý"
         footer:@"Chỉ đổi số phiên bản, không cấp framework/API thật của iOS 27. App dùng API có từ iOS 17+ vẫn có thể crash. Sau khi đổi, đóng hẳn app rồi mở lại (vuốt lên từ dock); App Store/installd đọc lại ngay. Tắt công tắc để trả về iOS thật."]];
     _specifiers = list;
@@ -126,6 +136,23 @@ static void ISSyncToState(void) {
                              (__bridge CFStringRef)ISDomain);
     CFPreferencesAppSynchronize((__bridge CFStringRef)ISDomain);
     ISSyncToState();
+}
+
+- (void)showLog {
+    NSString *text = ISReadLog();
+    UIAlertController *alert = [UIAlertController
+        alertControllerWithTitle:@"Nhật ký iOS27Spoof"
+                         message:text
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Sao chép"
+                                            style:UIAlertActionStyleDefault
+                                          handler:^(UIAlertAction *a) {
+        [UIPasteboard generalPasteboard].string = text;
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Đóng"
+                                            style:UIAlertActionStyleCancel
+                                          handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)apply {

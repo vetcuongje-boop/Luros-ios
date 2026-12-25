@@ -8,6 +8,11 @@
 		<array>
 			<string>*</string>
 		</array>
+		<key>Bundles</key>
+		<array>
+			<string>com.apple.AppStore</string>
+			<string>com.apple.UIKit</string>
+		</array>
 	</dict>
 </dict>
 </plist>

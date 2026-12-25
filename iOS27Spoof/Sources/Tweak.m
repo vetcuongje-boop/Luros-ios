@@ -16,6 +16,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <dlfcn.h>
 #include <mach-o/dyld.h>
+#include <mach-o/dyld_images.h>
 #import <UIKit/UIDevice.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
@@ -39,8 +40,8 @@ static NSString *ISRewriteUA(NSString *ua) {
         re = [NSRegularExpression regularExpressionWithPattern:@"iOS/[0-9]+(?:\\.[0-9]+)*"
                                                       options:0 error:nil];
     });
-    ISConfig cfg = ISLoadConfig();
-    NSString *replacement = [NSString stringWithFormat:@"iOS/%s", cfg.version];
+    NSString *replacement = ISAppStoreProcess() ? @"iOS/99.0.0"
+        : [NSString stringWithFormat:@"iOS/%s", ISLoadConfig().version];
     return [re stringByReplacingMatchesInString:ua options:0
                                       range:NSMakeRange(0, ua.length)
                                withTemplate:replacement];
@@ -72,7 +73,11 @@ static int ISHookSysctlByName(const char *name, void *oldp, size_t *oldlenp,
                               void *newp, size_t newlen) {
     if (newp == NULL && name && ISProcessAllowed()) {
         ISConfig cfg = ISLoadConfig();
-        if (strcmp(name, "kern.osproductversion") == 0) return ISReturnString(cfg.version, oldp, oldlenp);
+        static int logged = 0;
+        if (strcmp(name, "kern.osproductversion") == 0) {
+            if (!logged) { logged = 1; ISLog(@"sysctlbyname kern.osproductversion -> %s", cfg.version); }
+            return ISReturnString(cfg.version, oldp, oldlenp);
+        }
         if (strcmp(name, "kern.osrelease") == 0)       return ISReturnString(cfg.kernel, oldp, oldlenp);
         if (strcmp(name, "kern.osversion") == 0)       return ISReturnString(cfg.build, oldp, oldlenp);
     }
@@ -83,7 +88,11 @@ static int ISHookSysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
                         void *newp, size_t newlen) {
     if (newp == NULL && name && namelen >= 2 && name[0] == CTL_KERN && ISProcessAllowed()) {
         ISConfig cfg = ISLoadConfig();
-        if (name[1] == KERN_OSRELEASE) return ISReturnString(cfg.kernel, oldp, oldlenp);
+        static int logged = 0;
+        if (name[1] == KERN_OSRELEASE) {
+            if (!logged) { logged = 1; ISLog(@"sysctl KERN_OSRELEASE -> %s", cfg.kernel); }
+            return ISReturnString(cfg.kernel, oldp, oldlenp);
+        }
         if (name[1] == KERN_OSVERSION) return ISReturnString(cfg.build, oldp, oldlenp);
     }
     return OrigSysctl(name, namelen, oldp, oldlenp, newp, newlen);
@@ -93,6 +102,8 @@ static CFTypeRef ISHookMGCopyAnswer(CFStringRef question) {
     if (ISProcessAllowed() && question) {
         if (CFEqual(question, CFSTR("ProductVersion"))) {
             ISConfig cfg = ISLoadConfig();
+            static int logged = 0;
+            if (!logged) { logged = 1; ISLog(@"MobileGestalt ProductVersion -> %s", cfg.version); }
             return CFStringCreateWithCString(kCFAllocatorDefault, cfg.version, kCFStringEncodingUTF8);
         }
     }
@@ -115,6 +126,8 @@ static NSString *(*OrigSystemVersion)(UIDevice *, SEL);
 static NSString *ISHookSystemVersion(UIDevice *self, SEL _cmd) {
     if (ISProcessAllowed()) {
         ISConfig cfg = ISLoadConfig();
+        static int logged = 0;
+        if (!logged) { logged = 1; ISLog(@"UIDevice.systemVersion -> %s", cfg.version); }
         return [NSString stringWithUTF8String:cfg.version];
     }
     return OrigSystemVersion(self, _cmd);
@@ -127,6 +140,8 @@ static BOOL (*OrigAtLeastVersion)(NSProcessInfo *, SEL, NSOperatingSystemVersion
 static NSOperatingSystemVersion ISHookOSVersion(NSProcessInfo *self, SEL _cmd) {
     if (ISProcessAllowed()) {
         ISConfig cfg = ISLoadConfig();
+        static int logged = 0;
+        if (!logged) { logged = 1; ISLog(@"NSProcessInfo.operatingSystemVersion -> %s", cfg.version); }
         NSOperatingSystemVersion v = {0, 0, 0};
         ISParseVersion(cfg.version, &v.majorVersion, &v.minorVersion, &v.patchVersion);
         return v;
@@ -156,12 +171,28 @@ static BOOL ISHookAtLeastVersion(NSProcessInfo *self, SEL _cmd, NSOperatingSyste
 
 static void (*OrigSetValue)(id, SEL, id, id);
 static void (*OrigAddValue)(id, SEL, id, id);
+static void (*OrigAddHeaders)(id, SEL, id);
+
+static void ISHookAddHeaders(id self, SEL _cmd, id headers) {
+    if (ISAppStoreProcess() && [headers isKindOfClass:[NSDictionary class]]) {
+        NSMutableDictionary *copy = [headers mutableCopy];
+        NSString *ua = copy[@"User-Agent"] ?: copy[@"user-agent"];
+        if ([ua isKindOfClass:[NSString class]]) {
+            ISLog(@"NSURLSessionConfiguration HTTPAdditionalHeaders UA %@ -> %@", ua, ISRewriteUA(ua));
+            copy[@"User-Agent"] = ISRewriteUA(ua);
+            headers = copy;
+        }
+    }
+    OrigAddHeaders(self, _cmd, headers);
+}
 
 static void ISHookSetValue(id self, SEL _cmd, id value, id field) {
     if (ISAppStoreProcess() && [field isKindOfClass:[NSString class]] &&
         [value isKindOfClass:[NSString class]] &&
         [field caseInsensitiveCompare:@"User-Agent"] == NSOrderedSame) {
+        NSString *before = value;
         value = ISRewriteUA(value);
+        ISLog(@"UA setValue %@ -> %@ (url=%@)", before, value, [(NSMutableURLRequest *)self URL]);
     }
     OrigSetValue(self, _cmd, value, field);
 }
@@ -170,7 +201,9 @@ static void ISHookAddValue(id self, SEL _cmd, id value, id field) {
     if (ISAppStoreProcess() && [field isKindOfClass:[NSString class]] &&
         [value isKindOfClass:[NSString class]] &&
         [field caseInsensitiveCompare:@"User-Agent"] == NSOrderedSame) {
+        NSString *before = value;
         value = ISRewriteUA(value);
+        ISLog(@"UA addValue %@ -> %@", before, value);
     }
     OrigAddValue(self, _cmd, value, field);
 }
@@ -284,6 +317,23 @@ static void ISInstallObjCHooks(void) {
         OrigAddValue = (void *)method_getImplementation(m);
         method_setImplementation(m, (IMP)ISHookAddValue);
     }
+    Class conf = [NSURLSessionConfiguration class];
+    m = class_getInstanceMethod(conf, @selector(setHTTPAdditionalHeaders:));
+    if (m) {
+        OrigAddHeaders = (void *)method_getImplementation(m);
+        method_setImplementation(m, (IMP)ISHookAddHeaders);
+    }
+}
+
+static NSString *ISExecutableLogPath(void) {
+    uint32_t size = 0;
+    _NSGetExecutablePath(NULL, &size);
+    char *buf = (char *)malloc(size + 1);
+    if (!buf) return @"?";
+    if (_NSGetExecutablePath(buf, &size) != 0) { free(buf); return @"?"; }
+    NSString *p = [NSString stringWithUTF8String:buf];
+    free(buf);
+    return p ?: @"?";
 }
 
 __attribute__((constructor)) static void ISInit(void) {
@@ -306,6 +356,12 @@ __attribute__((constructor)) static void ISInit(void) {
             }
         }
         ISInstallObjCHooks();
-        if (ISInstallDaemon()) ISHookInstallCompatibility();
+        ISLog(@"loaded bundle=%@ exe=%@ allowed=%d appstore=%d installd=%d",
+              [[NSBundle mainBundle] bundleIdentifier] ?: @"(none)", ISExecutableLogPath(),
+              ISProcessAllowed(), ISAppStoreProcess(), ISInstallDaemon());
+        if (ISInstallDaemon()) {
+            ISHookInstallCompatibility();
+            ISLog(@"installd compatibility hooks installed");
+        }
     }
 }

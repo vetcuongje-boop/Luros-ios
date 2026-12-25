@@ -17,3 +17,5 @@ void ISSaveConfig(BOOL enabled, BOOL excludeSystem, NSString *version,
 BOOL ISProcessAllowed(void);
 BOOL ISAppStoreProcess(void);
 BOOL ISInstallDaemon(void);
+void ISLog(NSString *fmt, ...);
+NSString *ISReadLog(void);
