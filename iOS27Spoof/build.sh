@@ -11,10 +11,12 @@ mkdir -p dist
 version=$(sed -n 's/^Version: //p' control)
 
 compile() {
+    arch=$1
+    shift
     for source; do
-        "$CLANG" -target "$1-apple-ios15.0" -isysroot "$SDK" \
+        "$CLANG" -target "$arch-apple-ios15.0" -isysroot "$SDK" \
             -fobjc-arc -Os -Wall -Wextra -Wno-unused-parameter \
-            -c "Sources/$source.m" -o "$work/$source-$1.o"
+            -c "Sources/$source.m" -o "$work/$source-$arch.o"
     done
 }
 
