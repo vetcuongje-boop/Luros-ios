@@ -36,3 +36,8 @@ nhánh API không tồn tại. Gỡ tweak là trở lại số thật.
 - Filter dùng `Mode = Any` + `Executables: *` để libhooker nạp vào App Store, appstored, installd và app bên thứ ba (bản 1.2 thiếu `Mode = Any` nên chỉ nạp vào 4 tiến trình hệ thống).
 - Constructor trả về ngay, **không cài hook nào** nếu tiến trình không nằm trong danh sách được phép → SpringBoard/daemon hệ thống không bị đụng tới.
 - Thêm công tắc **Giả cho app bên thứ ba** để tắt riêng nếu có app bị văng.
+
+## Bản 1.4: tải full trên App Store + chọn từng app được giả
+- App Store / appstored / installd **luôn** được giả để tải bản đầy đủ mọi app, bất kể cài đặt từng app.
+- **Cài đặt → iOS27Spoof** liệt kê toàn bộ app đã cài, **mặc định tất cả TẮT**; chỉ bật công tắc app nào cần giả iOS 27 sau khi cài.
+- Có nút **Làm mới danh sách app** và **Xem nhật ký chẩn đoán**.

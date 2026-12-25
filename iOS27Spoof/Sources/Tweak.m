@@ -342,9 +342,10 @@ __attribute__((constructor)) static void ISInit(void) {
         CFBundleRef main = CFBundleGetMainBundle();
         CFStringRef bid = main ? CFBundleGetIdentifier(main) : NULL;
         BOOL active = ISProcessAllowed();
-        ISLog(@"loaded bundle=%@ exe=%@ active=%d appstore=%d installd=%d",
+        ISLog(@"loaded bundle=%@ exe=%@ active=%d appstore=%d installd=%d whitelisted=%d",
               bid ? (__bridge NSString *)bid : @"(none)", ISExecutableLogPath(),
-              active, ISAppStoreProcess(), ISInstallDaemon());
+              active, ISAppStoreProcess(), ISInstallDaemon(),
+              bid ? ISAppWhitelisted((__bridge NSString *)bid) : NO);
         // System processes, SpringBoard and disabled state: install ZERO hooks.
         if (!active) return;
 

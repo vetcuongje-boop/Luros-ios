@@ -38,7 +38,8 @@ for arch in arm64 arm64e; do
     compile "$arch" State Prefs
     link "iOS27SpoofPrefs-$arch" "$arch" -bundle \
         "$work/State-$arch.o" "$work/Prefs-$arch.o" \
-        -F"$SDK/System/Library/PrivateFrameworks" -framework Preferences
+        -F"$SDK/System/Library/PrivateFrameworks" -framework Preferences \
+        -framework MobileCoreServices
 done
 
 for name in iOS27Spoof.dylib iOS27SpoofPrefs; do

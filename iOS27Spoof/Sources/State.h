@@ -18,5 +18,8 @@ void ISSaveConfig(BOOL enabled, BOOL excludeSystem, BOOL thirdParty, NSString *v
 BOOL ISProcessAllowed(void);
 BOOL ISAppStoreProcess(void);
 BOOL ISInstallDaemon(void);
+BOOL ISAppWhitelisted(NSString *bundleID);
+void ISSetAppWhitelisted(NSString *bundleID, BOOL on);
+NSArray<NSString *> *ISWhitelistedApps(void);
 void ISLog(NSString *fmt, ...);
 NSString *ISReadLog(void);

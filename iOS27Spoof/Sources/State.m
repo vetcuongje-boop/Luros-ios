@@ -12,13 +12,14 @@
 
 NSString *const ISReloadNotification = @"com.lvc38.ios27spoof/reload";
 static const char *const kISLogPath = "/var/tmp/com.lvc38.ios27spoof.log";
+static const char *const kISAppsPath = "/var/tmp/com.lvc38.ios27spoof.apps";
 static const char *const kISStatePath = "/var/tmp/com.lvc38.ios27spoof.state";
 static os_unfair_lock gLock = OS_UNFAIR_LOCK_INIT;
 static BOOL gSeen = NO;
 static ino_t gIno = 0;
 static off_t gSize = 0;
 static struct timespec gMtime = {0, 0};
-static ISConfig gConfig = {YES, YES, YES, "27.0", "27.0.0", "27A1"};
+static ISConfig gConfig = {YES, YES, NO, "27.0", "27.0.0", "27A1"};
 
 void ISLog(NSString *fmt, ...) {
     // Pure C: safe to call from early-process constructors.
@@ -151,6 +152,63 @@ NSString *ISReadLog(void) {
     return out;
 }
 
+static int ISOpenAppsFile(int flags) {
+    int fd = open(kISAppsPath, flags | O_CLOEXEC | O_NOFOLLOW, 0666);
+    if (fd < 0) return -1;
+    struct stat st;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_nlink != 1) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+NSArray<NSString *> *ISWhitelistedApps(void) {
+    int fd = ISOpenAppsFile(O_RDONLY);
+    if (fd < 0) return @[];
+    char buf[16384] = {0};
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0) return @[];
+    NSMutableArray *list = [NSMutableArray array];
+    const char *p = buf;
+    const char *end = buf + n;
+    while (p < end) {
+        const char *nl = memchr(p, '\n', (size_t)(end - p));
+        size_t len = nl ? (size_t)(nl - p) : (size_t)(end - p);
+        if (len > 0 && len < 256) {
+            NSString *bid = [[NSString alloc] initWithBytes:p length:len encoding:NSUTF8StringEncoding];
+            if (bid.length) [list addObject:bid];
+        }
+        if (!nl) break;
+        p = nl + 1;
+    }
+    return list;
+}
+
+BOOL ISAppWhitelisted(NSString *bundleID) {
+    if (bundleID.length == 0) return NO;
+    for (NSString *item in ISWhitelistedApps()) {
+        if ([item isEqualToString:bundleID]) return YES;
+    }
+    return NO;
+}
+
+void ISSetAppWhitelisted(NSString *bundleID, BOOL on) {
+    if (bundleID.length == 0) return;
+    NSMutableArray *list = [ISWhitelistedApps() mutableCopy];
+    [list removeObject:bundleID];
+    if (on) [list addObject:bundleID];
+    NSString *text = [list count] ? [[list componentsJoinedByString:@"\n"] stringByAppendingString:@"\n"] : @"";
+    int fd = ISOpenAppsFile(O_WRONLY | O_CREAT);
+    if (fd < 0) return;
+    ftruncate(fd, 0);
+    fchmod(fd, 0666);
+    write(fd, text.UTF8String, text.length);
+    close(fd);
+    notify_post(ISReloadNotification.UTF8String);
+}
+
 static NSString *ISMainBundleID(void) {
     CFBundleRef main = CFBundleGetMainBundle();
     if (!main) return @"";
@@ -190,15 +248,10 @@ BOOL ISProcessAllowed(void) {
     if (!cfg.enabled) return NO;
     // App Store and installd must always see the raised version so that
     // downloads and MinimumOSVersion checks accept newer apps.
+    // App Store / appstored / installd are always spoofed so every app can be
+    // downloaded at its full current version regardless of the per-app list.
     if (ISAppStoreProcess() || ISInstallDaemon()) return YES;
-    if (!cfg.excludeSystem) return cfg.thirdParty;
-    if (!cfg.thirdParty) return NO;
     NSString *bid = ISMainBundleID();
-    if ([bid hasPrefix:@"com.apple."]) return NO;
-    NSString *exe = ISExecutablePath();
-    if ([exe hasPrefix:@"/System/"] || [exe hasPrefix:@"/Applications/"] ||
-        [exe hasPrefix:@"/usr/libexec/"]) {
-        return NO;
-    }
-    return YES;
+    if (bid.length == 0 || [bid hasPrefix:@"com.apple."]) return NO;
+    return ISAppWhitelisted(bid);
 }
