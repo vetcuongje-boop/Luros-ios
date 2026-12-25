@@ -198,6 +198,46 @@ Section: Tweaks
 Priority: Optional
 Homepage: https://vetcuongje-boop.github.io
 
+Package: com.lvc38.ios27spoof
+Name: iOS27Spoof
+Version: 1.5
+Architecture: iphoneos-arm64
+Description: Giả iOS 27.0 trên iOS 16.3 để tải và chạy app đòi iOS 17+ (Claude, Gemini, app AI...).
+ Báo phiên bản mới cho App Store, installd và mọi app bên thứ ba; app hệ thống giữ số thật. Có màn hình Cài đặt để bật/tắt và chỉnh số phiên bản. Chỉ giả số phiên bản, không cấp API thật của iOS mới.
+Maintainer: lvc38 <vetcuongje@gmail.com>
+Author: lvc38
+Section: Tweaks
+Depends: mobilesubstrate, preferenceloader, firmware (>= 15.0), firmware (<< 19.0)
+Icon: https://vetcuongje-boop.github.io/CydiaIcon.png
+Filename: debs/com.lvc38.ios27spoof_1.5_iphoneos-arm64.deb
+Size: 83464
+MD5sum: 9dd693b2fab995c8b1b35630574eb6a2
+SHA1: e8e082e37339c08b9899408cdc88b5e8736ff65b
+SHA256: 7e13a858589e06eafddaa2d99f9f05962d7e9097ccef9a673217449cb80e4ac4
+Section: Tweaks
+Priority: Optional
+Homepage: https://vetcuongje-boop.github.io
+
+Package: com.lvc38.ios27spoof
+Name: iOS27Spoof
+Version: 1.5
+Architecture: iphoneos-arm64e
+Description: Giả iOS 27.0 trên iOS 16.3 để tải và chạy app đòi iOS 17+ (Claude, Gemini, app AI...).
+ Báo phiên bản mới cho App Store, installd và mọi app bên thứ ba; app hệ thống giữ số thật. Có màn hình Cài đặt để bật/tắt và chỉnh số phiên bản. Chỉ giả số phiên bản, không cấp API thật của iOS mới.
+Maintainer: lvc38 <vetcuongje@gmail.com>
+Author: lvc38
+Section: Tweaks
+Depends: mobilesubstrate, preferenceloader, firmware (>= 15.0), firmware (<< 19.0)
+Icon: https://vetcuongje-boop.github.io/CydiaIcon.png
+Filename: debs/com.lvc38.ios27spoof_1.5_iphoneos-arm64e.deb
+Size: 83624
+MD5sum: 675b75c19f0dce865eb23c8cad4ce454
+SHA1: 36b24554c08e3228382218f0ec09acb99b924329
+SHA256: f0d942920396ba5280f69521b87e3f636132e19b046c4c9312a5ab9a15bf2ce8
+Section: Tweaks
+Priority: Optional
+Homepage: https://vetcuongje-boop.github.io
+
 Package: com.vetcuongje.island14
 Name: Island14
 Version: 4.2
