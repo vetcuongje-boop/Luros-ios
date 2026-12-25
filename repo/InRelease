@@ -5,24 +5,24 @@ Origin: lvc38
 Label: lvc38
 Suite: stable
 Codename: lvc38
-Date: Fri, 25 Dec 2026 08:47:22 UTC
+Date: Fri, 25 Dec 2026 09:14:59 UTC
 Architectures: iphoneos-arm64 iphoneos-arm64e
 Components: main
-Description: Kho lvc38 - Island14 va cac tweak cho iPhone tai tho
- md5sum: ae8b0aff3a22c1714c01b7752dd2bfc9 2464 Packages
- md5sum: 5de44aba252eaac5e7b8f47de604ee42 969 Packages.gz
- sha1: eec2a9cb8683dcc65675bebace16c0e783c8c534 2464 Packages
- sha1: a61a686a170bdf267ecae196f63eb66c9f7b9c42 969 Packages.gz
- sha256: 8457470fce3e663a5693ea3c32c0a96c419bf65f4109310345ebf3920e97b9bb 2464 Packages
- sha256: 0aba43e0ba9e1904570b417cc5cebc48c2cb0f96b95258a47f46175335cdb3a4 969 Packages.gz
+Description: Kho lvc38 - tong hop nhieu tweak iOS
+ md5sum: a16188dbed8419fe3f5367aef45f602d 2550 Packages
+ md5sum: 95139af30db49602b36726ea9c4bc31e 980 Packages.gz
+ sha1: f3ce7b1037c893dd7199d0ec3abb72469a96108c 2550 Packages
+ sha1: 260bb004b767ec9ec5ace85fd29df537b0e28f0e 980 Packages.gz
+ sha256: f039c648f2363edeaa2fe95f31c050a79aa48628c118d62aa4db0f28ace8c479 2550 Packages
+ sha256: 07fcca2a21d2c52c4b021b336ea78cadec91d5cba2a93f246cc6ce43ad04cdd4 980 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-wsBzBAABCAAdBQJrLi2aFiEEKXUJ1pOBmZrj5JzNxBka3Do42nUACgkQxBka3Do4
-2nXlKggAmA7i89EbaIbvswR0S7YNBbCo9bwlXiE4mMUU5ZtsZRrC03bB/kmdfMMK
-ToSCuw+EXmlMSXtFc08D5Ftm8TFNQu3igHGpLyMH3NtP+g+7vS4OL9gHF0bUyZWS
-RTtQZ8P9sm4J9BnQ4YO233y1xAR5RlY+7dt2COwHXNLcGaQsqEd1RU9Zr5P6JVOi
-4Bv8qBmgbHe0RP4lwnZQjqKpXvtgaCf6/Vq409U6Qy89CSbSacWjq/Zl0KcmJXGp
-49krr+RukHNE1e6jOxB2dEA4eaooI5PBlqSNtBrsKY0KTHoOY3h452rWsXIK6P2E
-0oTVqxDNB1hfXQff8Twq+IGH2K9gVg==
-=xb2a
+wsBzBAABCAAdBQJrLjQTFiEEKXUJ1pOBmZrj5JzNxBka3Do42nUACgkQxBka3Do4
+2nVxKAgA2UYHd79fsfnDob2DgVEMzr+xwS1w2PqoLhD3AHl/h3Mz2mKA+/lpkwra
+fMlUGq/FyFYhW9D2++OvZBOwWVXlUFLRii0vg5aQMS9DPWn5xu4Zl3BhiUV82dwV
+cdjNh/aVG+owZayVCEYRIaLp44E4Jp8GbE7s6WcLDTG81olsa5zg5gGrx6Ieqbo+
+/LqMobay4W9rnHY/yCbDhPQiagq7v0R3g8P8gxMKBoMcA6UXNYyozsduKXskzNeP
+xr36g4DSkGJjQ9sw95iNGLc1hN7WPeLcjumpJ5wGILZjmpf7tE+m2bxesCA+5oSK
+BXKm5oTLtTJmIixkTIMLfGGHEyZTcQ==
+=wH1n
 -----END PGP SIGNATURE-----

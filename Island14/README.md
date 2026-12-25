@@ -146,8 +146,9 @@ trên mọi thời điểm đổi trạng thái (công tắc **“Hiệu ứng i
 
 ## Thêm repo Sileo (tự cập nhật)
 
-Repo APT tên **lvc38** nằm trong thư mục `repo/` của chính repo này, đã ký bằng
-khoá GPG (`InRelease`, `Release.gpg`, `public.asc`).
+Repo APT tổng hợp tên **lvc38** (nhiều tweak iOS) nằm trong thư mục `repo/` của chính repo này,
+đã ký bằng khoá GPG (`InRelease`, `Release.gpg`, `public.asc`), có icon nguồn `CydiaIcon.png`
+và `Icon:` cho từng gói. Muốn thêm tweak khác: đặt file `.deb` vào `repo/debs/` rồi chạy `python3 repo/generate.py repo/.private.key`.
 
 1. Vào **Sileo → Sources (Nguồn) → +**, nhập:
    `https://vetcuongje-boop.github.io/Luros-ios/`

@@ -1,9 +1,10 @@
 # https://vetcuongje-boop.github.io/
 
-Nguồn APT/Sileo **lvc38** (Island14). Copy toàn bộ file trong thư mục này lên gốc
+Nguồn APT/Sileo tổng hợp **lvc38** (nhiều tweak iOS; hiện có Island14 4.2). Copy toàn bộ file trong thư mục này lên gốc
 của repo `vetcuongje-boop.github.io` (bỏ qua file README.md này nếu muốn).
 
 Cấu trúc cần có ở gốc repo:
+- `CydiaIcon.png` (icon nguồn)
 - `Packages`, `Packages.gz`
 - `Release`, `Release.gpg`, `InRelease`
 - `public.key`, `public.asc`, `pubkey.gpg`
