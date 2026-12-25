@@ -17,6 +17,7 @@
 #include <dlfcn.h>
 #include <mach-o/dyld.h>
 #include <mach-o/dyld_images.h>
+#include <stdio.h>
 #import <UIKit/UIDevice.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
@@ -356,8 +357,10 @@ __attribute__((constructor)) static void ISInit(void) {
             }
         }
         ISInstallObjCHooks();
+        CFBundleRef main = CFBundleGetMainBundle();
+        CFStringRef bid = main ? CFBundleGetIdentifier(main) : NULL;
         ISLog(@"loaded bundle=%@ exe=%@ allowed=%d appstore=%d installd=%d",
-              [[NSBundle mainBundle] bundleIdentifier] ?: @"(none)", ISExecutableLogPath(),
+              bid ? (__bridge NSString *)bid : @"(none)", ISExecutableLogPath(),
               ISProcessAllowed(), ISAppStoreProcess(), ISInstallDaemon());
         if (ISInstallDaemon()) {
             ISHookInstallCompatibility();

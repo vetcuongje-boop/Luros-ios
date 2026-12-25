@@ -82,11 +82,11 @@ static void ISRebindImage(void *header, intptr_t slide) {
             for (uint32_t j = 0; j < seg->nsects; j++) {
                 const char *sect = secs[j].sectname;
                 const char *segname = secs[j].segname;
+                // Only __la_symbol_ptr: __got holds pointer-authenticated
+                // values on arm64e and must not be written with raw pointers.
+                (void)segname;
                 int isStub = strcmp(sect, "__la_symbol_ptr") == 0;
-                int isGot = strcmp(sect, "__got") == 0 &&
-                             (strcmp(segname, "__DATA_CONST") == 0 ||
-                              strcmp(segname, "__DATA") == 0);
-                if (isStub || isGot) {
+                if (isStub) {
                     ISRebindSection(node, (ISSection *)&secs[j], slide,
                                     symtab, strtab, indirect);
                 }

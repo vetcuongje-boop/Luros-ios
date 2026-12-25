@@ -14,32 +14,25 @@ NSString *const ISReloadNotification = @"com.lvc38.ios27spoof/reload";
 static const char *const kISLogPath = "/var/tmp/com.lvc38.ios27spoof.log";
 
 void ISLog(NSString *fmt, ...) {
+    // Pure C: safe to call from early-process constructors.
     va_list args;
     va_start(args, fmt);
     NSString *body = [[NSString alloc] initWithFormat:fmt arguments:args];
     va_end(args);
-    NSDate *now = [NSDate date];
-    NSDateFormatter *df = [[NSDateFormatter alloc] init];
-    df.dateFormat = @"HH:mm:ss";
-    NSString *line = [NSString stringWithFormat:@"[%@ %@] %@\n",
-                      [df stringFromDate:now],
-                      [[NSProcessInfo processInfo] processName] ?: @"?",
-                      body];
+    time_t now = time(NULL);
+    struct tm tm;
+    gmtime_r(&now, &tm);
+    char ts[16];
+    strftime(ts, sizeof(ts), "%H:%M:%S", &tm);
+    char line[1024];
+    int n = snprintf(line, sizeof(line), "[%s %s] %s\n", ts, getprogname(),
+                     body.UTF8String ?: "(null)");
     int fd = open(kISLogPath, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0666);
     if (fd >= 0) {
-        fchmod(fd, 0666);
-        write(fd, line.UTF8String, line.length);
+        write(fd, line, (size_t)(n > 0 ? (n < (int)sizeof(line) ? n : (int)sizeof(line)) : 0));
         close(fd);
     }
 }
-
-static const char *const kISStatePath = "/var/tmp/com.lvc38.ios27spoof.state";
-static os_unfair_lock gLock = OS_UNFAIR_LOCK_INIT;
-static BOOL gSeen = NO;
-static ino_t gIno = 0;
-static off_t gSize = 0;
-static struct timespec gMtime = {0, 0};
-static ISConfig gConfig = {YES, YES, "27.0", "27.0.0", "27A1"};
 
 static void ISCopyLine(const char *src, char *dst, size_t cap) {
     size_t n = 0;
@@ -142,6 +135,13 @@ NSString *ISReadLog(void) {
     return out;
 }
 
+static NSString *ISMainBundleID(void) {
+    CFBundleRef main = CFBundleGetMainBundle();
+    if (!main) return @"";
+    CFStringRef bid = CFBundleGetIdentifier(main);
+    return bid ? (__bridge NSString *)bid : @"";
+}
+
 static NSString *ISExecutablePath(void) {
     uint32_t size = 0;
     _NSGetExecutablePath(NULL, &size);
@@ -157,7 +157,7 @@ static NSString *ISExecutablePath(void) {
 }
 
 BOOL ISAppStoreProcess(void) {
-    NSString *bid = [[NSBundle mainBundle] bundleIdentifier] ?: @"";
+    NSString *bid = ISMainBundleID();
     if ([bid isEqualToString:@"com.apple.AppStore"]) return YES;
     NSString *exe = ISExecutablePath();
     NSString *base = exe.lastPathComponent;
@@ -176,7 +176,7 @@ BOOL ISProcessAllowed(void) {
     // downloads and MinimumOSVersion checks accept newer apps.
     if (ISAppStoreProcess() || ISInstallDaemon()) return YES;
     if (!cfg.excludeSystem) return YES;
-    NSString *bid = [[NSBundle mainBundle] bundleIdentifier] ?: @"";
+    NSString *bid = ISMainBundleID();
     if ([bid hasPrefix:@"com.apple."]) return NO;
     NSString *exe = ISExecutablePath();
     if ([exe hasPrefix:@"/System/"] || [exe hasPrefix:@"/Applications/"] ||
