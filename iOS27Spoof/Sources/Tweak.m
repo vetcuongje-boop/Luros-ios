@@ -15,6 +15,8 @@
 #import "State.h"
 #include <CoreFoundation/CoreFoundation.h>
 #include <dlfcn.h>
+#include <mach-o/dyld.h>
+#import <UIKit/UIDevice.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
 #include <stdlib.h>
@@ -49,7 +51,8 @@ static NSString *ISRewriteUA(NSString *ua) {
 static int (*OrigSysctlByName)(const char *, void *, size_t *, void *, size_t);
 static int (*OrigSysctl)(int *, u_int, void *, size_t *, void *, size_t);
 static CFTypeRef (*OrigMGCopyAnswer)(CFStringRef);
-static void (*OrigCFHTTPSetHeader)(CFHTTPMessageRef, CFStringRef, CFStringRef);
+typedef const struct __CFHTTPMessage *ISHTTPMessageRef;
+static void (*OrigCFHTTPSetHeader)(ISHTTPMessageRef, CFStringRef, CFStringRef);
 
 static int ISReturnString(const char *value, void *oldp, size_t *oldlenp) {
     size_t len = strlen(value) + 1;
@@ -96,7 +99,7 @@ static CFTypeRef ISHookMGCopyAnswer(CFStringRef question) {
     return OrigMGCopyAnswer ? OrigMGCopyAnswer(question) : NULL;
 }
 
-static void ISHookCFHTTPSetHeader(CFHTTPMessageRef msg, CFStringRef field, CFStringRef value) {
+static void ISHookCFHTTPSetHeader(ISHTTPMessageRef msg, CFStringRef field, CFStringRef value) {
     if (ISAppStoreProcess() && field && value &&
         CFEqual(field, CFSTR("User-Agent"))) {
         NSString *rewritten = ISRewriteUA((__bridge NSString *)value);
