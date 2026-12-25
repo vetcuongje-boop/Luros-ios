@@ -1,0 +1,9 @@
+Package: com.vetcuongje.coreclock
+Name: CoreClock
+Version: 2.3.0
+Architecture: iphoneos-arm64e
+Depends: mobilesubstrate, preferenceloader, com.opa334.ccsupport
+Section: Tweaks
+Maintainer: vetcuongje-boop
+Author: vetcuongje-boop
+Description: Floating panel with the clock (MHz) and load of every CPU core and the GPU, chip temperature, battery, RAM and network. Power saving and gaming modes that hold the CPU at a clock and apps at 30 fps, keep iOS from slowing it down or force every core to a high clock. Adjustable in Settings and Control Center.

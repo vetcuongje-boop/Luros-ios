@@ -1,0 +1,51 @@
+# Builds the Island14 tweak and commits the .deb to the branch.
+name: Island14
+
+on:
+  push:
+    branches: [arena/9cf02755-luros-ios, arena/2ff97284-luros-ios]
+    paths:
+      - Island14/Sources/**
+      - Island14/*.plist
+      - Island14/scripts/**
+      - Island14/Prefs/**
+      - Island14/control
+      - Island14/build.sh
+      - .github/workflows/island14.yml
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch theos's toolchain and SDK
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o tc.tar.xz https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-x86_64.tar.xz
+          curl -fsSL -o sdk.tar.xz https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz
+          mkdir tc sdk && tar -xf tc.tar.xz -C tc && tar -xf sdk.tar.xz -C sdk
+      - name: Build
+        run: |
+          # Swift's clang is Apple's and builds the current arm64e ABI; the
+          # clang in theos's toolchain is too old for that.
+          export CLANG="$(dirname "$(readlink -f "$(command -v swift)")")/clang"
+          export TOOLCHAIN="$RUNNER_TEMP/tc/linux/iphone/bin"
+          export SDK="$RUNNER_TEMP/sdk/iPhoneOS16.5.sdk"
+          Island14/build.sh > build.log 2>&1 || {
+            echo "::error title=build::$(tail -c 3000 build.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          }
+          cat build.log
+      - name: Commit the package
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Island14/dist
+          git diff --cached --quiet && exit 0
+          git commit -qm "Island14: package built from ${GITHUB_SHA::7}"
+          git pull -q --rebase origin "$GITHUB_REF_NAME"
+          git push -q origin "HEAD:$GITHUB_REF_NAME"

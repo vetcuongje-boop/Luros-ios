@@ -1,0 +1,12 @@
+Package: com.vetcuongje.island14
+Name: Island14
+Version: 4.2
+Architecture: iphoneos-arm64e
+Description: Dynamic Island cho iPhone tai thỏ (iOS 16–18), không cần VisibleIsland.
+ Tùy chỉnh trong Cài đặt: độ rộng, kích thước, màu, độ mờ, dời xuống dưới tai thỏ, ẩn, banner, viền cầu vồng.
+ Mọi trạng thái thật (sạc, im lặng, mic/camera, quay màn hình, nhạc YouTube/Spotify, Live Activity) đều có hiệu ứng mờ rồi hiện rõ; icon giờ/sóng/Wi-Fi/pin bám sát island từng khung hình để né mà không bị đè, không rung khi né; chấm mic/camera đúng toạ độ iPhone 14; chỉnh độ mờ sạch không vạch kẻ.
+ Gỡ gói là trả lại như cũ.
+Maintainer: vetcuongje <vetcuongje@gmail.com>
+Author: vetcuongje
+Section: Tweaks
+Depends: mobilesubstrate, preferenceloader, firmware (>= 16.0), firmware (<< 19.0)

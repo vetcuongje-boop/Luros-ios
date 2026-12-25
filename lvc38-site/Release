@@ -1,0 +1,14 @@
+Origin: lvc38
+Label: lvc38
+Suite: stable
+Codename: lvc38
+Date: Fri, 25 Dec 2026 10:42:22 UTC
+Architectures: iphoneos-arm64 iphoneos-arm64e
+Components: main
+Description: Kho lvc38 - tong hop nhieu tweak iOS
+ md5sum: 3a040f9b6241f357d0288ab95ecfe188 18768 Packages
+ md5sum: c165b0c1ea81669f0b19b10970a696e7 3162 Packages.gz
+ sha1: cd34f26f1dcdb59284382bd76d8a8a543bf0ca64 18768 Packages
+ sha1: 5e72539dbea67e9bf5f106d90005b6530ab6196a 3162 Packages.gz
+ sha256: a50c79c28e49c1e213e79d1d8e2c4d1000891ff9d1e72bc7f4ce218e0af25815 18768 Packages
+ sha256: 8f78dff0cf9cbb448849cc0039e29b1d5db0bcdffdd9d36e8d4794e6272763dd 3162 Packages.gz
