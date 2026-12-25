@@ -68,14 +68,14 @@ def release(packages: bytes, packages_gz: bytes) -> str:
     hp, hg = hashes(packages), hashes(packages_gz)
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%a, %d %b %Y %H:%M:%S UTC")
     lines = [
-        "Origin: Island14",
-        "Label: Island14",
+        "Origin: lvc38",
+        "Label: lvc38",
         "Suite: stable",
-        "Codename: island14",
+        "Codename: lvc38",
         "Date: " + now,
         "Architectures: iphoneos-arm64 iphoneos-arm64e",
         "Components: main",
-        "Description: Island14 Dynamic Island tweaks for iPhone X to 15",
+        "Description: Kho lvc38 - Island14 va cac tweak cho iPhone tai tho",
     ]
     for kind in ("MD5Sum", "SHA1", "SHA256"):
         for name, data, h in (("Packages", packages, hp), ("Packages.gz", packages_gz, hg)):
@@ -96,7 +96,7 @@ def sign(release_text: str, key_path: Path):
     else:
         key = pgpy.PGPKey.new(PubKeyAlgorithm.RSAEncryptOrSign, 2048)
         key.add_uid(
-            pgpy.PGPUID.new("Island14 Repo", email="vetcuongje@gmail.com"),
+            pgpy.PGPUID.new("lvc38", email="vetcuongje@gmail.com"),
             usage={KeyFlags.Sign},
             hashes=[HashAlgorithm.SHA256],
             ciphers=[SymmetricKeyAlgorithm.AES256],

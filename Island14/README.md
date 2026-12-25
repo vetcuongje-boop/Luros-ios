@@ -146,7 +146,7 @@ trên mọi thời điểm đổi trạng thái (công tắc **“Hiệu ứng i
 
 ## Thêm repo Sileo (tự cập nhật)
 
-Repo APT của Island14 nằm trong thư mục `repo/` của chính repo này, đã ký bằng
+Repo APT tên **lvc38** nằm trong thư mục `repo/` của chính repo này, đã ký bằng
 khoá GPG (`InRelease`, `Release.gpg`, `public.asc`).
 
 1. Vào **Sileo → Sources (Nguồn) → +**, nhập:
@@ -156,7 +156,7 @@ khoá GPG (`InRelease`, `Release.gpg`, `public.asc`).
    Workflow `.github/workflows/sileo-repo.yml` sẽ tự đăng `repo/` lên địa chỉ trên.
 3. Nếu Sileo hỏi khoá ký, nhập/import `repo/public.asc` (vân tay khoá
    `2975 09D6 9381 999A E3E4 9CCD C419 1ADC 3A38 DA75`), hoặc chọn tin cậy nguồn.
-4. Sau đó tìm **Island14** trong Sileo → Cài / Cập nhật; mỗi bản mới mình đẩy lên
+4. Trong Sileo → Nguồn sẽ hiện tên **lvc38**; vào **Kho** tìm **Island14** → Cài / Cập nhật; mỗi bản mới mình đẩy lên
    `Island14/dist/` sẽ được `repo/generate.py` đưa vào `Packages` tự động.
 
 Để tự ký khi cập nhật repo trên GitHub: lưu nội dung `repo/.private.key` vào

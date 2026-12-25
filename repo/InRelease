@@ -1,14 +1,14 @@
 -----BEGIN PGP SIGNED MESSAGE-----
 Hash: SHA256
 
-Origin: Island14
-Label: Island14
+Origin: lvc38
+Label: lvc38
 Suite: stable
-Codename: island14
-Date: Fri, 25 Dec 2026 08:36:12 UTC
+Codename: lvc38
+Date: Fri, 25 Dec 2026 08:40:25 UTC
 Architectures: iphoneos-arm64 iphoneos-arm64e
 Components: main
-Description: Island14 Dynamic Island tweaks for iPhone X to 15
+Description: Kho lvc38 - Island14 va cac tweak cho iPhone tai tho
  md5sum: ae8b0aff3a22c1714c01b7752dd2bfc9 2464 Packages
  md5sum: 5de44aba252eaac5e7b8f47de604ee42 969 Packages.gz
  sha1: eec2a9cb8683dcc65675bebace16c0e783c8c534 2464 Packages
@@ -17,12 +17,12 @@ Description: Island14 Dynamic Island tweaks for iPhone X to 15
  sha256: 0aba43e0ba9e1904570b417cc5cebc48c2cb0f96b95258a47f46175335cdb3a4 969 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-wsBzBAABCAAdBQJrLir8FiEEKXUJ1pOBmZrj5JzNxBka3Do42nUACgkQxBka3Do4
-2nWUuQgAwj6Jzc5PNMueDJ8/J8DHu3Ej+BYjaljH/gu5TrG3ZJtQCmbEJgZnadNZ
-z6YlVgmrYWtMPH4cA/IUboIXD8r25cFcfl22i6KxBRYgWYEEMYM+9D99xRvodx9R
-cbrcxhYBw+V+8IfX66hah5UXfpMsYMgTYkAtzBPJrlFpSAvIPaYNBf9uWaz0Xc7d
-UeJxbsuaJx1Eet90wYmgqycKYCXSMn9pH8ooU8/+SVZrj9VR9POxxrRfd/MdUYZ1
-1i1+VbwaX9ex6+cKheWgxYzYZEyz4DAAX500EimmzeAkq+KcCDRn7oiEyhUYsWrd
-6yFQX4Xyg197e9tT6BqTgkoMgy4tsg==
-=0m/1
+wsBzBAABCAAdBQJrLiv5FiEEKXUJ1pOBmZrj5JzNxBka3Do42nUACgkQxBka3Do4
+2nVh5Af9FsfoXN/WdQRa309RJ7xYaw2bpDmViebbg4/b03CgMIiFJah/CH0iHqy2
+P2pOy4zMZbatvPFwdCqLS4d4jtmDbI5pmZFJbBeb2P1i4DqTguL95sCsOpwcbzOn
+B5ffRCdGlZOsXSm4b36lpli4mhr/+aNsLi9VQVIzmvBLKy1ItO1yAvlwR3TqULK3
+HNfrncs1boeQgp178zOSBr7Re4Ji9cyvTuSaPGr5dqTcwABYIcf1vlbsnN3PqreF
+ow5zXAlQ1LE2m7V8WYUUi+SHQdjWHtmaivy629VMSjSqGbRdMAVagoIuBQQtSI3h
+IGhiIA2Ct7lo/7weo2Fvg+8naChuHA==
+=0OkN
 -----END PGP SIGNATURE-----
