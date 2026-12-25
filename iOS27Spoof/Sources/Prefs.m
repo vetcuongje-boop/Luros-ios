@@ -279,7 +279,7 @@ typedef NS_ENUM(NSInteger, PSCellType) {
     NSMutableArray *list = [NSMutableArray array];
 
     [list addObject:[self group:@"App Store"
-        footer:@"App Store, itunesstored, appstored và installd luôn được giả phiên bản để tải được bản đầy đủ mọi app, không cần tick ở danh sách bên dưới."]];
+        footer:@"BẬT công tắc dưới đây → bấm Get/Mua app đòi iOS 18 để Apple cấp license → rồi TẮT công tắc → mở lại App Store, chọn «Tải phiên bản cuối tương thích». App Store, itunesstored, appstored và installd luôn được giả phiên bản."]];
     [list addObject:[self toggle:@"Bật giả phiên bản" key:@"enabled"]];
     [list addObject:[self field:@"Phiên bản hiển thị" key:@"version" placeholder:@"27.0"]];
     [list addObject:[self field:@"Phiên bản kernel" key:@"kernel" placeholder:@"27.0.0"]];
@@ -307,7 +307,7 @@ typedef NS_ENUM(NSInteger, PSCellType) {
     [list addObject:[self group:nil
         footer:[NSString stringWithFormat:@"Phiên bản dylib đang nạp: %@ (nếu hiện ‘chưa nạp’ hoặc bản cũ thì Respring lại / cài lại gói).", ISRunningVersion()]]];
     [list addObject:[self group:@"Lưu ý"
-        footer:@"Chỉ đổi số phiên bản, không cấp API thật của iOS 27; app dùng API mới có thể crash. Tắt ‘Bật giả phiên bản’ để trả lại toàn bộ số thật."]];
+        footer:@"Đã thêm lớp API (@available / Swift #available) chỉ cho app bạn tick, cùng hook mua MZBuy và installd. Không thể cấp framework iOS 18 thật từ hệ thống iOS 16.3: app gọi API không tồn tại vẫn có thể crash; hãy tải bản cuối tương thích sau khi mua."]];
     _specifiers = list;
     return _specifiers;
 }

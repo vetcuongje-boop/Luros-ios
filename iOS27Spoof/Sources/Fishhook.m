@@ -15,7 +15,7 @@ typedef struct nlist_64 ISNList;
 
 typedef struct ISRebindingNode {
     struct ISRebindingNode *next;
-    struct ISRebinding *bindings;
+    struct ISRebinding *bindings; // heap-owned copy: callers pass stack arrays
     size_t count;
 } ISRebindingNode;
 
@@ -103,7 +103,13 @@ static void ISImageAdded(const struct mach_header *mh, intptr_t slide) {
 int ISRebindSymbols(struct ISRebinding *rebindings, size_t count) {
     ISRebindingNode *node = (ISRebindingNode *)calloc(1, sizeof(ISRebindingNode));
     if (!node) return -1;
-    node->bindings = rebindings;
+    node->bindings = (struct ISRebinding *)calloc(count ? count : 1,
+                                                  sizeof(struct ISRebinding));
+    if (!node->bindings) {
+        free(node);
+        return -1;
+    }
+    memcpy(node->bindings, rebindings, count * sizeof(struct ISRebinding));
     node->count = count;
     pthread_mutex_lock(&gLock);
     node->next = gHead;

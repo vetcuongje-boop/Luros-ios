@@ -266,6 +266,14 @@ static NSString *ISExecutablePath(void) {
     return path ?: @"";
 }
 
+BOOL ISThirdPartyAllowed(void) {
+    // Framework/API-level spoofing only goes into explicitly whitelisted
+    // third-party apps, never into system daemons or SpringBoard.
+    if (!ISProcessAllowed() || ISAppStoreProcess() || ISInstallDaemon()) return NO;
+    NSString *bid = ISMainBundleID();
+    return bid.length > 0 && ISAppWhitelisted(bid);
+}
+
 BOOL ISAppStoreProcess(void) {
     NSString *bid = ISMainBundleID();
     if ([bid isEqualToString:@"com.apple.AppStore"]) return YES;

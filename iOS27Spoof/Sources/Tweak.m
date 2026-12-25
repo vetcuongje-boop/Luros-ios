@@ -6,11 +6,13 @@
 //   UIDevice.systemVersion
 //   NSProcessInfo version methods
 //   MobileGestalt ProductVersion
-//   App Store / appstored HTTP User-Agent
-//   installd MinimumOSVersion compatibility checks
+//   App Store / appstored / itunesstored purchase HTTP User-Agent (AppStoreTroller)
+//   Clang @available / Swift #available framework API checks (whitelisted apps only)
+//   installd MinimumOSVersion + metadata compatibility checks (LowerInstall)
 //
-// #available / @available checks are deliberately left on the real OS version:
-// faking those makes apps call APIs that iOS 16.3 does not implement.
+// Apple's iOS 18 frameworks are part of the sealed system volume and cannot be
+// injected; #available is raised only for explicitly whitelisted third-party
+// apps, never for system processes or SpringBoard.
 #import "Fishhook.h"
 #import "State.h"
 #include <CoreFoundation/CoreFoundation.h>
@@ -41,11 +43,34 @@ static NSString *ISRewriteUA(NSString *ua) {
         re = [NSRegularExpression regularExpressionWithPattern:@"iOS/[0-9]+(?:\\.[0-9]+)*"
                                                       options:0 error:nil];
     });
+    // AppStoreTroller's buyProduct UA is 99.0.0 so Apple accepts the purchase;
+    // disabling the tweak afterwards exposes "download last compatible version".
     NSString *replacement = ISAppStoreProcess() ? @"iOS/99.0.0"
         : [NSString stringWithFormat:@"iOS/%s", ISLoadConfig().version];
     return [re stringByReplacingMatchesInString:ua options:0
                                       range:NSMakeRange(0, ua.length)
                                withTemplate:replacement];
+}
+
+static BOOL ISIsPurchaseURL(NSURL *url) {
+    NSString *s = url.absoluteString.lowercaseString;
+    if (s.length == 0) return NO;
+    return [s containsString:@"mzbuy.woa/wa/buyproduct"] ||
+           [s containsString:@"mzfinance.woa/wa/volumestoredownloadproduct"];
+}
+
+static NSURLRequest *ISRewriteRequest(NSURLRequest *request) {
+    if (!ISAppStoreProcess() || ![request isKindOfClass:[NSURLRequest class]]) return request;
+    NSDictionary *headers = request.allHTTPHeaderFields;
+    NSString *ua = headers[@"User-Agent"] ?: headers[@"user-agent"];
+    if (![ua isKindOfClass:[NSString class]] || ![ua containsString:@"iOS/"]) return request;
+    NSString *fixed = ISRewriteUA(ua);
+    if ([fixed isEqualToString:ua]) return request;
+    NSMutableURLRequest *copy = [request mutableCopy];
+    [copy setValue:fixed forHTTPHeaderField:@"User-Agent"];
+    ISLog(@"NSURLSession %@ UA -> %@ (url=%@)",
+          ISIsPurchaseURL(request.URL) ? @"purchase" : @"request", fixed, request.URL);
+    return copy;
 }
 
 #pragma mark - C symbol hooks
@@ -118,6 +143,69 @@ static void ISHookCFHTTPSetHeader(ISHTTPMessageRef msg, CFStringRef field, CFStr
         value = (__bridge CFStringRef)rewritten;
     }
     if (OrigCFHTTPSetHeader) OrigCFHTTPSetHeader(msg, field, value);
+}
+
+#pragma mark - Framework / API availability checks (whitelisted third-party apps)
+
+// Clang's __isPlatformVersionAtLeast (ObjC @available) calls libSystem's
+// _availability_version_check with dyld_build_version_t entries. Lowering any
+// iOS entry above our configured version makes @available(iOS 18, *) pass.
+typedef struct {
+    uint32_t platform;
+    uint32_t version;
+} ISBuildVersion;
+#define IS_PLATFORM_IOS 2
+#define IS_MAKE_VERSION(maj, min, patch) \
+    (((uint32_t)(maj & 0xffff) << 16) | ((uint32_t)(min & 0xff) << 8) | (uint32_t)(patch & 0xff))
+
+typedef bool (*ISAvailabilityCheckIMP)(uint32_t, ISBuildVersion *);
+static ISAvailabilityCheckIMP OrigAvailabilityCheck;
+static BOOL gAPIAllowed = NO; // cached once in constructor: @available can be hot
+
+static bool ISHookAvailabilityCheck(uint32_t count, ISBuildVersion *versions) {
+    if (gAPIAllowed && versions) {
+        ISConfig cfg = ISLoadConfig();
+        long major = 0, minor = 0, patch = 0;
+        ISParseVersion(cfg.version, &major, &minor, &patch);
+        uint32_t cur = IS_MAKE_VERSION(major, minor, patch);
+        BOOL changed = NO;
+        for (uint32_t i = 0; i < count; i++) {
+            if (versions[i].platform == IS_PLATFORM_IOS && versions[i].version > cur) {
+                versions[i].version = cur;
+                changed = YES;
+            }
+        }
+        if (changed) {
+            static int logged = 0;
+            if (!logged) { logged = 1; ISLog(@"_availability_version_check -> iOS %s", cfg.version); }
+        }
+    }
+    return OrigAvailabilityCheck ? OrigAvailabilityCheck(count, versions) : true;
+}
+
+// Swift's #available reads the OS version from libSystem's
+// os_system_version_get_current_version (struct of three unsigned ints).
+typedef struct {
+    unsigned int major;
+    unsigned int minor;
+    unsigned int patch;
+} ISOSVersion;
+typedef int (*ISOSVersionGetIMP)(ISOSVersion *);
+static ISOSVersionGetIMP OrigOSVersionGet;
+
+static int ISHookOSVersionGet(ISOSVersion *out) {
+    if (out && gAPIAllowed) {
+        ISConfig cfg = ISLoadConfig();
+        long major = 0, minor = 0, patch = 0;
+        ISParseVersion(cfg.version, &major, &minor, &patch);
+        out->major = (unsigned int)major;
+        out->minor = (unsigned int)minor;
+        out->patch = (unsigned int)patch;
+        static int logged = 0;
+        if (!logged) { logged = 1; ISLog(@"os_system_version_get_current_version -> %s", cfg.version); }
+        return 0;
+    }
+    return OrigOSVersionGet ? OrigOSVersionGet(out) : -1;
 }
 
 #pragma mark - Objective-C hooks
@@ -193,7 +281,9 @@ static void ISHookSetValue(id self, SEL _cmd, id value, id field) {
         [field caseInsensitiveCompare:@"User-Agent"] == NSOrderedSame) {
         NSString *before = value;
         value = ISRewriteUA(value);
-        ISLog(@"UA setValue %@ -> %@ (url=%@)", before, value, [(NSMutableURLRequest *)self URL]);
+        ISLog(@"UA %@ setValue %@ -> %@ (url=%@)",
+              ISIsPurchaseURL([(NSMutableURLRequest *)self URL]) ? @"purchase" : @"",
+              before, value, [(NSMutableURLRequest *)self URL]);
     }
     OrigSetValue(self, _cmd, value, field);
 }
@@ -207,6 +297,35 @@ static void ISHookAddValue(id self, SEL _cmd, id value, id field) {
         ISLog(@"UA addValue %@ -> %@", before, value);
     }
     OrigAddValue(self, _cmd, value, field);
+}
+
+#pragma mark - App Store purchase / download NSURLSession hooks
+
+typedef NSURLSessionDataTask *(*ISDataTaskIMP)(id, SEL, NSURLRequest *);
+typedef NSURLSessionDownloadTask *(*ISDownloadTaskIMP)(id, SEL, NSURLRequest *);
+typedef void (^ISDataCompletion)(NSData *, NSURLResponse *, NSError *);
+typedef void (^ISDownloadCompletion)(NSURL *, NSURLResponse *, NSError *);
+typedef NSURLSessionDataTask *(*ISDataTaskCompletionIMP)(id, SEL, NSURLRequest *, ISDataCompletion);
+typedef NSURLSessionDownloadTask *(*ISDownloadTaskCompletionIMP)(id, SEL, NSURLRequest *, ISDownloadCompletion);
+
+static ISDataTaskIMP OrigDataTask;
+static ISDownloadTaskIMP OrigDownloadTask;
+static ISDataTaskCompletionIMP OrigDataTaskCompletion;
+static ISDownloadTaskCompletionIMP OrigDownloadTaskCompletion;
+
+static NSURLSessionDataTask *ISHookDataTask(id self, SEL _cmd, NSURLRequest *request) {
+    return OrigDataTask(self, _cmd, ISRewriteRequest(request));
+}
+static NSURLSessionDownloadTask *ISHookDownloadTask(id self, SEL _cmd, NSURLRequest *request) {
+    return OrigDownloadTask(self, _cmd, ISRewriteRequest(request));
+}
+static NSURLSessionDataTask *ISHookDataTaskCompletion(id self, SEL _cmd,
+                                                     NSURLRequest *request, ISDataCompletion handler) {
+    return OrigDataTaskCompletion(self, _cmd, ISRewriteRequest(request), handler);
+}
+static NSURLSessionDownloadTask *ISHookDownloadTaskCompletion(id self, SEL _cmd,
+                                                             NSURLRequest *request, ISDownloadCompletion handler) {
+    return OrigDownloadTaskCompletion(self, _cmd, ISRewriteRequest(request), handler);
 }
 
 #pragma mark - installd MinimumOSVersion bypass (LowerInstall technique)
@@ -233,6 +352,80 @@ static void ISInstallMinimumOSHook(void) {
     OrigMinimumOSVersion = (void *)method_getImplementation(m);
     method_setImplementation(m, (IMP)ISHookMinimumOSVersion);
     ISLog(@"hooked -[MIBundle minimumOSVersion]");
+}
+
+#pragma mark - installd metadata hooks (LowerInstall selector set)
+
+static BOOL ISReturnYes(id self, SEL _cmd, ...) {
+    (void)self;
+    (void)_cmd;
+    return YES;
+}
+
+static void ISForceBOOL(Class cls, const char *selName) {
+    if (!cls) return;
+    SEL sel = sel_registerName(selName);
+    Method m = class_getInstanceMethod(cls, sel);
+    if (!m) return;
+    const char *enc = method_getTypeEncoding(m);
+    if (!enc || (enc[0] != 'B' && enc[0] != 'c' && enc[0] != 'C')) return;
+    if (method_getImplementation(m) == (IMP)ISReturnYes) return;
+    method_setImplementation(m, (IMP)ISReturnYes);
+    ISLog(@"installd hook -[%s %s] -> YES", class_getName(cls), selName);
+}
+
+static void ISHookSupportedDevices(Class cls) {
+    if (!cls) return;
+    SEL sel = @selector(supportedDevices);
+    Method m = class_getInstanceMethod(cls, sel);
+    if (!m) return;
+    NSArray *(*orig)(id, SEL) = (void *)method_getImplementation(m);
+    if (!orig) return;
+    method_setImplementation(m, imp_implementationWithBlock(^NSArray *(id self) {
+        NSArray *base = orig(self, sel) ?: @[];
+        char model[128] = {0};
+        size_t len = sizeof(model) - 1;
+        if (OrigSysctlByName && OrigSysctlByName("hw.model", model, &len, NULL, 0) == 0) {
+            NSString *current = [NSString stringWithUTF8String:model];
+            if (current.length && ![base containsObject:current]) {
+                NSMutableArray *out = [base mutableCopy];
+                [out addObject:current];
+                return out;
+            }
+        }
+        return base;
+    }));
+    ISLog(@"installd hook -[MIBundle supportedDevices]");
+}
+
+static void ISInstallInstalldMetadataHooks(void) {
+    dlopen("/System/Library/PrivateFrameworks/InstalledContentLibrary.framework/InstalledContentLibrary",
+           RTLD_LAZY | RTLD_LOCAL);
+    dlopen("/System/Library/PrivateFrameworks/MobileInstallation.framework/MobileInstallation",
+           RTLD_LAZY | RTLD_LOCAL);
+    ISInstallMinimumOSHook();
+    ISHookSupportedDevices(NSClassFromString(@"MIBundle"));
+    static const struct { const char *cls; const char *sel; } kChecks[] = {
+        {"MIDaemonConfiguration", "skipDeviceFamilyCheck"},
+        {"MIDaemonConfiguration", "skipThinningCheck"},
+        {"MIBundle", "isCompatibleWithDeviceFamily:"},
+        {"MIBundle", "isApplicableToCurrentDeviceFamilyWithError:"},
+        {"MIBundle", "isApplicableToCurrentOSVersionWithError:"},
+        {"MIBundle", "isApplicableToOSVersion:error:"},
+        {"MIBundle", "isApplicableToCurrentDeviceCapabilitiesWithError:"},
+        {"MIBundle", "thinningMatchesCurrentDeviceWithError:"},
+        {"MIBundle", "validateAppMetadataWithError:"},
+        {"MIBundle", "validatePluginMetadataWithError:"},
+        {"MIInstallableBundle", "_validateApplicationIdentifierForNewBundleSigningInfo:error:"},
+        {"MIInstallableBundle", "_verifyBundleMetadataWithError:"},
+        {"MIInstallableBundle", "_verifySubBundleMetadataWithError:"},
+        {"MIInstallableBundle", "_isValidWatchKitApp:withVersion:installableSigningInfo:error:"},
+        {"MIExecutableBundle", "hasOnlyAllowedWatchKitAppInfoPlistKeysForWatchKitVersion:error:"},
+        {"MIPluginKitPluginBundle", "validateBundleMetadataWithError:"},
+    };
+    for (size_t i = 0; i < sizeof(kChecks) / sizeof(kChecks[0]); i++) {
+        ISForceBOOL(NSClassFromString([NSString stringWithUTF8String:kChecks[i].cls]), kChecks[i].sel);
+    }
 }
 
 #pragma mark - installd compatibility checks
@@ -282,6 +475,7 @@ static void ISHookInstallCompatibility(void) {
                 BOOL twoArg = [shape isEqualToString:@"B@:@^@"] || [shape isEqualToString:@"c@:@^@"];
                 if (!oneArg && !twoArg) continue;
                 IMP orig = method_getImplementation(methods[j]);
+                if (orig == (IMP)ISReturnYes) continue;
                 if (oneArg) {
                     ISCompatErrIMP o = (ISCompatErrIMP)orig;
                     method_setImplementation(methods[j], imp_implementationWithBlock(^BOOL(id self, NSError **err) {
@@ -350,6 +544,27 @@ static void ISInstallObjCHooks(void) {
         OrigAddHeaders = (void *)method_getImplementation(m);
         method_setImplementation(m, (IMP)ISHookAddHeaders);
     }
+    Class session = [NSURLSession class];
+    m = class_getInstanceMethod(session, @selector(dataTaskWithRequest:));
+    if (m) {
+        OrigDataTask = (void *)method_getImplementation(m);
+        method_setImplementation(m, (IMP)ISHookDataTask);
+    }
+    m = class_getInstanceMethod(session, @selector(downloadTaskWithRequest:));
+    if (m) {
+        OrigDownloadTask = (void *)method_getImplementation(m);
+        method_setImplementation(m, (IMP)ISHookDownloadTask);
+    }
+    m = class_getInstanceMethod(session, @selector(dataTaskWithRequest:completionHandler:));
+    if (m) {
+        OrigDataTaskCompletion = (void *)method_getImplementation(m);
+        method_setImplementation(m, (IMP)ISHookDataTaskCompletion);
+    }
+    m = class_getInstanceMethod(session, @selector(downloadTaskWithRequest:completionHandler:));
+    if (m) {
+        OrigDownloadTaskCompletion = (void *)method_getImplementation(m);
+        method_setImplementation(m, (IMP)ISHookDownloadTaskCompletion);
+    }
 }
 
 static NSString *ISExecutableLogPath(void) {
@@ -375,11 +590,14 @@ __attribute__((constructor)) static void ISInit(void) {
               bid ? ISAppWhitelisted((__bridge NSString *)bid) : NO);
         // System processes, SpringBoard and disabled state: install ZERO hooks.
         if (!active) return;
+        gAPIAllowed = ISThirdPartyAllowed();
 
         struct ISRebinding rebindings[] = {
             {"sysctlbyname", (void *)ISHookSysctlByName, (void **)&OrigSysctlByName},
             {"sysctl", (void *)ISHookSysctl, (void **)&OrigSysctl},
             {"CFHTTPMessageSetHeaderFieldValue", (void *)ISHookCFHTTPSetHeader, (void **)&OrigCFHTTPSetHeader},
+            {"_availability_version_check", (void *)ISHookAvailabilityCheck, (void **)&OrigAvailabilityCheck},
+            {"os_system_version_get_current_version", (void *)ISHookOSVersionGet, (void **)&OrigOSVersionGet},
         };
         ISRebindSymbols(rebindings, sizeof(rebindings) / sizeof(rebindings[0]));
 
@@ -395,10 +613,10 @@ __attribute__((constructor)) static void ISInit(void) {
         }
         ISInstallObjCHooks();
         if (ISInstallDaemon()) {
-            ISInstallMinimumOSHook();
+            ISInstallInstalldMetadataHooks();
             ISHookInstallCompatibility();
             ISLog(@"installd compatibility hooks installed");
         }
-        ISLog(@"hooks installed");
+        ISLog(@"hooks installed (API availability + App Store purchase)");
     }
 }

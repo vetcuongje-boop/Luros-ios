@@ -16,6 +16,7 @@ ISConfig ISLoadConfig(void);
 void ISSaveConfig(BOOL enabled, BOOL excludeSystem, BOOL thirdParty, NSString *version,
                   NSString *kernel, NSString *build);
 BOOL ISProcessAllowed(void);
+BOOL ISThirdPartyAllowed(void);
 BOOL ISAppStoreProcess(void);
 BOOL ISInstallDaemon(void);
 BOOL ISAppWhitelisted(NSString *bundleID);
