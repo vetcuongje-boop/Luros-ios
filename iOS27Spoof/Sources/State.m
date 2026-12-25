@@ -12,6 +12,13 @@
 
 NSString *const ISReloadNotification = @"com.lvc38.ios27spoof/reload";
 static const char *const kISLogPath = "/var/tmp/com.lvc38.ios27spoof.log";
+static const char *const kISStatePath = "/var/tmp/com.lvc38.ios27spoof.state";
+static os_unfair_lock gLock = OS_UNFAIR_LOCK_INIT;
+static BOOL gSeen = NO;
+static ino_t gIno = 0;
+static off_t gSize = 0;
+static struct timespec gMtime = {0, 0};
+static ISConfig gConfig = {YES, YES, "27.0", "27.0.0", "27A1"};
 
 void ISLog(NSString *fmt, ...) {
     // Pure C: safe to call from early-process constructors.
