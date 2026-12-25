@@ -82,8 +82,8 @@ static void ISRebindImage(void *header, intptr_t slide) {
             for (uint32_t j = 0; j < seg->nsects; j++) {
                 const char *sect = secs[j].sectname;
                 const char *segname = secs[j].segname;
-                BOOL isStub = strcmp(sect, "__la_symbol_ptr") == 0;
-                BOOL isGot = strcmp(sect, "__got") == 0 &&
+                int isStub = strcmp(sect, "__la_symbol_ptr") == 0;
+                int isGot = strcmp(sect, "__got") == 0 &&
                              (strcmp(segname, "__DATA_CONST") == 0 ||
                               strcmp(segname, "__DATA") == 0);
                 if (isStub || isGot) {
@@ -110,10 +110,10 @@ int ISRebindSymbols(struct ISRebinding *rebindings, size_t count) {
     gHead = node;
     pthread_mutex_unlock(&gLock);
 
-    static BOOL registered = NO;
+    static int registered = 0;
     if (!registered) {
-        dyld_register_func_for_add_image(ISImageAdded);
-        registered = YES;
+        _dyld_register_func_for_add_image(ISImageAdded);
+        registered = 1;
     }
     uint32_t n = _dyld_image_count();
     for (uint32_t i = 0; i < n; i++) {
