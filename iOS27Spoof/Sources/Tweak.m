@@ -223,7 +223,7 @@ static NSString *ISHookMinimumOSVersion(id self, SEL _cmd) {
     return OrigMinimumOSVersion(self, _cmd);
 }
 
-static void ISHookMinimumOSVersion(void) {
+static void ISInstallMinimumOSHook(void) {
     dlopen("/System/Library/PrivateFrameworks/InstalledContentLibrary.framework/InstalledContentLibrary",
            RTLD_LAZY | RTLD_LOCAL);
     Class bundle = NSClassFromString(@"MIBundle");
@@ -394,7 +394,7 @@ __attribute__((constructor)) static void ISInit(void) {
         }
         ISInstallObjCHooks();
         if (ISInstallDaemon()) {
-            ISHookMinimumOSVersion();
+            ISInstallMinimumOSHook();
             ISHookInstallCompatibility();
             ISLog(@"installd compatibility hooks installed");
         }
