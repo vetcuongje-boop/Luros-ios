@@ -278,6 +278,48 @@ Section: Tweaks
 Priority: Optional
 Homepage: https://vetcuongje-boop.github.io
 
+Package: com.lvc38.ios27spoof
+Name: iOS27Spoof
+Version: 1.7
+Architecture: iphoneos-arm64
+Description: Giả iOS 27.0 trên iOS 16.3 để mua/tải app đòi iOS 17+ (Claude, Gemini, app AI...).
+ Thêm lớp API/framework (@available, Swift #available), mua qua MZBuy.woa/buyProduct và kiểm tra metadata installd theo LowerInstall/AppStoreTroller.
+ Báo phiên bản mới cho App Store, installd và mọi app bên thứ ba; app hệ thống giữ số thật. Có màn hình Cài đặt để bật/tắt và chỉnh số phiên bản. Không cấp framework iOS mới thật: mua xong hãy tắt «Bật giả phiên bản» để App Store hiện «Tải bản cuối tương thích».
+Maintainer: lvc38 <vetcuongje@gmail.com>
+Author: lvc38
+Section: Tweaks
+Depends: mobilesubstrate, preferenceloader, firmware (>= 15.0), firmware (<< 19.0)
+Icon: https://vetcuongje-boop.github.io/CydiaIcon.png
+Filename: debs/com.lvc38.ios27spoof_1.7_iphoneos-arm64.deb
+Size: 87876
+MD5sum: d4e7d0f26a217e09842d8da9f4070e10
+SHA1: c9b61b4df56d859e39afaf8d3abfdf213c69cbe5
+SHA256: 3377131c3e83641c2824c1b6a0ef36ec7be00bfd94fbf8c5d0fe016ed0feff3e
+Section: Tweaks
+Priority: Optional
+Homepage: https://vetcuongje-boop.github.io
+
+Package: com.lvc38.ios27spoof
+Name: iOS27Spoof
+Version: 1.7
+Architecture: iphoneos-arm64e
+Description: Giả iOS 27.0 trên iOS 16.3 để mua/tải app đòi iOS 17+ (Claude, Gemini, app AI...).
+ Thêm lớp API/framework (@available, Swift #available), mua qua MZBuy.woa/buyProduct và kiểm tra metadata installd theo LowerInstall/AppStoreTroller.
+ Báo phiên bản mới cho App Store, installd và mọi app bên thứ ba; app hệ thống giữ số thật. Có màn hình Cài đặt để bật/tắt và chỉnh số phiên bản. Không cấp framework iOS mới thật: mua xong hãy tắt «Bật giả phiên bản» để App Store hiện «Tải bản cuối tương thích».
+Maintainer: lvc38 <vetcuongje@gmail.com>
+Author: lvc38
+Section: Tweaks
+Depends: mobilesubstrate, preferenceloader, firmware (>= 15.0), firmware (<< 19.0)
+Icon: https://vetcuongje-boop.github.io/CydiaIcon.png
+Filename: debs/com.lvc38.ios27spoof_1.7_iphoneos-arm64e.deb
+Size: 88028
+MD5sum: 411482ded853d07e62fa6c38d63c3147
+SHA1: 82c7ccdb1b5cbd75df8a2aae1fa29759005ce4a8
+SHA256: 1d83c26e8d5c4b7394eef808859213bd25cfd1a63c4183033a14297db0c26074
+Section: Tweaks
+Priority: Optional
+Homepage: https://vetcuongje-boop.github.io
+
 Package: com.vetcuongje.island14
 Name: Island14
 Version: 4.2
