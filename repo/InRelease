@@ -5,24 +5,24 @@ Origin: lvc38
 Label: lvc38
 Suite: stable
 Codename: lvc38
-Date: Fri, 25 Dec 2026 10:04:52 UTC
+Date: Fri, 25 Dec 2026 10:13:00 UTC
 Architectures: iphoneos-arm64 iphoneos-arm64e
 Components: main
 Description: Kho lvc38 - tong hop nhieu tweak iOS
- md5sum: ae6403599e360fc364cd01956ca0ef86 8460 Packages
- md5sum: 59978329aee737630303a5200251d0bc 1885 Packages.gz
- sha1: 20f5f6dd0b376840a61a06c466b06541c3211265 8460 Packages
- sha1: 5fd7034c626ef72355795159abee9ff86be54788 1885 Packages.gz
- sha256: dd564f84e273bd21a645b5ce5fd55fbe0f1e3075410191ffc5bc4731add5e5d5 8460 Packages
- sha256: c88012c95b6cd9a856e03a42031bec0e53d6e24d0ffc01314883c74164c30210 1885 Packages.gz
+ md5sum: 3720c35e1c281db19e03bb7ac46df2be 10430 Packages
+ md5sum: 2bd9e130602e31b189a3f49649a06d55 2106 Packages.gz
+ sha1: 90951a7ff550e1776027e1d92839de4822c272bc 10430 Packages
+ sha1: aeec3534a1aed7cfbf93946ab6493312aaf69ee8 2106 Packages.gz
+ sha256: 4d7f688857576c984976aaee8e4fff3f05498d182ae7c54f7bd130fe766af10a 10430 Packages
+ sha256: 29ed3a9ab22b8e894c0902dacc625d65cff6425becadaa2f3aab91b342f5a3d2 2106 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-wsBzBAABCAAdBQJrLj/EFiEEKXUJ1pOBmZrj5JzNxBka3Do42nUACgkQxBka3Do4
-2nWCQAgAt/m+3R/w758UCmfSUeiiWQms9zo0w3Ni+E6skRGhFRHcoF3qsEE3mtkv
-Z3LTVGYZD/w15S0Uoa5TaTjkFTi0uT0PkhWqF1r70snKmzr9KYGRKOfpPMOX8ApB
-UCnT5pdvLpJjduF8HrH0j6oBcZ2V0s3TSR8vhyuh/UGqFY3HEPRw2S5Y1g2a2lwS
-E1EK8Aqqj1ghaZCbHZCcy5kFjJ80gt8wZAylCqicqNXbIfp8odSKSu1DwHubzOHo
-61Q75uZfIfHtWRuI2dVlQslQAgTrdVF9J8Wac8YznD2GEIlBvd0KSacaLt6T1u7M
-ldkmeaV5QJtVnHbA7pNecXtv2352cg==
-=AnJq
+wsBzBAABCAAdBQJrLkGsFiEEKXUJ1pOBmZrj5JzNxBka3Do42nUACgkQxBka3Do4
+2nUwCQf/Qv05mJtjuQqG6nXSpznYRHfcBcie+IUL+2M4yfEGuwL+Sz+eccWmCVRH
+l73CwZxMfuIOEDT4+PFXPzONLDcGa27unCOhXlyx1SI6WRyklQviqyNPuPnYF4a9
+Vj4szBe3JxaOnXyqVu+7QoeKnI3ut2MXG+O80+JybvUbA0lx6PCVGFcmrR0+p34/
+jWKRFSayG5wpzXsznW5OzQrEQjAMFA8ND+u1WSskAbdh162g5xUrOgOVgZEMKR9u
+InqsagcHMa4h5mpn/eMw6Zr8UxzZCvdt80KXG866HjnwStDwssy1j3t98Q1PqSCL
+Nl24UUpeJTXBGgMvDUaOfTa+x1YgzQ==
+=WEf+
 -----END PGP SIGNATURE-----
