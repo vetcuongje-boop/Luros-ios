@@ -1,0 +1,308 @@
+// iOS27Spoof - reports a raised iOS version (default 27.0) to App Store,
+// installd and third-party apps on an iOS 16.3 device.
+//
+// Layers covered:
+//   sysctlbyname / sysctl        (kern.osproductversion, kern.osrelease, kern.osversion)
+//   UIDevice.systemVersion
+//   NSProcessInfo version methods
+//   MobileGestalt ProductVersion
+//   App Store / appstored HTTP User-Agent
+//   installd MinimumOSVersion compatibility checks
+//
+// #available / @available checks are deliberately left on the real OS version:
+// faking those makes apps call APIs that iOS 16.3 does not implement.
+#import "Fishhook.h"
+#import "State.h"
+#include <CoreFoundation/CoreFoundation.h>
+#include <dlfcn.h>
+#include <objc/message.h>
+#include <objc/runtime.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/sysctl.h>
+
+#pragma mark - Version helpers
+
+static void ISParseVersion(const char *text, NSInteger *major, NSInteger *minor, NSInteger *patch) {
+    *major = *minor = *patch = 0;
+    if (!text) return;
+    sscanf(text, "%ld.%ld.%ld", (long *)major, (long *)minor, (long *)patch);
+}
+
+static NSString *ISRewriteUA(NSString *ua) {
+    if (ua.length == 0 || [ua rangeOfString:@"iOS/"].location == NSNotFound) return ua;
+    static NSRegularExpression *re = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        re = [NSRegularExpression regularExpressionWithPattern:@"iOS/[0-9]+(?:\\.[0-9]+)*"
+                                                      options:0 error:nil];
+    });
+    ISConfig cfg = ISLoadConfig();
+    NSString *replacement = [NSString stringWithFormat:@"iOS/%s", cfg.version];
+    return [re stringByReplacingMatchesInString:ua options:0
+                                      range:NSMakeRange(0, ua.length)
+                               withTemplate:replacement];
+}
+
+#pragma mark - C symbol hooks
+
+static int (*OrigSysctlByName)(const char *, void *, size_t *, void *, size_t);
+static int (*OrigSysctl)(int *, u_int, void *, size_t *, void *, size_t);
+static CFTypeRef (*OrigMGCopyAnswer)(CFStringRef);
+static void (*OrigCFHTTPSetHeader)(CFHTTPMessageRef, CFStringRef, CFStringRef);
+
+static int ISReturnString(const char *value, void *oldp, size_t *oldlenp) {
+    size_t len = strlen(value) + 1;
+    if (!oldlenp) return 0;
+    if (!oldp) {
+        *oldlenp = len;
+        return 0;
+    }
+    size_t avail = *oldlenp;
+    memcpy(oldp, value, avail < len ? avail : len);
+    if (avail >= len) ((char *)oldp)[len - 1] = '\0';
+    *oldlenp = len;
+    return 0;
+}
+
+static int ISHookSysctlByName(const char *name, void *oldp, size_t *oldlenp,
+                              void *newp, size_t newlen) {
+    if (newp == NULL && name && ISProcessAllowed()) {
+        ISConfig cfg = ISLoadConfig();
+        if (strcmp(name, "kern.osproductversion") == 0) return ISReturnString(cfg.version, oldp, oldlenp);
+        if (strcmp(name, "kern.osrelease") == 0)       return ISReturnString(cfg.kernel, oldp, oldlenp);
+        if (strcmp(name, "kern.osversion") == 0)       return ISReturnString(cfg.build, oldp, oldlenp);
+    }
+    return OrigSysctlByName(name, oldp, oldlenp, newp, newlen);
+}
+
+static int ISHookSysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
+                        void *newp, size_t newlen) {
+    if (newp == NULL && name && namelen >= 2 && name[0] == CTL_KERN && ISProcessAllowed()) {
+        ISConfig cfg = ISLoadConfig();
+        if (name[1] == KERN_OSRELEASE) return ISReturnString(cfg.kernel, oldp, oldlenp);
+        if (name[1] == KERN_OSVERSION) return ISReturnString(cfg.build, oldp, oldlenp);
+    }
+    return OrigSysctl(name, namelen, oldp, oldlenp, newp, newlen);
+}
+
+static CFTypeRef ISHookMGCopyAnswer(CFStringRef question) {
+    if (ISProcessAllowed() && question) {
+        if (CFEqual(question, CFSTR("ProductVersion"))) {
+            ISConfig cfg = ISLoadConfig();
+            return CFStringCreateWithCString(kCFAllocatorDefault, cfg.version, kCFStringEncodingUTF8);
+        }
+    }
+    return OrigMGCopyAnswer ? OrigMGCopyAnswer(question) : NULL;
+}
+
+static void ISHookCFHTTPSetHeader(CFHTTPMessageRef msg, CFStringRef field, CFStringRef value) {
+    if (ISAppStoreProcess() && field && value &&
+        CFEqual(field, CFSTR("User-Agent"))) {
+        NSString *rewritten = ISRewriteUA((__bridge NSString *)value);
+        value = (__bridge CFStringRef)rewritten;
+    }
+    if (OrigCFHTTPSetHeader) OrigCFHTTPSetHeader(msg, field, value);
+}
+
+#pragma mark - Objective-C hooks
+
+static NSString *(*OrigSystemVersion)(UIDevice *, SEL);
+
+static NSString *ISHookSystemVersion(UIDevice *self, SEL _cmd) {
+    if (ISProcessAllowed()) {
+        ISConfig cfg = ISLoadConfig();
+        return [NSString stringWithUTF8String:cfg.version];
+    }
+    return OrigSystemVersion(self, _cmd);
+}
+
+static NSOperatingSystemVersion (*OrigOSVersion)(NSProcessInfo *, SEL);
+static NSString *(*OrigOSVersionString)(NSProcessInfo *, SEL);
+static BOOL (*OrigAtLeastVersion)(NSProcessInfo *, SEL, NSOperatingSystemVersion);
+
+static NSOperatingSystemVersion ISHookOSVersion(NSProcessInfo *self, SEL _cmd) {
+    if (ISProcessAllowed()) {
+        ISConfig cfg = ISLoadConfig();
+        NSOperatingSystemVersion v = {0, 0, 0};
+        ISParseVersion(cfg.version, &v.majorVersion, &v.minorVersion, &v.patchVersion);
+        return v;
+    }
+    return OrigOSVersion(self, _cmd);
+}
+
+static NSString *ISHookOSVersionString(NSProcessInfo *self, SEL _cmd) {
+    if (ISProcessAllowed()) {
+        ISConfig cfg = ISLoadConfig();
+        return [NSString stringWithFormat:@"Version %s (Build %s)", cfg.version, cfg.build];
+    }
+    return OrigOSVersionString(self, _cmd);
+}
+
+static BOOL ISHookAtLeastVersion(NSProcessInfo *self, SEL _cmd, NSOperatingSystemVersion want) {
+    if (ISProcessAllowed()) {
+        ISConfig cfg = ISLoadConfig();
+        NSOperatingSystemVersion have = {0, 0, 0};
+        ISParseVersion(cfg.version, &have.majorVersion, &have.minorVersion, &have.patchVersion);
+        if (want.majorVersion != have.majorVersion) return want.majorVersion < have.majorVersion;
+        if (want.minorVersion != have.minorVersion) return want.minorVersion < have.minorVersion;
+        return want.patchVersion <= have.patchVersion;
+    }
+    return OrigAtLeastVersion(self, _cmd, want);
+}
+
+static void (*OrigSetValue)(id, SEL, id, id);
+static void (*OrigAddValue)(id, SEL, id, id);
+
+static void ISHookSetValue(id self, SEL _cmd, id value, id field) {
+    if (ISAppStoreProcess() && [field isKindOfClass:[NSString class]] &&
+        [value isKindOfClass:[NSString class]] &&
+        [field caseInsensitiveCompare:@"User-Agent"] == NSOrderedSame) {
+        value = ISRewriteUA(value);
+    }
+    OrigSetValue(self, _cmd, value, field);
+}
+
+static void ISHookAddValue(id self, SEL _cmd, id value, id field) {
+    if (ISAppStoreProcess() && [field isKindOfClass:[NSString class]] &&
+        [value isKindOfClass:[NSString class]] &&
+        [field caseInsensitiveCompare:@"User-Agent"] == NSOrderedSame) {
+        value = ISRewriteUA(value);
+    }
+    OrigAddValue(self, _cmd, value, field);
+}
+
+#pragma mark - installd MinimumOSVersion bypass
+
+typedef BOOL (*ISCompatErrIMP)(id, SEL, NSError **);
+typedef BOOL (*ISCompatArgErrIMP)(id, SEL, id, NSError **);
+
+static BOOL ISIsOSCompatSelector(NSString *name) {
+    if (!([name hasPrefix:@"isApplicable"] || [name hasPrefix:@"isCompatible"])) return NO;
+    NSString *lower = name.lowercaseString;
+    return [lower containsString:@"osversion"] || [lower containsString:@"systemversion"] ||
+           [lower containsString:@"minimumos"] || [lower containsString:@"platformversion"];
+}
+
+static NSString *ISShape(Method m) {
+    const char *enc = method_getTypeEncoding(m);
+    if (!enc) return @"";
+    NSMutableString *out = [NSMutableString string];
+    for (const char *p = enc; *p; p++) {
+        if (*p < '0' || *p > '9') [out appendFormat:@"%c", *p];
+    }
+    return out;
+}
+
+static void ISHookInstallCompatibility(void) {
+    uint32_t count = _dyld_image_count();
+    for (uint32_t i = 0; i < count; i++) {
+        const char *image = _dyld_get_image_name(i);
+        if (!image) continue;
+        if (i != 0 && !strstr(image, "/InstalledContentLibrary.framework/") &&
+                      !strstr(image, "/MobileInstallation.framework/")) {
+            continue;
+        }
+        unsigned classCount = 0;
+        const char **names = objc_copyClassNamesForImage(image, &classCount);
+        if (!names) continue;
+        for (unsigned c = 0; c < classCount; c++) {
+            Class cls = objc_getClass(names[c]);
+            if (!cls) continue;
+            unsigned methodCount = 0;
+            Method *methods = class_copyMethodList(cls, &methodCount);
+            for (unsigned j = 0; j < methodCount; j++) {
+                SEL sel = method_getName(methods[j]);
+                if (!ISIsOSCompatSelector(NSStringFromSelector(sel))) continue;
+                NSString *shape = ISShape(methods[j]);
+                BOOL oneArg = [shape isEqualToString:@"B@:^@"] || [shape isEqualToString:@"c@:^@"];
+                BOOL twoArg = [shape isEqualToString:@"B@:@^@"] || [shape isEqualToString:@"c@:@^@"];
+                if (!oneArg && !twoArg) continue;
+                IMP orig = method_getImplementation(methods[j]);
+                if (oneArg) {
+                    ISCompatErrIMP o = (ISCompatErrIMP)orig;
+                    method_setImplementation(methods[j], imp_implementationWithBlock(^BOOL(id self, NSError **err) {
+                        if (ISProcessAllowed()) {
+                            if (err) *err = nil;
+                            return YES;
+                        }
+                        return o(self, sel, err);
+                    }));
+                } else {
+                    ISCompatArgErrIMP o = (ISCompatArgErrIMP)orig;
+                    method_setImplementation(methods[j], imp_implementationWithBlock(^BOOL(id self, id arg, NSError **err) {
+                        if (ISProcessAllowed()) {
+                            if (err) *err = nil;
+                            return YES;
+                        }
+                        return o(self, sel, arg, err);
+                    }));
+                }
+            }
+            free(methods);
+        }
+        free(names);
+    }
+}
+
+#pragma mark - Constructor
+
+static void ISInstallObjCHooks(void) {
+    Class device = [UIDevice class];
+    Method m = class_getInstanceMethod(device, @selector(systemVersion));
+    if (m) {
+        OrigSystemVersion = (void *)method_getImplementation(m);
+        method_setImplementation(m, (IMP)ISHookSystemVersion);
+    }
+    Class pi = [NSProcessInfo class];
+    m = class_getInstanceMethod(pi, @selector(operatingSystemVersion));
+    if (m) {
+        OrigOSVersion = (void *)method_getImplementation(m);
+        method_setImplementation(m, (IMP)ISHookOSVersion);
+    }
+    m = class_getInstanceMethod(pi, @selector(operatingSystemVersionString));
+    if (m) {
+        OrigOSVersionString = (void *)method_getImplementation(m);
+        method_setImplementation(m, (IMP)ISHookOSVersionString);
+    }
+    m = class_getInstanceMethod(pi, @selector(isOperatingSystemAtLeastVersion:));
+    if (m) {
+        OrigAtLeastVersion = (void *)method_getImplementation(m);
+        method_setImplementation(m, (IMP)ISHookAtLeastVersion);
+    }
+    Class req = [NSMutableURLRequest class];
+    m = class_getInstanceMethod(req, @selector(setValue:forHTTPHeaderField:));
+    if (m) {
+        OrigSetValue = (void *)method_getImplementation(m);
+        method_setImplementation(m, (IMP)ISHookSetValue);
+    }
+    m = class_getInstanceMethod(req, @selector(addValue:forHTTPHeaderField:));
+    if (m) {
+        OrigAddValue = (void *)method_getImplementation(m);
+        method_setImplementation(m, (IMP)ISHookAddValue);
+    }
+}
+
+__attribute__((constructor)) static void ISInit(void) {
+    @autoreleasepool {
+        struct ISRebinding rebindings[] = {
+            {"sysctlbyname", (void *)ISHookSysctlByName, (void **)&OrigSysctlByName},
+            {"sysctl", (void *)ISHookSysctl, (void **)&OrigSysctl},
+            {"CFHTTPMessageSetHeaderFieldValue", (void *)ISHookCFHTTPSetHeader, (void **)&OrigCFHTTPSetHeader},
+        };
+        ISRebindSymbols(rebindings, sizeof(rebindings) / sizeof(rebindings[0]));
+
+        void *mg = dlopen("/System/Library/PrivateFrameworks/MobileGestalt.framework/MobileGestalt",
+                          RTLD_LAZY | RTLD_LOCAL);
+        if (mg) {
+            void *sym = dlsym(mg, "MGCopyAnswer");
+            if (sym) {
+                struct ISRebinding mgRebind = {"MGCopyAnswer", (void *)ISHookMGCopyAnswer,
+                                               (void **)&OrigMGCopyAnswer};
+                ISRebindSymbols(&mgRebind, 1);
+            }
+        }
+        ISInstallObjCHooks();
+        if (ISInstallDaemon()) ISHookInstallCompatibility();
+    }
+}

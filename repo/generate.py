@@ -4,8 +4,8 @@
 Usage: python3 repo/generate.py [path/to/private.key]
 
 Sources of .deb files:
-  - Island14/dist/*.deb (CI-built packages): only the newest version of each
-    (Package, Architecture) is copied into repo/debs/.
+  - Island14/dist/*.deb and iOS27Spoof/dist/*.deb (CI-built packages):
+    only the newest version of each (Package, Architecture) is copied into repo/debs/.
   - repo/debs/*.deb: any other tweak .deb dropped here is published as-is.
 
 CydiaIcon.png at repo/ root is the source icon shown by Sileo/Cydia next to
@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 REPO = ROOT / "repo"
 DEBS = REPO / "debs"
-DIST = ROOT / "Island14" / "dist"
+DISTS = [ROOT / "Island14" / "dist", ROOT / "iOS27Spoof" / "dist"]
 PRIVATE = REPO / ".private.key"
 SITE_URL = "https://vetcuongje-boop.github.io"
 ICON_URL = f"{SITE_URL}/CydiaIcon.png"
@@ -52,11 +52,12 @@ def vkey(version: str):
 def collect_debs():
     DEBS.mkdir(parents=True, exist_ok=True)
     newest = {}
-    for deb in sorted(DIST.glob("*.deb")):
-        ident = (field(deb, "Package"), field(deb, "Architecture"))
-        version = field(deb, "Version")
-        if ident not in newest or vkey(version) > vkey(newest[ident][0]):
-            newest[ident] = (version, deb)
+    for dist in DISTS:
+        for deb in sorted(dist.glob("*.deb")):
+            ident = (field(deb, "Package"), field(deb, "Architecture"))
+            version = field(deb, "Version")
+            if ident not in newest or vkey(version) > vkey(newest[ident][0]):
+                newest[ident] = (version, deb)
     for version, deb in newest.values():
         shutil.copy2(deb, DEBS / deb.name)
         print(f"Packaged {deb.name} (v{version})")

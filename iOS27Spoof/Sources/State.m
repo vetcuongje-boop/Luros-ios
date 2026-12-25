@@ -1,0 +1,147 @@
+// State lives in /var/tmp so installd (a root daemon) and the mobile Settings
+// pane can both read and write it without sandbox or ownership problems.
+#import "State.h"
+#include <fcntl.h>
+#include <mach-o/dyld.h>
+#include <notify.h>
+#include <os/lock.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+NSString *const ISReloadNotification = @"com.lvc38.ios27spoof/reload";
+
+static const char *const kISStatePath = "/var/tmp/com.lvc38.ios27spoof.state";
+static os_unfair_lock gLock = OS_UNFAIR_LOCK_INIT;
+static BOOL gSeen = NO;
+static ino_t gIno = 0;
+static off_t gSize = 0;
+static struct timespec gMtime = {0, 0};
+static ISConfig gConfig = {YES, YES, "27.0", "27.0.0", "27A1"};
+
+static void ISCopyLine(const char *src, char *dst, size_t cap) {
+    size_t n = 0;
+    while (*src && *src != '\n' && n + 1 < cap) dst[n++] = *src++;
+    dst[n] = '\0';
+}
+
+static int ISOpenState(int flags) {
+    int fd = open(kISStatePath, flags | O_CLOEXEC | O_NOFOLLOW, 0666);
+    if (fd < 0) return -1;
+    struct stat st;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_nlink != 1) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+static void ISRefreshLocked(void) {
+    struct stat st;
+    if (stat(kISStatePath, &st) != 0) return;
+    if (gSeen && st.st_ino == gIno && st.st_size == gSize &&
+        st.st_mtimespec.tv_sec == gMtime.tv_sec &&
+        st.st_mtimespec.tv_nsec == gMtime.tv_nsec) {
+        return;
+    }
+    int fd = ISOpenState(O_RDONLY);
+    if (fd < 0) return;
+    char buf[512] = {0};
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0) return;
+    const char *p[5];
+    p[0] = buf;
+    for (int i = 1; i < 5; i++) {
+        p[i] = strchr(p[i - 1], '\n');
+        p[i] = p[i] ? p[i] + 1 : "";
+    }
+    ISConfig cfg = gConfig;
+    cfg.enabled = p[0][0] != '0';
+    cfg.excludeSystem = p[1][0] != '0';
+    ISCopyLine(p[2], cfg.version, sizeof(cfg.version));
+    ISCopyLine(p[3], cfg.kernel, sizeof(cfg.kernel));
+    ISCopyLine(p[4], cfg.build, sizeof(cfg.build));
+    if (cfg.version[0] == '\0') strcpy(cfg.version, "27.0");
+    if (cfg.kernel[0] == '\0') strcpy(cfg.kernel, "27.0.0");
+    if (cfg.build[0] == '\0') strcpy(cfg.build, "27A1");
+    gConfig = cfg;
+    gSeen = YES;
+    gIno = st.st_ino;
+    gSize = st.st_size;
+    gMtime = st.st_mtimespec;
+}
+
+ISConfig ISLoadConfig(void) {
+    os_unfair_lock_lock(&gLock);
+    ISRefreshLocked();
+    ISConfig cfg = gConfig;
+    os_unfair_lock_unlock(&gLock);
+    return cfg;
+}
+
+void ISSaveConfig(BOOL enabled, BOOL excludeSystem, NSString *version,
+                  NSString *kernel, NSString *build) {
+    const char *v = version.UTF8String ?: "27.0";
+    const char *k = kernel.UTF8String ?: "27.0.0";
+    const char *b = build.UTF8String ?: "27A1";
+    char buf[256];
+    int len = snprintf(buf, sizeof(buf), "%d\n%d\n%s\n%s\n%s\n",
+                       enabled ? 1 : 0, excludeSystem ? 1 : 0, v, k, b);
+    os_unfair_lock_lock(&gLock);
+    int fd = ISOpenState(O_WRONLY | O_CREAT);
+    if (fd >= 0) {
+        ftruncate(fd, 0);
+        fchmod(fd, 0666);
+        BOOL ok = write(fd, buf, (size_t)len) == len;
+        close(fd);
+        (void)ok;
+        gSeen = NO;
+    }
+    os_unfair_lock_unlock(&gLock);
+    notify_post(ISReloadNotification.UTF8String);
+}
+
+static NSString *ISExecutablePath(void) {
+    uint32_t size = 0;
+    _NSGetExecutablePath(NULL, &size);
+    char *buf = (char *)malloc(size + 1);
+    if (!buf) return @"";
+    if (_NSGetExecutablePath(buf, &size) != 0) {
+        free(buf);
+        return @"";
+    }
+    NSString *path = [NSString stringWithUTF8String:buf];
+    free(buf);
+    return path ?: @"";
+}
+
+BOOL ISAppStoreProcess(void) {
+    NSString *bid = [[NSBundle mainBundle] bundleIdentifier] ?: @"";
+    if ([bid isEqualToString:@"com.apple.AppStore"]) return YES;
+    NSString *exe = ISExecutablePath();
+    NSString *base = exe.lastPathComponent;
+    return [base isEqualToString:@"AppStore"] || [base isEqualToString:@"appstored"];
+}
+
+BOOL ISInstallDaemon(void) {
+    NSString *exe = ISExecutablePath();
+    return [exe.lastPathComponent isEqualToString:@"installd"];
+}
+
+BOOL ISProcessAllowed(void) {
+    ISConfig cfg = ISLoadConfig();
+    if (!cfg.enabled) return NO;
+    // App Store and installd must always see the raised version so that
+    // downloads and MinimumOSVersion checks accept newer apps.
+    if (ISAppStoreProcess() || ISInstallDaemon()) return YES;
+    if (!cfg.excludeSystem) return YES;
+    NSString *bid = [[NSBundle mainBundle] bundleIdentifier] ?: @"";
+    if ([bid hasPrefix:@"com.apple."]) return NO;
+    NSString *exe = ISExecutablePath();
+    if ([exe hasPrefix:@"/System/"] || [exe hasPrefix:@"/Applications/"] ||
+        [exe hasPrefix:@"/usr/libexec/"]) {
+        return NO;
+    }
+    return YES;
+}
