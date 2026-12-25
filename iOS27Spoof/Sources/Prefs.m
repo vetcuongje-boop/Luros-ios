@@ -62,6 +62,9 @@ static void ISSyncToState(void) {
                  ISValue(@"version"), ISValue(@"kernel"), ISValue(@"build"));
 }
 
+@interface ISPRootListController : PSListController
+@end
+
 @implementation ISPRootListController
 
 - (PSSpecifier *)group:(NSString *)name footer:(NSString *)footer {
