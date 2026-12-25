@@ -1,0 +1,14 @@
+Origin: Island14
+Label: Island14
+Suite: stable
+Codename: island14
+Date: Fri, 25 Dec 2026 08:34:21 UTC
+Architectures: iphoneos-arm64 iphoneos-arm64e
+Components: main
+Description: Island14 Dynamic Island tweaks for iPhone X to 15
+ md5sum: 8150fe8cea339f909a15f70169dccdf2 2846 Packages
+ md5sum: 4a2e2aba02a68f1ea4605cbd2ffc7f86 1089 Packages.gz
+ sha1: 2bdd31e00bb747f5e7c52169add1144b688bcdb2 2846 Packages
+ sha1: 76f725f2558c5f734fc85bc1d05729249f2bd95b 1089 Packages.gz
+ sha256: 684f109f524e941ad10fa8cb9b3e5b20adfa8726c6923968508aa85e93e6cb6b 2846 Packages
+ sha256: e4673ae896b39989b084d15ff548f85acd1d65a5a3615e7f437dd508f667c668 1089 Packages.gz

@@ -1,0 +1,44 @@
+Package: com.vetcuongje.island14
+Name: Island14
+Version: 4.2
+Architecture: iphoneos-arm64
+Description: Dynamic Island cho iPhone tai thỏ (iOS 16–18), không cần VisibleIsland.
+ Tùy chỉnh trong Cài đặt: độ rộng, kích thước, màu, độ mờ, dời xuống dưới tai thỏ, ẩn, banner, viền cầu vồng.
+ Chạm vào island rung và phồng ra; icon thanh trạng thái né theo island; nội dung hiện từ mờ sang rõ; chấm mic có viền trắng; hết vệt đen nhoè; sửa island khi ghi màn hình và hoạt ảnh Face ID.
+ Bản 3.5 tái hiện từng hoạt ảnh trong video mẫu: đổ chuông / im lặng, không làm phiền, ghi âm, đã lưu quay màn hình, trợ lý giọng nói "Listening...", nhạc đang phát, dịch trực tiếp — đúng biểu tượng, màu sắc, chuyển động phồng/thu, mờ rõ và chấm tách đôi.
+ Gỡ gói là trả lại như cũ.
+Maintainer: vetcuongje <vetcuongje@gmail.com>
+Author: vetcuongje
+Section: Tweaks
+Depends: mobilesubstrate, preferenceloader, firmware (>= 16.0), firmware (<< 19.0)
+Filename: debs/com.vetcuongje.island14_4.2_iphoneos-arm64.deb
+Size: 124660
+MD5sum: 1f7f839dfa32cc901e4e0427a7ba7a92
+SHA1: c14d70e7f353d4d4eee5661cb935d69e29ffde4a
+SHA256: 24f5b0f2147fca9f9ef4741aaecac7234541b0561a47dbc580cf9857c2fcf604
+Section: Tweaks
+Priority: Optional
+Homepage: https://github.com/vetcuongje-boop/Luros-ios
+
+Package: com.vetcuongje.island14
+Name: Island14
+Version: 4.2
+Architecture: iphoneos-arm64e
+Description: Dynamic Island cho iPhone tai thỏ (iOS 16–18), không cần VisibleIsland.
+ Tùy chỉnh trong Cài đặt: độ rộng, kích thước, màu, độ mờ, dời xuống dưới tai thỏ, ẩn, banner, viền cầu vồng.
+ Chạm vào island rung và phồng ra; icon thanh trạng thái né theo island; nội dung hiện từ mờ sang rõ; chấm mic có viền trắng; hết vệt đen nhoè; sửa island khi ghi màn hình và hoạt ảnh Face ID.
+ Bản 3.5 tái hiện từng hoạt ảnh trong video mẫu: đổ chuông / im lặng, không làm phiền, ghi âm, đã lưu quay màn hình, trợ lý giọng nói "Listening...", nhạc đang phát, dịch trực tiếp — đúng biểu tượng, màu sắc, chuyển động phồng/thu, mờ rõ và chấm tách đôi.
+ Gỡ gói là trả lại như cũ.
+Maintainer: vetcuongje <vetcuongje@gmail.com>
+Author: vetcuongje
+Section: Tweaks
+Depends: mobilesubstrate, preferenceloader, firmware (>= 16.0), firmware (<< 19.0)
+Filename: debs/com.vetcuongje.island14_4.2_iphoneos-arm64e.deb
+Size: 124800
+MD5sum: 008aef623d86c72545153599bc68b0e9
+SHA1: 783ec7cfd8494785f7e77c156bd48e538a5d0e25
+SHA256: 6dd26560d7a025861aa35b6bd0f432032d966e719c97f380a86653f43982c3b8
+Section: Tweaks
+Priority: Optional
+Homepage: https://github.com/vetcuongje-boop/Luros-ios
+

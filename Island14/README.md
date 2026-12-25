@@ -144,6 +144,24 @@ trên mọi thời điểm đổi trạng thái (công tắc **“Hiệu ứng i
 - Các demo gốc (Cắm sạc, Gạt im lặng, Face ID) và mọi tuỳ chỉnh cũ (độ rộng, cỡ,
   độ mờ, lệch vị trí, ẩn khi trống/xoay ngang, banner, rung…) đều giữ nguyên.
 
+## Thêm repo Sileo (tự cập nhật)
+
+Repo APT của Island14 nằm trong thư mục `repo/` của chính repo này, đã ký bằng
+khoá GPG (`InRelease`, `Release.gpg`, `public.asc`).
+
+1. Vào **Sileo → Sources (Nguồn) → +**, nhập:
+   `https://vetcuongje-boop.github.io/Luros-ios/`
+   (hoặc nếu chưa bật GitHub Pages: `https://raw.githubusercontent.com/vetcuongje-boop/Luros-ios/arena/9cf02755-luros-ios/repo`)
+2. Bật GitHub Pages cho repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+   Workflow `.github/workflows/sileo-repo.yml` sẽ tự đăng `repo/` lên địa chỉ trên.
+3. Nếu Sileo hỏi khoá ký, nhập/import `repo/public.asc` (vân tay khoá
+   `2975 09D6 9381 999A E3E4 9CCD C419 1ADC 3A38 DA75`), hoặc chọn tin cậy nguồn.
+4. Sau đó tìm **Island14** trong Sileo → Cài / Cập nhật; mỗi bản mới mình đẩy lên
+   `Island14/dist/` sẽ được `repo/generate.py` đưa vào `Packages` tự động.
+
+Để tự ký khi cập nhật repo trên GitHub: lưu nội dung `repo/.private.key` vào
+Actions secret `ISLAND14_REPO_KEY` (không commit khoá riêng lên GitHub).
+
 ## Tải và cài
 
 Chọn gói đúng với jailbreak đang dùng:
