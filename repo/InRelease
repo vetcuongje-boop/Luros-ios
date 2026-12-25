@@ -5,24 +5,24 @@ Origin: lvc38
 Label: lvc38
 Suite: stable
 Codename: lvc38
-Date: Fri, 25 Dec 2026 10:13:00 UTC
+Date: Fri, 25 Dec 2026 10:21:27 UTC
 Architectures: iphoneos-arm64 iphoneos-arm64e
 Components: main
 Description: Kho lvc38 - tong hop nhieu tweak iOS
- md5sum: 3720c35e1c281db19e03bb7ac46df2be 10430 Packages
- md5sum: 2bd9e130602e31b189a3f49649a06d55 2106 Packages.gz
- sha1: 90951a7ff550e1776027e1d92839de4822c272bc 10430 Packages
- sha1: aeec3534a1aed7cfbf93946ab6493312aaf69ee8 2106 Packages.gz
- sha256: 4d7f688857576c984976aaee8e4fff3f05498d182ae7c54f7bd130fe766af10a 10430 Packages
- sha256: 29ed3a9ab22b8e894c0902dacc625d65cff6425becadaa2f3aab91b342f5a3d2 2106 Packages.gz
+ md5sum: db19dfcfadcd0b1f96e7f9843ebcee1a 12400 Packages
+ md5sum: 08d9715a1c53be12ee1ad5207c8278c2 2323 Packages.gz
+ sha1: ab666a707515e005ddd129157ceed0ef9f8ce035 12400 Packages
+ sha1: 1d52d454dff38cbf5c1d20d4bf2f1cc3b74040f1 2323 Packages.gz
+ sha256: 7c3f397431d9d3d420dacfe9552caa3d40e928a28c1a5488ec6da949850f779f 12400 Packages
+ sha256: 2c5a4837fb7b279e4247b4980f544389f3860a14b8b18dfc77310f493067dec4 2323 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-wsBzBAABCAAdBQJrLkGsFiEEKXUJ1pOBmZrj5JzNxBka3Do42nUACgkQxBka3Do4
-2nUwCQf/Qv05mJtjuQqG6nXSpznYRHfcBcie+IUL+2M4yfEGuwL+Sz+eccWmCVRH
-l73CwZxMfuIOEDT4+PFXPzONLDcGa27unCOhXlyx1SI6WRyklQviqyNPuPnYF4a9
-Vj4szBe3JxaOnXyqVu+7QoeKnI3ut2MXG+O80+JybvUbA0lx6PCVGFcmrR0+p34/
-jWKRFSayG5wpzXsznW5OzQrEQjAMFA8ND+u1WSskAbdh162g5xUrOgOVgZEMKR9u
-InqsagcHMa4h5mpn/eMw6Zr8UxzZCvdt80KXG866HjnwStDwssy1j3t98Q1PqSCL
-Nl24UUpeJTXBGgMvDUaOfTa+x1YgzQ==
-=WEf+
+wsBzBAABCAAdBQJrLkOnFiEEKXUJ1pOBmZrj5JzNxBka3Do42nUACgkQxBka3Do4
+2nWaMAf+OvHe1P1zstn2sP+gBqd4Cmvopj0t/slLKn0lVueSgaxUHA7Il68cxNKn
+RpvKGFKBKaFtXUCNY6yuQfwH/asQ8Dr7g5el35Ch1PyVTv/2BXGr/GAGBA+uZUpC
+OwwZFmEpwGJCiUyUkMK6IXrRqk12lKtcQ3E2oLNJDY4eCYFAm8Qzm0LNqrnRw4dP
+WWKTnA5v+kTeTOjpL0pEjj3sv5NrMu3ael/SKl4G30uBsZ/kUb9/liEv74O7+HPw
+Dolb0fbxt1LiVgVt2VIQ97FIdm8R04zCG1P7mwurqSgpRNxslbFJpbHukicu5pf6
+HGhXJNgGmrU8frWAKkVeWsC30/k7qw==
+=d0D8
 -----END PGP SIGNATURE-----
