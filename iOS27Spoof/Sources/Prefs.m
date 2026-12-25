@@ -38,7 +38,8 @@ static id ISValue(NSString *key) {
     id value = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key,
                                                            (__bridge CFStringRef)ISDomain));
     if (value) return value;
-    if ([key isEqualToString:@"enabled"] || [key isEqualToString:@"excludeSystem"]) return @YES;
+    if ([key isEqualToString:@"enabled"] || [key isEqualToString:@"excludeSystem"] ||
+        [key isEqualToString:@"thirdParty"]) return @YES;
     if ([key isEqualToString:@"version"]) return @"27.0";
     if ([key isEqualToString:@"kernel"]) return @"27.0.0";
     if ([key isEqualToString:@"build"]) return @"27A1";
@@ -48,6 +49,7 @@ static id ISValue(NSString *key) {
 static void ISSyncToState(void) {
     ISSaveConfig([ISValue(@"enabled") boolValue],
                  [ISValue(@"excludeSystem") boolValue],
+                 [ISValue(@"thirdParty") boolValue],
                  ISValue(@"version"), ISValue(@"kernel"), ISValue(@"build"));
 }
 
@@ -96,6 +98,7 @@ static void ISSyncToState(void) {
         footer:@"Báo iOS 27.0 cho App Store, installd và app bên thứ ba trên iOS 16.3. App Store và installd luôn được giả để tải/cài app mới; các app hệ thống khác giữ nguyên số thật."]];
     [list addObject:[self toggle:@"Bật giả phiên bản" key:@"enabled"]];
     [list addObject:[self toggle:@"Ngoại trừ app hệ thống" key:@"excludeSystem"]];
+    [list addObject:[self toggle:@"Giả cho app bên thứ ba" key:@"thirdParty"]];
     [list addObject:[self field:@"Phiên bản hiển thị" key:@"version" placeholder:@"27.0"]];
     [list addObject:[self field:@"Phiên bản kernel" key:@"kernel" placeholder:@"27.0.0"]];
     [list addObject:[self field:@"Mã build" key:@"build" placeholder:@"27A1"]];

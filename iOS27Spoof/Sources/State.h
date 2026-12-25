@@ -6,6 +6,7 @@ extern NSString *const ISReloadNotification;
 typedef struct {
     BOOL enabled;
     BOOL excludeSystem;
+    BOOL thirdParty;
     char version[32];
     char kernel[32];
     char build[32];

@@ -339,6 +339,15 @@ static NSString *ISExecutableLogPath(void) {
 
 __attribute__((constructor)) static void ISInit(void) {
     @autoreleasepool {
+        CFBundleRef main = CFBundleGetMainBundle();
+        CFStringRef bid = main ? CFBundleGetIdentifier(main) : NULL;
+        BOOL active = ISProcessAllowed();
+        ISLog(@"loaded bundle=%@ exe=%@ active=%d appstore=%d installd=%d",
+              bid ? (__bridge NSString *)bid : @"(none)", ISExecutableLogPath(),
+              active, ISAppStoreProcess(), ISInstallDaemon());
+        // System processes, SpringBoard and disabled state: install ZERO hooks.
+        if (!active) return;
+
         struct ISRebinding rebindings[] = {
             {"sysctlbyname", (void *)ISHookSysctlByName, (void **)&OrigSysctlByName},
             {"sysctl", (void *)ISHookSysctl, (void **)&OrigSysctl},
@@ -357,14 +366,10 @@ __attribute__((constructor)) static void ISInit(void) {
             }
         }
         ISInstallObjCHooks();
-        CFBundleRef main = CFBundleGetMainBundle();
-        CFStringRef bid = main ? CFBundleGetIdentifier(main) : NULL;
-        ISLog(@"loaded bundle=%@ exe=%@ allowed=%d appstore=%d installd=%d",
-              bid ? (__bridge NSString *)bid : @"(none)", ISExecutableLogPath(),
-              ISProcessAllowed(), ISAppStoreProcess(), ISInstallDaemon());
         if (ISInstallDaemon()) {
             ISHookInstallCompatibility();
             ISLog(@"installd compatibility hooks installed");
         }
+        ISLog(@"hooks installed");
     }
 }

@@ -31,3 +31,8 @@ nhánh API không tồn tại. Gỡ tweak là trở lại số thật.
 - User-Agent trong App Store/appstored được đổi thành `iOS/99.0.0` (cách của AppStoreTroller) và chặn thêm `NSURLSessionConfiguration.HTTPAdditionalHeaders`.
 - Filter nạp cả `Executables: *` lẫn `Bundles: com.apple.AppStore / com.apple.UIKit`.
 - **Cài đặt → iOS27Spoof → Xem nhật ký chẩn đoán** → Sao chép để gửi cho người làm tweak khi App Store vẫn báo yêu cầu iOS mới.
+
+## Bản 1.3: sửa filter libhooker + an toàn tiến trình hệ thống
+- Filter dùng `Mode = Any` + `Executables: *` để libhooker nạp vào App Store, appstored, installd và app bên thứ ba (bản 1.2 thiếu `Mode = Any` nên chỉ nạp vào 4 tiến trình hệ thống).
+- Constructor trả về ngay, **không cài hook nào** nếu tiến trình không nằm trong danh sách được phép → SpringBoard/daemon hệ thống không bị đụng tới.
+- Thêm công tắc **Giả cho app bên thứ ba** để tắt riêng nếu có app bị văng.

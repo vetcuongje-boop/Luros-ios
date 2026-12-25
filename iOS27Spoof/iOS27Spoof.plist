@@ -4,16 +4,11 @@
 <dict>
 	<key>Filter</key>
 	<dict>
-		<key>Bundles</key>
-		<array>
-			<string>com.apple.UIKit</string>
-			<string>com.apple.AppStore</string>
-		</array>
+		<key>Mode</key>
+		<string>Any</string>
 		<key>Executables</key>
 		<array>
-			<string>AppStore</string>
-			<string>appstored</string>
-			<string>installd</string>
+			<string>*</string>
 		</array>
 	</dict>
 </dict>

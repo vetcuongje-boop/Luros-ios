@@ -18,7 +18,7 @@ static BOOL gSeen = NO;
 static ino_t gIno = 0;
 static off_t gSize = 0;
 static struct timespec gMtime = {0, 0};
-static ISConfig gConfig = {YES, YES, "27.0", "27.0.0", "27A1"};
+static ISConfig gConfig = {YES, YES, YES, "27.0", "27.0.0", "27A1"};
 
 void ISLog(NSString *fmt, ...) {
     // Pure C: safe to call from early-process constructors.
@@ -72,18 +72,27 @@ static void ISRefreshLocked(void) {
     ssize_t n = read(fd, buf, sizeof(buf) - 1);
     close(fd);
     if (n <= 0) return;
-    const char *p[5];
+    const char *p[6];
     p[0] = buf;
-    for (int i = 1; i < 5; i++) {
+    for (int i = 1; i < 6; i++) {
         p[i] = strchr(p[i - 1], '\n');
         p[i] = p[i] ? p[i] + 1 : "";
     }
     ISConfig cfg = gConfig;
     cfg.enabled = p[0][0] != '0';
     cfg.excludeSystem = p[1][0] != '0';
-    ISCopyLine(p[2], cfg.version, sizeof(cfg.version));
-    ISCopyLine(p[3], cfg.kernel, sizeof(cfg.kernel));
-    ISCopyLine(p[4], cfg.build, sizeof(cfg.build));
+    if (p[5][0] == '\0' && p[4][0] != '\0') {
+        // Legacy 5-line state (1.0-1.2): enabled, excludeSystem, version, kernel, build
+        cfg.thirdParty = YES;
+        ISCopyLine(p[2], cfg.version, sizeof(cfg.version));
+        ISCopyLine(p[3], cfg.kernel, sizeof(cfg.kernel));
+        ISCopyLine(p[4], cfg.build, sizeof(cfg.build));
+    } else {
+        cfg.thirdParty = p[2][0] != '0';
+        ISCopyLine(p[3], cfg.version, sizeof(cfg.version));
+        ISCopyLine(p[4], cfg.kernel, sizeof(cfg.kernel));
+        ISCopyLine(p[5], cfg.build, sizeof(cfg.build));
+    }
     if (cfg.version[0] == '\0') strcpy(cfg.version, "27.0");
     if (cfg.kernel[0] == '\0') strcpy(cfg.kernel, "27.0.0");
     if (cfg.build[0] == '\0') strcpy(cfg.build, "27A1");
@@ -102,14 +111,14 @@ ISConfig ISLoadConfig(void) {
     return cfg;
 }
 
-void ISSaveConfig(BOOL enabled, BOOL excludeSystem, NSString *version,
+void ISSaveConfig(BOOL enabled, BOOL excludeSystem, BOOL thirdParty, NSString *version,
                   NSString *kernel, NSString *build) {
     const char *v = version.UTF8String ?: "27.0";
     const char *k = kernel.UTF8String ?: "27.0.0";
     const char *b = build.UTF8String ?: "27A1";
     char buf[256];
-    int len = snprintf(buf, sizeof(buf), "%d\n%d\n%s\n%s\n%s\n",
-                       enabled ? 1 : 0, excludeSystem ? 1 : 0, v, k, b);
+    int len = snprintf(buf, sizeof(buf), "%d\n%d\n%d\n%s\n%s\n%s\n",
+                       enabled ? 1 : 0, excludeSystem ? 1 : 0, thirdParty ? 1 : 0, v, k, b);
     os_unfair_lock_lock(&gLock);
     int fd = ISOpenState(O_WRONLY | O_CREAT);
     if (fd >= 0) {
@@ -182,7 +191,8 @@ BOOL ISProcessAllowed(void) {
     // App Store and installd must always see the raised version so that
     // downloads and MinimumOSVersion checks accept newer apps.
     if (ISAppStoreProcess() || ISInstallDaemon()) return YES;
-    if (!cfg.excludeSystem) return YES;
+    if (!cfg.excludeSystem) return cfg.thirdParty;
+    if (!cfg.thirdParty) return NO;
     NSString *bid = ISMainBundleID();
     if ([bid hasPrefix:@"com.apple."]) return NO;
     NSString *exe = ISExecutablePath();
