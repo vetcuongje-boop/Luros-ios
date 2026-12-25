@@ -5,24 +5,24 @@ Origin: lvc38
 Label: lvc38
 Suite: stable
 Codename: lvc38
-Date: Fri, 25 Dec 2026 09:56:04 UTC
+Date: Fri, 25 Dec 2026 10:04:52 UTC
 Architectures: iphoneos-arm64 iphoneos-arm64e
 Components: main
 Description: Kho lvc38 - tong hop nhieu tweak iOS
- md5sum: 11df344dbe4fb8b58ada7324e34f85a7 6490 Packages
- md5sum: 089f61d142ccaac4f481ee588a909732 1670 Packages.gz
- sha1: bdc00a85e0384328d5dc183799fd09fe8beef11c 6490 Packages
- sha1: 3dbde764b6f846dec5ad11b56d9d4abe95668955 1670 Packages.gz
- sha256: 9630dc819043b89cce8332e93f20165395dff79d2fe088ef5a722787f1af944c 6490 Packages
- sha256: 0cf960017923532abf34e76cde38cf5340df1e1a90e1782f76c4a518f6cba085 1670 Packages.gz
+ md5sum: ae6403599e360fc364cd01956ca0ef86 8460 Packages
+ md5sum: 59978329aee737630303a5200251d0bc 1885 Packages.gz
+ sha1: 20f5f6dd0b376840a61a06c466b06541c3211265 8460 Packages
+ sha1: 5fd7034c626ef72355795159abee9ff86be54788 1885 Packages.gz
+ sha256: dd564f84e273bd21a645b5ce5fd55fbe0f1e3075410191ffc5bc4731add5e5d5 8460 Packages
+ sha256: c88012c95b6cd9a856e03a42031bec0e53d6e24d0ffc01314883c74164c30210 1885 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-wsBzBAABCAAdBQJrLj20FiEEKXUJ1pOBmZrj5JzNxBka3Do42nUACgkQxBka3Do4
-2nUEaQgAgDPeZk8Aq2erf11y8H9gSaeVmeJ2ncVU5CLhTPWku7ud/zbSaBnhZmOr
-Hv0a/DAoMJhfjNjDGw9gAlOFG7UzntmkE/F5hy8pblZSxUz5fRr7HrD7s7OsMCT8
-nlEPXdVlT4w4RYAmcvmaaBSGEcD39rotimqDooHHK/y5rcC8dhLZ1tx66LSR8IJG
-S3TTE5+QVrl4R/Z8xE92G4zFWbQR32hih2PkUZRYy9GxS+iSfxijfvuJRmxvZjQQ
-coexGljLAcQklzsWSuXM2Q7eoUsuKyhGS9DHHe/ToA5OXAM8pyrnHUbgIuoil4Yl
-vvYNkdvVMDyVcdrRa91uGITIPTFhWQ==
-=JTBz
+wsBzBAABCAAdBQJrLj/EFiEEKXUJ1pOBmZrj5JzNxBka3Do42nUACgkQxBka3Do4
+2nWCQAgAt/m+3R/w758UCmfSUeiiWQms9zo0w3Ni+E6skRGhFRHcoF3qsEE3mtkv
+Z3LTVGYZD/w15S0Uoa5TaTjkFTi0uT0PkhWqF1r70snKmzr9KYGRKOfpPMOX8ApB
+UCnT5pdvLpJjduF8HrH0j6oBcZ2V0s3TSR8vhyuh/UGqFY3HEPRw2S5Y1g2a2lwS
+E1EK8Aqqj1ghaZCbHZCcy5kFjJ80gt8wZAylCqicqNXbIfp8odSKSu1DwHubzOHo
+61Q75uZfIfHtWRuI2dVlQslQAgTrdVF9J8Wac8YznD2GEIlBvd0KSacaLt6T1u7M
+ldkmeaV5QJtVnHbA7pNecXtv2352cg==
+=AnJq
 -----END PGP SIGNATURE-----
