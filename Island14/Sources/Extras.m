@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 //
 // What Settings changes about the island, in SpringBoard: its place, size and
-// look, when it hides, the banners, and the Face ID lock that the island's
-// subtype makes iOS load from a file this phone may lack. And what it takes
-// away: iOS's liquid effect, and the cover that lands below the island.
+// look, when it hides, iOS's liquid effect, the banners, and the Face ID lock
+// that the island's subtype makes iOS load from a file this phone may lack.
 //
 // Everything here hooks only methods that are there with the types expected,
 // and after two SpringBoard launches in a row that did not last, none of it is
@@ -11,7 +10,6 @@
 #import "Extras.h"
 #import "Keys.h"
 #import <QuartzCore/QuartzCore.h>
-#import <math.h>
 #import <notify.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -90,14 +88,11 @@ CGPoint IBIslandShift(void) {
                        IBShiftDown(IBSettingBool(kIBBelowNotch), IBClamped(kIBOffsetY, -20, 60)));
 }
 
-BOOL IBIsDuo(void) {
-    return !IBIsLandscape() && IBSettingBool(kIBDuo);
-}
-
+// Whether anything is moved or repainted, so iOS's fixed black cover over the
+// sensors has to go.
 BOOL IBCustomized(void) {
     CGPoint shift = IBIslandShift();
-    return IBIsDuo() || shift.x != 0 || shift.y != 0 || IBScaleSetting() != 1 || IBIslandColor() != nil ||
-           IBIslandOpacity() < 1;
+    return shift.x != 0 || shift.y != 0 || IBScaleSetting() != 1 || IBIslandColor() != nil || IBIslandOpacity() < 1;
 }
 
 #pragma mark - The guard
@@ -147,21 +142,16 @@ static BOOL IBTypesMatch(Method method, const char *types) {
     return YES;
 }
 
-BOOL IBMethodFits(Class cls, SEL selector, const char *types) {
-    Method method = cls != Nil ? class_getInstanceMethod(cls, selector) : NULL;
-    return method != NULL && IBTypesMatch(method, types);
-}
-
 BOOL IBTryHook(const char *className, const char *selectorName, const char *types, IMP replacement, IMP *original) {
     Class cls = objc_getClass(className);
     SEL selector = sel_registerName(selectorName);
-    BOOL fits = IBMethodFits(cls, selector, types);
+    Method method = cls != Nil ? class_getInstanceMethod(cls, selector) : NULL;
+    BOOL fits = method != NULL && IBTypesMatch(method, types);
     if (fits) {
         IBHook(cls, selector, replacement, original);
     }
-    Method method = cls != Nil ? class_getInstanceMethod(cls, selector) : NULL;
-    [IBHookReport appendFormat:@"%@ %s %s: %@\n", fits ? @"✓" : @"✗", className, selectorName,
-                              fits ? @"ok" : method != NULL ? @(method_getTypeEncoding(method)) : @"không có"];
+    [IBHookReport appendFormat:@"%s %s %s: %s\n", fits ? "✓" : "✗", className, selectorName,
+                              fits ? "ok" : method != NULL ? method_getTypeEncoding(method) : "không có"];
     return fits;
 }
 
@@ -247,96 +237,21 @@ static void IBWatchOrientation(void) {
 
 #pragma mark - Where it is and whether it shows
 
-static NSHashTable<UIWindow *> *IBApertureWindows; // those with the island's shapes
-static NSHashTable<UIView *> *IBCurtains;          // iOS's black covers over the sensors
+static NSHashTable<UIWindow *> *IBApertureWindows;
+static NSHashTable<UIView *> *IBCurtains;
 static BOOL IBHidden = NO;
 
 CATransform3D IBBaseTransform(CALayer *layer) {
     CGFloat scale = IBScaleSetting();
-    CGRect bounds = layer.bounds;
-    CGFloat anchorX = CGRectGetMinX(bounds) + layer.anchorPoint.x * CGRectGetWidth(bounds);
-    CGFloat anchorY = CGRectGetMinY(bounds) + layer.anchorPoint.y * CGRectGetHeight(bounds);
-    if (IBIsDuo()) {
-        // The island standing up at the screen's right edge, as on iPhone Duo:
-        // turned a quarter turn about the left-center of its widest shape, so
-        // that end is the top of the standing pill, the shape's growth down
-        // becomes growth to the left from the right edge, and its widening
-        // lengthens the pill downward. What it shows reads turned, top to
-        // bottom. The sideways and downward offsets still nudge it; the
-        // below-notch move does not apply here.
-        CGFloat widest = IBStockWidth * IBWidthScale();
-        CGFloat tallest = IBStockHeight;
-        for (UIView *container in IBIslandContainers()) {
-            CGSize size = container.bounds.size;
-            if (container.window == nil || container.window.layer != layer || size.width < 20 ||
-                size.height < 20 || size.height > 400 || !IBShows(container)) {
-                continue;
-            }
-            if (size.width > widest) {
-                widest = size.width;
-                tallest = size.height;
-            }
-        }
-        CGPoint pivot = CGPointMake(CGRectGetMidX(bounds) - widest / 2, IBStockTop + tallest / 2);
-        // Where the pill's top end should land, first on the screen: its right
-        // side IBDuoRight from the screen's right edge, its top IBDuoTop down.
-        // iOS itself scales this window where the display is zoomed (0.949 on
-        // an XS Max), about the window's center, so the layer target follows
-        // that scale back; unzoomed, it is where the window's bounds put it.
-        CGFloat offX = IBClamped(kIBOffsetX, -60, 60), offY = IBClamped(kIBOffsetY, -20, 60);
-        CGFloat screenW = UIScreen.mainScreen.bounds.size.width;
-        // The window's own zoom: iOS's at first, the display's ratio once iOS
-        // has zoomed it (0.949 on an XS Max). The window is the layer's
-        // delegate; the tracked windows are the fallback.
-        CGFloat zoom = UIScreen.mainScreen.nativeScale > 0
-                           ? UIScreen.mainScreen.scale / UIScreen.mainScreen.nativeScale
-                           : 1;
-        if (!(zoom > 0.01)) {
-            zoom = 1;
-        }
-        UIWindow *owner = nil;
-        if ([layer.delegate isKindOfClass:UIWindow.class]) {
-            owner = layer.delegate;
-        }
-        if (owner == nil) {
-            for (UIWindow *window in IBApertureWindows.allObjects) {
-                if (window.layer == layer) {
-                    owner = window;
-                    break;
-                }
-            }
-        }
-        CGPoint center = CGPointMake(anchorX, anchorY);
-        if (owner != nil) {
-            center = owner.center;
-            if (fabs(owner.transform.b) < 0.001 && owner.transform.a > 0.01) {
-                zoom = owner.transform.a;
-            }
-        }
-        // Slimmer along its thickness than along its length, as Duo's capsule is.
-        CGFloat along = scale, across2 = scale * IBDuoSlim;
-        CGFloat halfThick = across2 * tallest / 2;
-        CGPoint target = CGPointMake(anchorX + (screenW - IBDuoRight + offX - center.x) / zoom - halfThick,
-                                     anchorY + (IBDuoTop + offY - center.y) / zoom + halfThick);
-        // A quarter turn clockwise sends (x, y) to (-y, x); built straight, so
-        // the squeeze is on the thickness whichever way concatenation orders
-        // it. As with the scale below, a sublayerTransform works about the
-        // anchor point, so the move puts the pivot, turned, on the target.
-        CATransform3D turn = CATransform3DIdentity;
-        turn.m11 = 0;
-        turn.m22 = 0;
-        turn.m12 = along;
-        turn.m21 = -across2;
-        turn.m41 = target.x - anchorX - across2 * (anchorY - pivot.y);
-        turn.m42 = target.y - anchorY + along * (anchorX - pivot.x);
-        return turn;
-    }
     CGPoint shift = IBIslandShift();
     if (IBOff || IBLandscape || (scale == 1 && shift.x == 0 && shift.y == 0)) {
         return CATransform3DIdentity;
     }
     // Scaled about the island's top and middle, then moved. A sublayerTransform
     // scales about the anchor point, so move it back.
+    CGRect bounds = layer.bounds;
+    CGFloat anchorX = CGRectGetMinX(bounds) + layer.anchorPoint.x * CGRectGetWidth(bounds);
+    CGFloat anchorY = CGRectGetMinY(bounds) + layer.anchorPoint.y * CGRectGetHeight(bounds);
     return CATransform3DConcat(
         CATransform3DMakeScale(scale, scale, 1),
         CATransform3DMakeTranslation((scale - 1) * (anchorX - CGRectGetMidX(bounds)) + shift.x,
@@ -356,38 +271,8 @@ static void IBSetMasked(UIView *view, BOOL masked) {
     }
 }
 
-// Whether iOS draws the island's windows smaller than the rest, as it does where
-// the display is zoomed, as with this subtype on an XS Max.
-static BOOL IBZoomed(UIScreen *screen) {
-    return fabs(screen.nativeScale - screen.scale) > 0.001;
-}
-
 static void IBCurtain(UIView *curtain) {
-    // A second cover sits in a window of its own above everything, one that
-    // takes no touches and holds none of the island's shapes. Where the display
-    // is zoomed it lands lower than the island, as a black blob below it, and
-    // there are no sensors under a notch phone's island to cover. The window
-    // also shows iOS's camera and mic dot, so only the cover goes.
-    UIWindow *window = curtain.window;
-    BOOL above = window != nil && ![IBApertureWindows containsObject:window] &&
-                 (!window.userInteractionEnabled || IBApertureWindows.count > 0);
-    IBSetMasked(curtain, !IBOff && (IBHidden || IBCustomized() || (above && IBZoomed(window.screen))));
-}
-
-static void IBPlaceWindow(UIWindow *window);
-
-// While Duo is on, keep putting the turn back twice a second: iOS rewrites
-// the window's sublayerTransform as the island opens, and an idle island
-// lays out nothing that would follow the window's own zoom appearing.
-static void IBPlaceDuoSoon(void) {
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (IBIsDuo()) {
-            for (UIWindow *window in IBApertureWindows.allObjects) {
-                IBPlaceWindow(window);
-            }
-        }
-        IBPlaceDuoSoon();
-    });
+    IBSetMasked(curtain, !IBOff && (IBHidden || IBCustomized()));
 }
 
 static void IBPlaceWindow(UIWindow *window) {
@@ -403,12 +288,8 @@ static void IBPlaceWindow(UIWindow *window) {
     }
 }
 
-// Whether iOS counts anything, an activity or its mic and camera dot, as showing
-// in the island: unknown until it first says.
-static NSInteger IBSystemContent = -1;
-
 static BOOL IBWantsHidden(void) {
-    if (IBOff || IBDemoRunning() || IBIslandPressed() || IBDotNeedsIsland()) {
+    if (IBOff || IBIslandPressed() || IBDotNeedsIsland()) {
         return NO;
     }
     if (IBLandscape && IBSettingBool(kIBHideLandscape)) {
@@ -418,35 +299,23 @@ static BOOL IBWantsHidden(void) {
     if (IBSettingBool(kIBRainbow) && IBSettingBool(kIBRingIdle)) {
         return NO;
     }
-    // Standing as Duo's island does, the pill stays up while empty too.
-    if (IBIsDuo()) {
-        return NO;
-    }
-    // Both ways of telling must agree that it shows something.
-    return IBSettingBool(kIBHideIdle) && (IBSystemContent == 0 || !IBIslandHasContent());
+    return IBSettingBool(kIBHideIdle) && !IBIslandHasContent();
 }
 
 BOOL IBIslandIsHidden(void) {
     return IBHidden;
 }
 
-// The window's layer, and all that its controller shows.
-static void IBMaskWindow(UIWindow *window, BOOL masked) {
-    IBSetMasked(window, masked);
-    if (window.rootViewController.viewIfLoaded != nil) {
-        IBSetMasked(window.rootViewController.view, masked);
-    }
-}
-
 static void IBSetHiddenIsland(BOOL hidden) {
     IBHidden = hidden;
     for (UIWindow *window in IBApertureWindows.allObjects) {
-        IBMaskWindow(window, hidden);
+        IBSetMasked(window, hidden);
     }
     for (UIView *curtain in IBCurtains.allObjects) {
         IBCurtain(curtain);
     }
     IBUpdateIslandSoon();
+    IBUpdateOverlays();
     IBRainbowSoon();
 }
 
@@ -515,10 +384,6 @@ UIView *IBIslandBody(UIView *container) {
     return container;
 }
 
-UIView *IBIslandContent(UIView *container) {
-    return IBIvarView(container, "_scalingContentView") ?: IBIvarView(container, "_rotatingContentView");
-}
-
 CGRect IBIslandBodyRect(UIView *container) {
     UIView *body = IBIslandBody(container);
     if (body == container) {
@@ -566,7 +431,7 @@ static void IBPaint(UIView *container) {
 static void IBRemoveGoo(UIView *container) {
     UIView *parent = IBIvarView(container, "_backgroundGroupingView").superview;
     NSArray *filters = parent.layer.filters;
-    if (filters.count < 2) {
+    if (filters.count < 2 || !IBSettingBool(kIBNoGoo)) {
         return;
     }
     SEL type = NSSelectorFromString(@"type");
@@ -590,16 +455,13 @@ void IBContainerAppeared(UIView *container) {
         BOOL added = ![IBApertureWindows containsObject:window];
         if (added) {
             [IBApertureWindows addObject:window];
-            IBMaskWindow(window, IBHidden);
+            IBSetMasked(window, IBHidden);
         }
         if (!IBIslandPressed()) {
             IBPlaceWindow(window);
         }
         if (added) {
-            for (UIView *curtain in IBCurtains.allObjects) {
-                IBCurtain(curtain);
-            }
-            IBUpdateDot();
+            IBUpdateOverlays();
         }
     }
     IBCheckHidden();
@@ -661,25 +523,19 @@ static void IBKeyLineMode(UIView *self, SEL _cmd, NSInteger mode) {
 }
 
 // The liquid effect that merges and splits the island's shapes; on a notch it
-// shows as black blobs, such as when an app playing video is swiped away, so it
-// stays off.
+// shows as black blobs, such as when an app playing video is swiped away.
 static NSUInteger IBGooAsked = 0; // for the report
 static void (*IBOriginalSetBlob)(id self, SEL _cmd, BOOL enabled);
 static void IBSetBlob(id self, SEL _cmd, BOOL enabled) {
     IBGooAsked += enabled;
-    IBOriginalSetBlob(self, _cmd, NO);
+    IBOriginalSetBlob(self, _cmd, enabled && !IBSettingBool(kIBNoGoo));
 }
 
 static void (*IBOriginalAddBlob)(id self, SEL _cmd);
 static void IBAddBlob(id self, SEL _cmd) {
-}
-
-static void (*IBOriginalContainsContent)(id self, SEL _cmd, id controller, BOOL contains);
-static void IBContainsContent(id self, SEL _cmd, id controller, BOOL contains) {
-    IBOriginalContainsContent(self, _cmd, controller, contains);
-    IBSystemContent = contains;
-    IBCheckHidden();
-    IBRainbowSoon();
+    if (!IBSettingBool(kIBNoGoo)) {
+        IBOriginalAddBlob(self, _cmd);
+    }
 }
 
 static void (*IBOriginalCurtainLayout)(UIView *self, SEL _cmd);
@@ -687,8 +543,6 @@ static void IBCurtainLayout(UIView *self, SEL _cmd) {
     IBOriginalCurtainLayout(self, _cmd);
     [IBCurtains addObject:self];
     IBCurtain(self);
-    IBCheckHidden(); // idle at startup, nothing else might ask
-    IBRainbowSoon();
 }
 
 #pragma mark - Banners below the island
@@ -770,44 +624,6 @@ static NSString *IBLockName(id self, SEL _cmd) {
     return found ? best : name;
 }
 
-#pragma mark - The charging island
-
-// iOS sizes the charging island's right side by the kind of screen and gives a
-// notch phone's none, so the percentage ends up under the island. Give it room
-// for the percentage and the 42 pt battery beside it.
-static double (*IBOriginalPowerWidth)(id self, SEL _cmd);
-static double IBPowerWidth(id self, SEL _cmd) {
-    double width = IBOriginalPowerWidth(self, _cmd);
-    if (width > 0) {
-        return width;
-    }
-    UIFont *font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
-    SEL preferred = NSSelectorFromString(@"sbui_systemAperturePreferredFontForTextStyle:");
-    if (IBMethodFits(object_getClass(UIFont.class), preferred, "@:q")) {
-        font = ((UIFont * (*)(id, SEL, NSInteger))objc_msgSend)(UIFont.class, preferred, 5) ?: font;
-    }
-    return ceil([@"100%" sizeWithAttributes:@{NSFontAttributeName : font}].width) + 2 + 42;
-}
-
-#pragma mark - iPhone X's gestures on an iPhone 8
-
-// The island's subtype takes an iPhone 8 back to its home button. One that was
-// on iPhone X's gestures, subtype 2436, before keeps them: BSPlatform looks for
-// that in MobileGestalt's cache, which now says 2556.
-static BOOL IBHadGestures(void) {
-    return !IBHasNotch() &&
-           [[NSDictionary dictionaryWithContentsOfFile:IB_BACKUP_PATH][IBOriginalKey] integerValue] == 2436;
-}
-
-static NSInteger (*IBOriginalHomeButton)(id self, SEL _cmd);
-static NSInteger IBHomeButton(id self, SEL _cmd) {
-    return 2; // none
-}
-
-void IBKeepGestures(void) {
-    IBTryHook("BSPlatform", "homeButtonType", "q", (IMP)IBHomeButton, (IMP *)&IBOriginalHomeButton);
-}
-
 #pragma mark - Applying
 
 static void IBApplyAll(void) {
@@ -827,8 +643,7 @@ static void IBApplyAll(void) {
         IBPlaceBanner(banner);
     }
     IBCheckHidden();
-    IBUpdateDot();
-    IBRainbowSoon();
+    IBUpdateOverlays();
     IBUpdateIslandSoon();
     IBRepublish();
 }
@@ -842,46 +657,13 @@ void IBReportExtras(NSMutableString *report) {
     }
     [report appendFormat:@"Cài đặt đã đổi: %@\n", changed.count > 0 ? changed : @"không"];
     [report appendFormat:@"Tính năng mới tự tắt: %@\n", IBOff ? @"có" : @"không"];
-    [report appendFormat:@"Kiểu Duo (island dọc ở mép phải): %@%@\n", IBSettingBool(kIBDuo) ? @"bật" : @"tắt",
-                         IBIsDuo() ? @"" : @" (đang không chạy: cầm ngang, hoặc tính năng mới đã tắt)"];
     [report appendString:IBHookReport ?: @""];
     [report appendFormat:@"Khoá Face ID: %@\n", IBLockFile ?: @"chưa thấy"];
-    [report appendFormat:@"Island %@ (muốn ẩn: %@), iOS thấy có nội dung: %@, theo kích thước: %@\n",
-                         IBHidden ? @"đang ẩn" : @"đang hiện", IBWantsHidden() ? @"có" : @"không",
-                         IBSystemContent < 0 ? @"chưa rõ" : IBSystemContent ? @"có" : @"không",
-                         IBIslandHasContent() ? @"có" : @"không"];
-    for (UIView *container in IBIslandContainers()) {
-        CGRect on = [container convertRect:container.bounds toCoordinateSpace:UIScreen.mainScreen.coordinateSpace];
-        [report appendFormat:@"  khối %@ %@ alpha %.2f%@ trong %p\n", NSStringFromCGRect(on),
-                             NSStringFromCGSize(container.bounds.size), container.alpha,
-                             container.hidden ? @" ẩn" : @"", container.window];
-    }
-    NSMutableSet<UIWindow *> *windows = [NSMutableSet setWithArray:IBApertureWindows.allObjects];
-    for (UIView *curtain in IBCurtains.allObjects) {
-        if (curtain.window != nil) {
-            [windows addObject:curtain.window];
-        }
-    }
-    for (UIWindow *window in windows) {
-        CATransform3D sub = window.layer.sublayerTransform;
-        [report appendFormat:@"  cửa sổ %p %@ scale %.3f bounds %@ tâm %@%@%@ sub %.2f/%.2f/%.2f/%.2f\n", window,
-                             [IBApertureWindows containsObject:window] ? @"island" : @"che",
-                             window.transform.a, NSStringFromCGSize(window.bounds.size),
-                             NSStringFromCGPoint(window.center), window.layer.mask != nil ? @", đã ẩn" : @"",
-                             window.userInteractionEnabled ? @"" : @", không chạm",
-                             sub.m11, sub.m12, sub.m21, sub.m22];
-    }
-    for (UIView *curtain in IBCurtains.allObjects) {
-        CGRect on = [curtain convertRect:curtain.bounds toCoordinateSpace:UIScreen.mainScreen.coordinateSpace];
-        [report appendFormat:@"  màn che %@ trong %p%@\n", NSStringFromCGRect(on), curtain.window,
-                             curtain.layer.mask != nil ? @", đã che" : @""];
-    }
-    [report appendFormat:@"Màn hình: scale %.3f, nativeScale %.3f; màn che: %lu, banner: %lu, iOS muốn hiệu ứng lỏng: %lu lần\n",
-                         UIScreen.mainScreen.scale, UIScreen.mainScreen.nativeScale,
+    [report appendFormat:@"Cửa sổ island: %lu (%@), màn che: %lu, banner: %lu, iOS muốn hiệu ứng lỏng: %lu lần\n",
+                         (unsigned long)IBApertureWindows.allObjects.count, IBHidden ? @"đang ẩn" : @"đang hiện",
                          (unsigned long)IBCurtains.allObjects.count, (unsigned long)IBBanners.allObjects.count,
                          (unsigned long)IBGooAsked];
-    IBReportDot(report);
-    IBReportDemo(report);
+    IBReportOverlays(report);
 }
 
 void IBStartExtras(void) {
@@ -895,9 +677,7 @@ void IBStartExtras(void) {
     });
     static int demoToken;
     notify_register_dispatch(IB_DEMO_NOTIFICATION, &demoToken, dispatch_get_main_queue(), ^(int t) {
-        uint64_t demo = IBDemoRing;
-        notify_get_state(t, &demo);
-        IBShowDemo((IBDemo)demo);
+        IBRunDemo();
     });
     if (IBOff) {
         os_log_error(IBLog(), "the newer features are off after two short SpringBoard launches");
@@ -913,27 +693,13 @@ void IBStartExtras(void) {
               (IMP *)&IBOriginalAddBlob);
     IBTryHook("_SBSystemApertureMagiciansCurtainView", "layoutSubviews", "v", (IMP)IBCurtainLayout,
               (IMP *)&IBOriginalCurtainLayout);
-    IBTryHook("SBSystemApertureController", "systemApertureViewController:containsAnyContent:", "v:@B",
-              (IMP)IBContainsContent, (IMP *)&IBOriginalContainsContent);
     IBTryHook("SBBannerWindow", "setHidden:", "v:B", (IMP)IBBannerHidden, (IMP *)&IBOriginalBannerHidden);
     IBTryHook("SBBannerWindow", "layoutSubviews", "v", (IMP)IBBannerLayout, (IMP *)&IBOriginalBannerLayout);
     IBTryHook("SBUIProudLockIconView", "fileNameForCurrentDevice", "@", (IMP)IBLockName, (IMP *)&IBOriginalLockName);
-    IBTryHook("SBPowerAlertElement", "_trailingViewWidth", "d", (IMP)IBPowerWidth, (IMP *)&IBOriginalPowerWidth);
-    BOOL gestures = IBHadGestures();
-    if (gestures) {
-        IBKeepGestures();
-    }
-    static int gesturesToken; // held, so the state outlives this
-    notify_register_check(IB_GESTURES_NOTIFICATION, &gesturesToken);
-    notify_set_state(gesturesToken, gestures);
-    IBHookDot();
-    IBHookDemo();
+    IBHookOverlays();
     // SpringBoard's app is not there yet while tweaks load.
     dispatch_async(dispatch_get_main_queue(), ^{
         IBWatchOrientation();
-        IBStartDot();
-        IBCheckHidden();
-        IBRainbowSoon();
-        IBPlaceDuoSoon();
+        IBStartOverlays();
     });
 }

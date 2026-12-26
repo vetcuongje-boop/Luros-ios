@@ -1,17 +1,16 @@
 # Island14
 
 Dynamic Island cho iPhone tai thỏ chạy iOS 16 đến 18, jailbreak rootless hoặc
-RootHide, thử nghiệm cả iPhone 8/8 Plus. Không cần cài VisibleIsland.
+RootHide. Không cần cài VisibleIsland.
 
 | Máy | iOS | Jailbreak rootless |
 | --- | --- | --- |
 | iPhone X | 16 | Dopamine, palera1n |
 | XS, XS Max, XR, 11, 11 Pro, 11 Pro Max | 16 – 18.7.1 | Dopamine |
 | 12, 13, 14 (mọi cỡ) | 16 – 17.3.1 | Dopamine |
-| 8, 8 Plus (thử nghiệm) | 16 | Dopamine, palera1n |
 
-Mới thử trên máy thật: XS Max, iOS 16.3, RootHide (tới bản 3.2). Bản rootless,
-iOS 17/18, iPhone 8/8 Plus và những sửa mới từ 3.3 chưa được thử.
+Mới thử trên máy thật một máy: XS Max, iOS 16.3, RootHide (bản 2.1). Bản rootless và
+iOS 17/18 chưa được thử.
 
 ## Island
 
@@ -25,9 +24,6 @@ iOS 17/18, iPhone 8/8 Plus và những sửa mới từ 3.3 chưa được thử
   Trước khi xoá jailbreak nhớ gỡ Island14, không thì island vẫn còn.
 - Không cần VisibleIsland nữa. Nếu vẫn cài cả hai thì khi gỡ Island14, island được
   giữ lại cho VisibleIsland.
-- **iPhone 8/8 Plus**: nếu trước đó máy đang bật cử chỉ kiểu iPhone X (một công cụ
-  khác đã ghi `2436`), tweak vẫn giữ cử chỉ đó ở cả SpringBoard và app; gỡ ra thì
-  trả lại `2436`.
 
 ## Cài đặt → Island14
 
@@ -37,46 +33,40 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
 | Mục | Làm gì |
 | --- | --- |
 | Dynamic Island | Bật/tắt island (ghi MobileGestalt như công tắc của VisibleIsland) |
-| Độ rộng, Kích thước | Độ rộng island lúc không có gì (mặc định 76%, bằng island iPhone 18 Pro); phóng to/thu nhỏ cả island |
+| Độ rộng, Kích thước | Độ rộng island lúc không có gì (mặc định 75%); phóng to/thu nhỏ cả island |
 | Độ mờ, Màu island, Bỏ viền | Độ đậm, màu nền và viền của island |
 | Xuống dưới tai thỏ | Island hiện trọn bên dưới tai thỏ (như Fix Island Position) |
-| Kiểu Duo (dọc ở mép phải) | Như iPhone Duo: island xoay dọc đứng ở góc phải trên, mở rộng thì dài xuống theo mép phải, nội dung đọc xoay theo. Chỉ chạy khi cầm dọc, và bỏ qua "Xuống dưới tai thỏ" |
 | Lệch ngang, Lệch dọc | Dời island từng chút |
-| Ẩn khi không có gì, Ẩn khi xoay ngang | Giấu island (cả hai mặc định bật) |
-| Viền cầu vồng | Viền bảy màu chạy quanh island, ngay ngoài mép (mặc định bật) |
-| Màu viền | Cầu vồng, Neon, Lửa, Biển, hoặc một màu tự chọn |
-| Giữ viền khi island trống | Island trống vẫn hiện cùng viền, kể cả khi bật "Ẩn khi không có gì" (mặc định tắt) |
-| Demo trên hình xem trước, Demo trên island thật | Island phồng ra ba nhịp, viền chạy vài giây |
-| Cắm sạc, Gạt im lặng | iOS hiện đúng island của nó như thật, pin và chuông giữ nguyên; không gọi được thì chạy demo viền |
-| Face ID | Quét Face ID thật, iOS hiện trên island; không mở khoá hay lưu gì (chỉ có trên máy Face ID) |
-| Chạm thì phồng ra, Rung khi chạm, Icon né island, Hiệu ứng mờ | Bật/tắt các hiệu ứng bên dưới |
-| TikTok @lvc38_ | Mở trang TikTok của tác giả |
+| Ẩn khi không có gì, Ẩn khi xoay ngang | Giấu island (xoay ngang: mặc định giấu) |
+| Viền cầu vồng, Màu viền | Viền chạy quanh island, bám theo hoạt ảnh của island; cầu vồng/neon/lửa/biển/màu tự chọn |
+| Giữ viền khi island trống, Demo trên island thật | Island trống vẫn hiện cùng viền; demo phồng ra và chạy viền vài giây |
+| Chạm thì phồng ra, Rung khi chạm, Icon né island | Bật/tắt các hiệu ứng bên dưới |
+| Tắt hiệu ứng chất lỏng | Bỏ vệt đen nhoè khi island tách/gộp (mặc định bật) |
+| Đèn pin, Pin yếu | Xem mục "Trên island" |
+| Chấm mic/camera, Viền trắng | Chấm cam/xanh ngay dưới tai thỏ; mic có vòng trắng |
 | Banner xuống dưới, lệch | Đưa thông báo xuống dưới tai thỏ (như Fix Notification Banner) |
 | Respring, Đặt lại mặc định, Chép báo cáo lỗi | |
 
-## Luôn bật, không có công tắc
+## Trên island
 
-- **Hiệu ứng chất lỏng của iOS bị tắt**: trên máy tai thỏ nó ra vệt đen nhoè khi
-  island tách/gộp.
-- **Màn che thứ hai bị bỏ**: iOS vẽ thêm một màn đen che cảm biến trong một cửa sổ
-  riêng; trên màn hình bị thu phóng (như XS Max) nó lệch xuống thành cục đen dưới
-  island, mà máy tai thỏ không có cảm biến nào ở đó để che.
-- **Chấm mic/camera**: chấm của iOS bị tai thỏ che, nên tweak vẽ thêm một chấm
-  ngay dưới tai thỏ; dùng mic thì có vòng trắng.
+- **Đèn pin** (iOS 16; iOS 17–18 đã có sẵn đèn pin trên island nên tweak không vẽ
+  thêm): bật đèn pin (Trung tâm điều khiển, màn khoá) thì island dài ra, hiện
+  icon đèn và % sáng (đang có nhạc, hẹn giờ... thì thành một chấm tròn bên cạnh).
+  Chạm hoặc giữ vào đó để mở bảng đèn pin: vuốt lên/xuống chỉnh sáng liên tục, có
+  nút tắt; để yên 6 giây thì tự thu lại. iOS 18 chỉnh được cả độ rộng chùm sáng
+  nhờ phần cứng đèn mới, XS Max không có nên không làm được.
+- **Pin yếu**: iOS tự hiện trên island nếu có; không thì tweak hiện bảng pin yếu kèm
+  nút bật Chế độ nguồn điện thấp (thay cho hộp thoại, chỉ khi máy đang mở khoá, cầm
+  dọc).
+- **Chấm mic/camera**: chấm của iOS bị tai thỏ che, nên tweak vẽ thêm một chấm ngay
+  dưới tai thỏ; dùng mic thì có vòng trắng.
 - **Face ID**: island làm iOS tìm file animation ổ khoá của máy có island, máy này
   có thể không có; khi đó tweak dùng file gần giống nhất.
 
 ## Hiệu ứng
 
-- Island hẹp lại như iPhone 18 Pro (khoảng 95 pt thay vì 125 pt, chỉnh được trong
+- Island hẹp lại như iPhone 18 Pro (khoảng 94 pt thay vì 125 pt, chỉnh được trong
   Cài đặt); nhạc, hẹn giờ trên island cũng gọn theo.
-- Island sạc pin của iOS không bố trí chỗ cho máy tai thỏ (số phần trăm chui xuống
-  dưới island); tweak chừa đủ chỗ.
-- Viền cầu vồng nằm ngay trong các view của island nên chính hiệu ứng của iOS kéo nó
-  đi: ôm sát mọi khối, cả khi đang đổi hình, tách đôi hay bị chạm.
-- **Hiệu ứng mờ** (mặc định bật): island đổi hình hay đổi nội dung thì nội dung hiện từ
-  mờ sang rõ như 14 Pro; icon, giờ, pin nào bị island che thì mờ rồi biến mất (island
-  thu lại thì hiện lại).
 - Chạm vào island: rung một cái, island phồng ra (lần nào chạm cũng phồng), còn
   giờ, sóng, Wi-Fi, pin bật to lên một nhịp rồi về cỡ cũ. Thả tay thì island nảy về.
   Đang tách đôi mà chạm vào chấm tròn thì cả cụm chỉ phồng vừa như chạm phần lớn.
@@ -91,11 +81,9 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
   thì khoảng 5 pt. Lúc hoạt động vừa hiện hay tách đôi thì icon nảy thêm một nhịp và
   mờ nhẹ (lúc tách đôi nảy mạnh hơn, tránh chấm tròn bật ra).
 - Icon không bao giờ bị island đè, kể cả khi island phồng, bị kéo hay hiện thông báo
-  rộng (gạt Đổ chuông/Im lặng, cắm sạc...): icon tự dạt ra theo đúng bề rộng của island
-  (đang giữ thì đo liên tục, tính cả phần iOS tự kéo giãn), vào sát mép hơn bình thường;
-  vẫn thiếu chỗ thì sóng, Wi-Fi ép sát nhau rồi ẩn, cuối cùng mới đến pin, giờ. Tắt
-  "Icon né island" thì icon đứng yên, cái nào bị che thì mờ đi (tắt cả "Hiệu ứng mờ"
-  thì để nguyên như cũ).
+  rộng (gạt Đổ chuông/Im lặng...): icon tự dạt ra theo đúng bề rộng của island (đang
+  giữ thì đo liên tục, tính cả phần iOS tự kéo giãn), vào sát mép hơn bình thường;
+  vẫn thiếu chỗ thì sóng, Wi-Fi ép sát nhau rồi ẩn, cuối cùng mới đến pin, giờ.
 - Trung tâm điều khiển: thanh trạng thái biến hình như gốc, bản trong đó đặt icon đúng
   chỗ như bên ngoài nên đóng lại không bị giật; đóng xong icon mới cập nhật theo
   island.
@@ -106,9 +94,6 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
 - Quay màn hình chỉ hiện trên island: đồng hồ không còn viên đỏ.
 - Mở island đang quay thì video vẫn quay tiếp, không còn tạm dừng. Đổi lại, island
   đang mở to sẽ lọt vào video (trông nó có thể vẫn như đang tạm dừng).
-- Trình quay màn hình của iOS chỉ hỏi "máy có island không" lúc khởi động; nếu lúc
-  đó island chưa bật thì island quay mãi ở 00:00 và không gỡ. Tweak cho nó khởi
-  động lại mỗi lần respring và lúc cài.
 - Video đã lưu xong mà vòng quay còn kẹt trên island thì khoảng 10 giây sau tự gỡ
   (không nhận được báo đã lưu thì 30 giây sau khi dừng quay).
 - Cỡ giờ và icon giữ nguyên như gốc.
@@ -117,8 +102,8 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
 
 Chọn gói đúng với jailbreak đang dùng:
 
-- **RootHide**: [com.vetcuongje.island14_3.3_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_3.3_iphoneos-arm64e.deb)
-- **Rootless** (Dopamine thường, palera1n): [com.vetcuongje.island14_3.3_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_3.3_iphoneos-arm64.deb)
+- **RootHide**: [com.vetcuongje.island14_3.0.1_iphoneos-arm64e.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_3.0.1_iphoneos-arm64e.deb)
+- **Rootless** (Dopamine thường): [com.vetcuongje.island14_3.0.1_iphoneos-arm64.deb](https://github.com/vetcuongje-boop/Luros-ios/raw/refs/heads/arena/2ff97284-luros-ios/Island14/dist/com.vetcuongje.island14_3.0.1_iphoneos-arm64.deb)
 
 Mở link bằng Safari trên iPhone, tải xong thì mở file trong app Tệp, chọn chia sẻ
 sang **Sileo** (hoặc mở bằng Filza) rồi cài (cài đè lên 2.1 được, Sileo tự cài thêm
@@ -132,21 +117,18 @@ ngay trong Sileo. Muốn quay lại bản cũ thì gỡ rồi cài 2.1:
 
 ## Nhờ anh em test
 
-Bản 3.2 đã chạy trên một máy thật. Phần mới của 3.3 và kiểu Duo **chưa được thử trên máy
-thật**. Cài xong (nên chọn userspace reboot) thử giúp:
+Bản 2.1 đã chạy trên một máy thật (cài có island, gỡ hết island). Phần mới của 3.0
+**chưa được thử trên máy thật**. Cài xong thử giúp:
 
 1. Respring có lên được không (vào safe mode thì gỡ, respring rồi báo lại).
-2. Viền có bám mượt khi island hiện ra, đổi hình, tách đôi, bị chạm hay kéo không; thử
-   đổi **Màu viền**.
-3. Bấm Cắm sạc, Gạt im lặng (hoặc cắm sạc, gạt thật): giờ, sóng, pin có dạt ra, cái
-   bị che có mờ đi rồi hiện lại không.
-4. Bật **Kiểu Duo**: island có đứng dọc ở góc phải trên không, mở nhạc/chạy hẹn giờ
-   xem nó có dài xuống theo mép phải không, chạm vào có phồng không, giờ/pin có né
-   hay mờ đi khi bị island dọc che không. Tắt Duo là island về ngang như cũ. Gửi kèm báo
-   cáo: dòng “Kiểu Duo” phải là “bật” và khối island thành dọc (rộng ~35, cao ~150).
-5. Nội dung island có hiện từ mờ sang rõ không.
-6. Bấm **Face ID**: island có hiện quét mặt không; không được thì gửi dòng báo lỗi.
-7. iPhone 8/8 Plus: respring xong có island không, vuốt cử chỉ còn chạy không.
+2. Cài đặt → Island14 có hiện và mở được không.
+3. Bật đèn pin ở Trung tâm điều khiển: island có hiện, chạm vào có chỉnh sáng được
+   không.
+4. Ghi âm (Ghi âm, Camera quay video): chấm dưới tai thỏ có hiện không, mic có vòng
+   trắng không; có bị hai chấm không.
+5. Mở khoá bằng Face ID: ổ khoá có animation không.
+6. Phát YouTube (hoặc video) rồi vuốt về Màn hình chính: còn vệt đen không.
+7. Chạm, giữ rồi kéo island: có phồng, rung và icon né theo không.
 
 Lỗi gì thì gửi kèm ảnh/video, và báo cáo: Cài đặt → Island14 → **Chép báo cáo lỗi**
 (hoặc file `/var/mobile/Documents/Island14.txt`, mở bằng Filza), tên máy, phiên bản
@@ -155,11 +137,11 @@ riêng tư & Bảo mật → Phân tích & Cải tiến → Dữ liệu phân t�
 
 ## Lưu ý
 
-- Nếu SpringBoard khởi động hai lần liền mà chưa được 20 giây đã tắt, phần mới từ
+- Nếu SpringBoard khởi động hai lần liền mà chưa được 20 giây đã tắt, phần mới của
   3.0 tự tắt (island và hiệu ứng chạm vẫn chạy) để tránh văng lặp; bật lại trong
   Cài đặt → Island14.
-- Các sửa cho quay màn hình viết theo mã iOS 17.6 và 18.2; với iOS 16 thì chưa xem
-  được mã nên có thể chưa ăn. Vòng vẫn kẹt thì userspace reboot.
+- Hai sửa cho quay màn hình viết theo mã iOS 17.6 và 18.2; với iOS 16 thì chưa xem
+  được mã nên có thể chưa ăn. Vòng vẫn kẹt thì khoá rồi mở máy.
 - Hiện 3 hoạt động cùng lúc như iPhone 18 Pro thì iOS 16–18 không làm được.
 - App nằm trong danh sách đen của RootHide sẽ không có hiệu ứng.
 - Nên tắt "Giảm chuyển động" (Trợ năng) để island bung ra mượt như máy thật.

@@ -7,25 +7,11 @@
 
 #define IB_DOMAIN CFSTR("com.vetcuongje.island14")
 #define IB_PREFS_NOTIFICATION "com.vetcuongje.island14/prefs"
+#define IB_DEMO_NOTIFICATION "com.vetcuongje.island14/demo"     // ask SpringBoard to run the ring demo
 #define IB_REPORT_NOTIFICATION "com.vetcuongje.island14/report" // write it anew
-#define IB_DEMO_NOTIFICATION "com.vetcuongje.island14/demo"     // state: which IBDemo
-#define IB_ANGEL_NOTIFICATION "com.vetcuongje.island14/angel"   // state: what ReplayKitAngel hooked
-// state: 1 while SpringBoard keeps an iPhone 8 on iPhone X's gestures, for apps
-#define IB_GESTURES_NOTIFICATION "com.vetcuongje.island14/gestures"
 // {"pending": launches not yet proven stable, "tripped": the newer features are
 // off after a crash}
 #define IB_GUARD_PATH @"/var/mobile/Library/Preferences/com.vetcuongje.island14.guard.plist"
-
-// The subtype the island's switch replaced, under IBOriginalKey, while it is on.
-#define IB_BACKUP_PATH @"/var/mobile/Library/Preferences/com.vetcuongje.island14.gestalt.plist"
-static NSString *const IBOriginalKey = @"Original";
-
-// What Settings can ask SpringBoard to show.
-typedef NS_ENUM(uint64_t, IBDemo) {
-    IBDemoRing,       // the island swelling, with the ring
-    IBDemoCharging,   // and iOS's own, without anything changing
-    IBDemoSilent,
-};
 
 static NSString *const kIBIsland = @"island";               // iOS's island on
 static NSString *const kIBWidth = @"width";                 // of the bare island, %
@@ -45,19 +31,23 @@ static NSString *const kIBRainbow = @"rainbow";             // a rainbow ring ar
 static NSString *const kIBRingIdle = @"ringIdle";           // kept, island and all, while empty
 static NSString *const kIBRingStyle = @"ringStyle";         // its colors: a preset, or "custom"
 static NSString *const kIBRingColor = @"ringColor";         // "#RRGGBB" for "custom"
-static NSString *const kIBBlur = @"blur";                   // the island's content blurs as it changes
-static NSString *const kIBDuo = @"duo";                     // standing at the right edge, as on iPhone Duo
+static NSString *const kIBNoGoo = @"noGoo";                 // no liquid effect
+static NSString *const kIBFlashlight = @"flashlight";       // flashlight in the island
+static NSString *const kIBBattery = @"battery";             // low battery in the island
+static NSString *const kIBDotVisible = @"dotVisible";       // mic/camera dot below the notch
+static NSString *const kIBDotRing = @"dotRing";             // white ring around it
 static NSString *const kIBBanner = @"banner";               // banners moved down
 static NSString *const kIBBannerX = @"bannerX";             // and by these
 static NSString *const kIBBannerY = @"bannerY";             // further
 
 static inline NSDictionary<NSString *, id> *IBDefaults(void) {
     return @{
-        kIBIsland : @YES, kIBWidth : @76, kIBScale : @100, kIBOpacity : @100, kIBColor : @"",
-        kIBNoOutline : @NO, kIBHideIdle : @YES, kIBHideLandscape : @YES, kIBBelowNotch : @NO, kIBOffsetX : @0,
+        kIBIsland : @YES, kIBWidth : @75, kIBScale : @100, kIBOpacity : @100, kIBColor : @"",
+        kIBNoOutline : @NO, kIBHideIdle : @NO, kIBHideLandscape : @YES, kIBBelowNotch : @NO, kIBOffsetX : @0,
         kIBOffsetY : @0, kIBBounce : @YES, kIBHaptic : @YES, kIBIcons : @YES, kIBRainbow : @YES,
-        kIBRingIdle : @NO, kIBRingStyle : @"rainbow", kIBRingColor : @"#00E5FF", kIBBlur : @YES,
-        kIBDuo : @NO, kIBBanner : @NO, kIBBannerX : @0, kIBBannerY : @0,
+        kIBRingIdle : @NO, kIBRingStyle : @"rainbow", kIBRingColor : @"#00E5FF", kIBNoGoo : @YES,
+        kIBFlashlight : @YES, kIBBattery : @YES, kIBDotVisible : @YES, kIBDotRing : @YES, kIBBanner : @NO,
+        kIBBannerX : @0, kIBBannerY : @0,
     };
 }
 
@@ -65,12 +55,6 @@ static inline NSString *IBMachine(void) {
     struct utsname name;
     uname(&name);
     return @(name.machine);
-}
-
-// Whether the screen has a notch; the iPhone 8 and 8 Plus, which can have the
-// island as well, have none.
-static inline BOOL IBHasNotch(void) {
-    return ![@[ @"iPhone10,1", @"iPhone10,2", @"iPhone10,4", @"iPhone10,5" ] containsObject:IBMachine()];
 }
 
 // The notch's size in points, {width, height}; iPhone XS's for unknown ones.
@@ -100,14 +84,6 @@ static inline CGSize IBNotchSize(void) {
 static const CGFloat IBStockTop = 11.33;
 static const CGFloat IBStockHeight = 36.67;
 static const CGFloat IBStockWidth = 125;
-
-// Where the Duo island stands: how far down its top is, and how far its right
-// side is from the screen's right edge.
-static const CGFloat IBDuoTop = 62;
-static const CGFloat IBDuoRight = 10;
-// Of the standing pill's thickness: Duo's capsule is slimmer than the
-// island's height, so the turn squeezes that way a little.
-static const CGFloat IBDuoSlim = 0.85;
 
 // How far down the settings move the island, in points.
 static inline CGFloat IBShiftDown(BOOL belowNotch, CGFloat offsetY) {

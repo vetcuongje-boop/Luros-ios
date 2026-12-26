@@ -33,13 +33,13 @@ link() {
 # The tweak, and its page in Settings. arm64e for SpringBoard and system apps,
 # arm64 for App Store apps.
 for arch in arm64 arm64e; do
-    compile Tweak Extras Rainbow Demo Dot Prefs Cache
+    compile Tweak Extras Overlay Rainbow Prefs Cache
     link "Island14-$arch.dylib" -dylib -install_name /Library/MobileSubstrate/DynamicLibraries/Island14.dylib \
-        "$work/Tweak-$arch.o" "$work/Extras-$arch.o" "$work/Rainbow-$arch.o" "$work/Demo-$arch.o" "$work/Dot-$arch.o" \
+        "$work/Tweak-$arch.o" "$work/Extras-$arch.o" "$work/Overlay-$arch.o" "$work/Rainbow-$arch.o" \
         -framework UIKit -framework QuartzCore -framework CoreGraphics
     link "Island14Prefs-$arch" -bundle "$work/Prefs-$arch.o" "$work/Cache-$arch.o" \
         -F"$SDK/System/Library/PrivateFrameworks" -framework Preferences \
-        -framework UIKit -framework QuartzCore -framework CoreGraphics -framework LocalAuthentication
+        -framework UIKit -framework QuartzCore -framework CoreGraphics
 done
 for name in Island14.dylib Island14Prefs; do
     case $name in
