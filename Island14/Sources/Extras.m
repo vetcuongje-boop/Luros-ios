@@ -323,6 +323,8 @@ CATransform3D IBBaseTransform(CALayer *layer) {
         // it. As with the scale below, a sublayerTransform works about the
         // anchor point, so the move puts the pivot, turned, on the target.
         CATransform3D turn = CATransform3DIdentity;
+        turn.m11 = 0;
+        turn.m22 = 0;
         turn.m12 = along;
         turn.m21 = -across2;
         turn.m41 = target.x - anchorX - across2 * (anchorY - pivot.y);
@@ -414,6 +416,10 @@ static BOOL IBWantsHidden(void) {
     }
     // The ring kept round the empty island keeps it shown.
     if (IBSettingBool(kIBRainbow) && IBSettingBool(kIBRingIdle)) {
+        return NO;
+    }
+    // Standing as Duo's island does, the pill stays up while empty too.
+    if (IBIsDuo()) {
         return NO;
     }
     // Both ways of telling must agree that it shows something.
