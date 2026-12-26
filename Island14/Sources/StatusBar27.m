@@ -334,7 +334,7 @@ typedef struct {
 
 // What the battery view knows about itself, then what UIDevice knows.
 static BOOL IB27ReadBattery(UIView *item, UIView *stock, IB27BatteryState *state) {
-    memset(state, 0, sizeof(*state));
+    memset((void *)state, 0, sizeof(*state));
     state->foreground = IB27ForegroundColor(item);
     id percent = nil;
     @try {
@@ -737,7 +737,8 @@ void IBHookStatusBar27(void) {
                                    (IMP)IB27DrawInsides, (IMP *)&IB27OrigDrawInsides);
         // Settings changed: every known item re-reads its switch at once.
         static int token;
-        notify_register_dispatch(IB_PREFS_NOTIFICATION, &token, dispatch_get_main_queue(), ^{
+        notify_register_dispatch(IB_PREFS_NOTIFICATION, &token, dispatch_get_main_queue(), ^(int noteToken) {
+            (void)noteToken;
             for (UIView *item in IB27Batteries.allObjects) {
                 IB27RefreshBattery(item);
             }

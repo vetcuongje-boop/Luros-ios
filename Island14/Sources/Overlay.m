@@ -178,7 +178,7 @@ static void IBFill(UIView *view) {
 
 - (instancetype)initWithFrame:(CGRect)frame lampY:(CGFloat)lampY {
     if ((self = [super initWithFrame:frame])) {
-        CGFloat width = frame.size.width, middle = width / 2;
+        CGFloat width = frame.size.width;
         IBLabel(self, CGRectMake(104, 30, 110, 20), [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold],
                 [UIColor colorWithWhite:1 alpha:0.75]).text = @"Đèn pin";
         _percent = IBLabel(self, CGRectMake(104, 50, 110, 40),
