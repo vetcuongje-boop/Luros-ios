@@ -1,8 +1,8 @@
 Package: com.vetcuongje.island14
 Name: Island14
-Version: 3.3
+Version: 3.4
 Architecture: iphoneos-arm64e
-Description: Dynamic Island cho iPhone tai thỏ (thử nghiệm cả iPhone 8/8 Plus), không cần VisibleIsland, chỉnh trong Cài đặt: rộng, to, màu, độ mờ, dời xuống dưới tai thỏ, ẩn, banner. Chạm vào island là rung và phồng ra, icon thanh trạng thái né island, viền cầu vồng đổi màu được (giữ được cả khi island trống), nội dung hiện mờ rồi rõ, demo cắm sạc, gạt im lặng, Face ID, chấm mic viền trắng, hết vệt đen nhoè, sửa island ghi màn hình và animation Face ID. Gỡ ra là trả lại như cũ.
+Description: Dynamic Island cho iPhone tai thỏ (thử nghiệm cả iPhone 8/8 Plus), không cần VisibleIsland, chỉnh trong Cài đặt: rộng, to, màu, độ mờ, dời xuống dưới tai thỏ, kiểu Duo island dọc ở mép phải, ẩn, banner. Chạm vào island là rung và phồng ra, icon thanh trạng thái né island, viền cầu vồng đổi màu được (giữ được cả khi island trống), nội dung hiện mờ rồi rõ, demo cắm sạc, gạt im lặng, Face ID, chấm mic viền trắng, hết vệt đen nhoè, sửa island ghi màn hình và animation Face ID. Gỡ ra là trả lại như cũ.
 Maintainer: vetcuongje
 Author: vetcuongje
 Section: Tweaks

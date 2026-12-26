@@ -146,9 +146,13 @@ static UIImage *IBSwatch(UIColor *color) {
 
 #pragma mark - The preview
 
-// Its height in a table width wide: the phone's top, scaled to fit.
+// Its height in a table width wide: the phone's top, scaled to fit. The Duo
+// island stands down the right edge, so more of the phone has to show.
 static CGFloat IBPreviewHeight(CGFloat width) {
-    return 34 + (width - 32) / UIScreen.mainScreen.bounds.size.width * 110;
+    CGFloat shown = [IBValue(kIBDuo) boolValue]
+                        ? IBDuoTop + IBStockWidth * [IBValue(kIBWidth) doubleValue] / 100 + 16
+                        : 110;
+    return 34 + (width - 32) / UIScreen.mainScreen.bounds.size.width * shown;
 }
 
 // This phone's top, with the island as the settings draw it.
@@ -251,7 +255,7 @@ static CGFloat IBPreviewHeight(CGFloat width) {
     ((CAGradientLayer *)_ring.sublayers.firstObject).colors =
         IBRainbowColors(IBValue(kIBRingStyle), IBValue(kIBRingColor));
     [CATransaction commit];
-    IBRainbowPlace(_ring, island, island.size.height / 2);
+    IBRainbowPlace(_ring, island, MIN(island.size.width, island.size.height) / 2);
 }
 
 - (void)drawRect:(CGRect)rect {
@@ -292,12 +296,18 @@ static CGFloat IBPreviewHeight(CGFloat width) {
 
     // The island, if on.
     BOOL belowNotch = [IBValue(kIBBelowNotch) boolValue];
-    CGFloat down = IBShiftDown(belowNotch, [IBValue(kIBOffsetY) doubleValue]);
+    CGFloat offY = [IBValue(kIBOffsetY) doubleValue];
+    CGFloat down = IBShiftDown(belowNotch, offY);
     CGFloat across = [IBValue(kIBOffsetX) doubleValue];
     CGFloat scale = [IBValue(kIBScale) doubleValue] / 100;
     CGFloat width = IBStockWidth * [IBValue(kIBWidth) doubleValue] / 100 * scale;
     CGFloat height = IBStockHeight * scale;
-    CGRect island = CGRectMake(middle + (across - width / 2) * s, top + (IBStockTop + down) * s, width * s, height * s);
+    BOOL duo = [IBValue(kIBDuo) boolValue];
+    // Standing at the right edge: its length is the width, its thickness the height.
+    CGRect island = duo ? CGRectMake(CGRectGetMaxX(card) - (IBDuoRight + height - across) * s,
+                                     top + (IBDuoTop + offY) * s, height * s, width * s)
+                        : CGRectMake(middle + (across - width / 2) * s, top + (IBStockTop + down) * s,
+                                     width * s, height * s);
     CGFloat more = [self swell] - 1;
     island = CGRectInset(island, -more * island.size.width / 2, -more * island.size.height / 2);
     BOOL on = [IBValue(kIBIsland) boolValue];
@@ -328,9 +338,11 @@ static CGFloat IBPreviewHeight(CGFloat width) {
         [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(middle + 38 * s, top + 9 * s, 11 * s, 11 * s)] fill];
     }
 
-    // The mic's dot, below the notch.
-    CGPoint center = CGPointMake(middle + (across + 31) * s,
-                                 top + MAX(IBStockTop + down + IBStockHeight / 2, notched ? notch.height + 8 : 0) * s);
+    // The mic's dot, below the notch, or inside the Duo island's top end.
+    CGPoint center = duo ? CGPointMake(CGRectGetMaxX(card) - (IBDuoRight + IBStockHeight / 2 - across) * s,
+                                       top + (IBDuoTop + offY + IBStockHeight / 2) * s)
+                         : CGPointMake(middle + (across + 31) * s,
+                                       top + MAX(IBStockTop + down + IBStockHeight / 2, notched ? notch.height + 8 : 0) * s);
     [UIColor.systemOrangeColor setFill];
     [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - 3.5 * s, center.y - 3.5 * s, 7 * s, 7 * s)] fill];
     UIBezierPath *ring = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - 6 * s, center.y - 6 * s,
@@ -693,8 +705,11 @@ static void IBAskDemo(IBDemo demo) {
 
     [list addObject:[self group:@"Vị trí"
                          footer:@"“Xuống dưới tai thỏ” giống Fix Island Position của VisibleIsland: island hiện trọn "
-                                @"bên dưới tai thỏ."]];
+                                @"bên dưới tai thỏ. “Kiểu Duo” như iPhone Duo: island xoay dọc đứng ở góc phải trên, "
+                                @"mở rộng thì dài xuống theo mép phải, nội dung đọc xoay theo; chỉ chạy khi cầm dọc."]];
     [list addObject:[self toggle:@"Xuống dưới tai thỏ" key:kIBBelowNotch icon:@"arrow.down.to.line"
+                           color:UIColor.systemIndigoColor]];
+    [list addObject:[self toggle:@"Kiểu Duo (dọc ở mép phải)" key:kIBDuo icon:@"rectangle.portrait.fill"
                            color:UIColor.systemIndigoColor]];
     [list addObject:[self slider:@"Lệch ngang" key:kIBOffsetX from:-60 to:60 unit:@" pt"]];
     [list addObject:[self slider:@"Lệch dọc" key:kIBOffsetY from:-20 to:60 unit:@" pt"]];
@@ -748,8 +763,8 @@ static void IBAskDemo(IBDemo demo) {
 
     [list addObject:[self group:@"Hiệu ứng"
                          footer:@"“Hiệu ứng mờ”: nội dung island hiện dần từ mờ sang rõ, icon bị island che thì mờ "
-                                @"rồi biến mất. Chấm mic/camera luôn được vẽ thêm bên dưới tai thỏ, mic có viền "
-                                @"trắng."]];
+                                @"rồi biến mất. Chấm mic/camera luôn được vẽ thêm bên dưới tai thỏ (kiểu Duo thì "
+                                @"nằm trong đầu trên của island), mic có viền trắng."]];
     [list addObject:[self toggle:@"Chạm thì phồng ra" key:kIBBounce icon:@"hand.tap.fill" color:UIColor.systemBlueColor]];
     [list addObject:[self toggle:@"Rung khi chạm" key:kIBHaptic icon:@"iphone.radiowaves.left.and.right"
                            color:UIColor.systemPinkColor]];

@@ -46,6 +46,7 @@ static NSString *const kIBRingIdle = @"ringIdle";           // kept, island and 
 static NSString *const kIBRingStyle = @"ringStyle";         // its colors: a preset, or "custom"
 static NSString *const kIBRingColor = @"ringColor";         // "#RRGGBB" for "custom"
 static NSString *const kIBBlur = @"blur";                   // the island's content blurs as it changes
+static NSString *const kIBDuo = @"duo";                     // standing at the right edge, as on iPhone Duo
 static NSString *const kIBBanner = @"banner";               // banners moved down
 static NSString *const kIBBannerX = @"bannerX";             // and by these
 static NSString *const kIBBannerY = @"bannerY";             // further
@@ -56,7 +57,7 @@ static inline NSDictionary<NSString *, id> *IBDefaults(void) {
         kIBNoOutline : @NO, kIBHideIdle : @YES, kIBHideLandscape : @YES, kIBBelowNotch : @NO, kIBOffsetX : @0,
         kIBOffsetY : @0, kIBBounce : @YES, kIBHaptic : @YES, kIBIcons : @YES, kIBRainbow : @YES,
         kIBRingIdle : @NO, kIBRingStyle : @"rainbow", kIBRingColor : @"#00E5FF", kIBBlur : @YES,
-        kIBBanner : @NO, kIBBannerX : @0, kIBBannerY : @0,
+        kIBDuo : @NO, kIBBanner : @NO, kIBBannerX : @0, kIBBannerY : @0,
     };
 }
 
@@ -99,6 +100,11 @@ static inline CGSize IBNotchSize(void) {
 static const CGFloat IBStockTop = 11.33;
 static const CGFloat IBStockHeight = 36.67;
 static const CGFloat IBStockWidth = 125;
+
+// Where the Duo island stands: how far down its top is, and how far its right
+// side is from the screen's right edge.
+static const CGFloat IBDuoTop = 54;
+static const CGFloat IBDuoRight = 10;
 
 // How far down the settings move the island, in points.
 static inline CGFloat IBShiftDown(BOOL belowNotch, CGFloat offsetY) {

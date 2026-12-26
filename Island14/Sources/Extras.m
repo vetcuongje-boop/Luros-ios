@@ -11,6 +11,7 @@
 #import "Extras.h"
 #import "Keys.h"
 #import <QuartzCore/QuartzCore.h>
+#import <math.h>
 #import <notify.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -89,9 +90,14 @@ CGPoint IBIslandShift(void) {
                        IBShiftDown(IBSettingBool(kIBBelowNotch), IBClamped(kIBOffsetY, -20, 60)));
 }
 
+BOOL IBIsDuo(void) {
+    return !IBIsLandscape() && IBSettingBool(kIBDuo);
+}
+
 BOOL IBCustomized(void) {
     CGPoint shift = IBIslandShift();
-    return shift.x != 0 || shift.y != 0 || IBScaleSetting() != 1 || IBIslandColor() != nil || IBIslandOpacity() < 1;
+    return IBIsDuo() || shift.x != 0 || shift.y != 0 || IBScaleSetting() != 1 || IBIslandColor() != nil ||
+           IBIslandOpacity() < 1;
 }
 
 #pragma mark - The guard
@@ -247,15 +253,49 @@ static BOOL IBHidden = NO;
 
 CATransform3D IBBaseTransform(CALayer *layer) {
     CGFloat scale = IBScaleSetting();
+    CGRect bounds = layer.bounds;
+    CGFloat anchorX = CGRectGetMinX(bounds) + layer.anchorPoint.x * CGRectGetWidth(bounds);
+    CGFloat anchorY = CGRectGetMinY(bounds) + layer.anchorPoint.y * CGRectGetHeight(bounds);
+    if (IBIsDuo()) {
+        // The island standing up at the screen's right edge, as on iPhone Duo:
+        // turned a quarter turn about the left-center of its widest shape, so
+        // that end is the top of the standing pill, the shape's growth down
+        // becomes growth to the left from the right edge, and its widening
+        // lengthens the pill downward. What it shows reads turned, top to
+        // bottom. The sideways and downward offsets still nudge it; the
+        // below-notch move does not apply here.
+        CGFloat widest = IBStockWidth * IBWidthScale();
+        CGFloat tallest = IBStockHeight;
+        for (UIView *container in IBIslandContainers()) {
+            CGSize size = container.bounds.size;
+            if (container.window == nil || container.window.layer != layer || size.width < 20 ||
+                size.height < 20 || size.height > 400 || !IBShows(container)) {
+                continue;
+            }
+            if (size.width > widest) {
+                widest = size.width;
+                tallest = size.height;
+            }
+        }
+        CGPoint pivot = CGPointMake(CGRectGetMidX(bounds) - widest / 2, IBStockTop + tallest / 2);
+        CGPoint target = CGPointMake(CGRectGetMaxX(bounds) - IBDuoRight - scale * tallest / 2 +
+                                         IBClamped(kIBOffsetX, -60, 60),
+                                     IBDuoTop + IBClamped(kIBOffsetY, -20, 60));
+        // A quarter turn clockwise sends (x, y) to (-y, x). As with the scale
+        // below, a sublayerTransform works about the anchor point, so the move
+        // puts the pivot, turned and scaled, on the target.
+        return CATransform3DConcat(
+            CATransform3DConcat(CATransform3DMakeRotation(M_PI_2, 0, 0, 1),
+                                CATransform3DMakeScale(scale, scale, 1)),
+            CATransform3DMakeTranslation(target.x - anchorX - scale * (anchorY - pivot.y),
+                                         target.y - anchorY + scale * (anchorX - pivot.x), 0));
+    }
     CGPoint shift = IBIslandShift();
     if (IBOff || IBLandscape || (scale == 1 && shift.x == 0 && shift.y == 0)) {
         return CATransform3DIdentity;
     }
     // Scaled about the island's top and middle, then moved. A sublayerTransform
     // scales about the anchor point, so move it back.
-    CGRect bounds = layer.bounds;
-    CGFloat anchorX = CGRectGetMinX(bounds) + layer.anchorPoint.x * CGRectGetWidth(bounds);
-    CGFloat anchorY = CGRectGetMinY(bounds) + layer.anchorPoint.y * CGRectGetHeight(bounds);
     return CATransform3DConcat(
         CATransform3DMakeScale(scale, scale, 1),
         CATransform3DMakeTranslation((scale - 1) * (anchorX - CGRectGetMidX(bounds)) + shift.x,

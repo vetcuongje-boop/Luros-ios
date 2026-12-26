@@ -32,6 +32,7 @@ CGFloat IBSettingNumber(NSString *key);
 UIColor *IBIslandColor(void); // nil for iOS's black
 CGFloat IBIslandOpacity(void); // of that
 CGPoint IBIslandShift(void);  // how far the island is moved
+BOOL IBIsDuo(void);           // the island standing at the right edge, as on iPhone Duo
 CGFloat IBApertureLevel(void); // the island window's
 CGFloat IBWidthScale(void);
 CATransform3D IBBaseTransform(CALayer *layer); // of the island's window

@@ -11,7 +11,7 @@ RootHide, thử nghiệm cả iPhone 8/8 Plus. Không cần cài VisibleIsland.
 | 8, 8 Plus (thử nghiệm) | 16 | Dopamine, palera1n |
 
 Mới thử trên máy thật: XS Max, iOS 16.3, RootHide (tới bản 3.2). Bản rootless,
-iOS 17/18, iPhone 8/8 Plus và những sửa mới của 3.3 chưa được thử.
+iOS 17/18, iPhone 8/8 Plus và những sửa mới của 3.3, 3.4 chưa được thử.
 
 ## Island
 
@@ -40,6 +40,7 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
 | Độ rộng, Kích thước | Độ rộng island lúc không có gì (mặc định 76%, bằng island iPhone 18 Pro); phóng to/thu nhỏ cả island |
 | Độ mờ, Màu island, Bỏ viền | Độ đậm, màu nền và viền của island |
 | Xuống dưới tai thỏ | Island hiện trọn bên dưới tai thỏ (như Fix Island Position) |
+| Kiểu Duo (dọc ở mép phải) | Như iPhone Duo: island xoay dọc đứng ở góc phải trên, mở rộng thì dài xuống theo mép phải, nội dung đọc xoay theo. Chỉ chạy khi cầm dọc, và bỏ qua "Xuống dưới tai thỏ" |
 | Lệch ngang, Lệch dọc | Dời island từng chút |
 | Ẩn khi không có gì, Ẩn khi xoay ngang | Giấu island (cả hai mặc định bật) |
 | Viền cầu vồng | Viền bảy màu chạy quanh island, ngay ngoài mép (mặc định bật) |
@@ -131,7 +132,7 @@ ngay trong Sileo. Muốn quay lại bản cũ thì gỡ rồi cài 2.1:
 
 ## Nhờ anh em test
 
-Bản 3.2 đã chạy trên một máy thật. Phần mới của 3.3 **chưa được thử trên máy
+Bản 3.2 đã chạy trên một máy thật. Phần mới của 3.3 và kiểu Duo của 3.4 **chưa được thử trên máy
 thật**. Cài xong (nên chọn userspace reboot) thử giúp:
 
 1. Respring có lên được không (vào safe mode thì gỡ, respring rồi báo lại).
@@ -139,6 +140,9 @@ thật**. Cài xong (nên chọn userspace reboot) thử giúp:
    đổi **Màu viền**.
 3. Bấm Cắm sạc, Gạt im lặng (hoặc cắm sạc, gạt thật): giờ, sóng, pin có dạt ra, cái
    bị che có mờ đi rồi hiện lại không.
+4. Bật **Kiểu Duo**: island có đứng dọc ở góc phải trên không, mở nhạc/chạy hẹn giờ
+   xem nó có dài xuống theo mép phải không, chạm vào có phồng không, giờ/pin có né
+   hay mờ đi khi bị island dọc che không. Tắt Duo là island về ngang như cũ.
 4. Nội dung island có hiện từ mờ sang rõ không.
 5. Bấm **Face ID**: island có hiện quét mặt không; không được thì gửi dòng báo lỗi.
 6. iPhone 8/8 Plus: respring xong có island không, vuốt cử chỉ còn chạy không.

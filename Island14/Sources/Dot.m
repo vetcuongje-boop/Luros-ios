@@ -120,10 +120,16 @@ void IBUpdateDot(void) {
         [IBWindow.rootViewController.view addSubview:IBDot];
     }
     IBWindow.windowLevel = IBApertureLevel() + 1;
-    CGPoint shift = IBIslandShift();
-    IBDot.center = CGPointMake(UIScreen.mainScreen.bounds.size.width / 2 + shift.x + 31,
-                               MAX(IBStockTop + shift.y + IBStockHeight / 2,
-                                   IBHasNotch() ? IBNotchSize().height + 8 : 0));
+    if (IBIsDuo()) {
+        // Inside the standing island's top end.
+        CGFloat width = UIScreen.mainScreen.bounds.size.width;
+        IBDot.center = CGPointMake(width - IBDuoRight - IBStockHeight / 2, IBDuoTop + IBStockHeight / 2);
+    } else {
+        CGPoint shift = IBIslandShift();
+        IBDot.center = CGPointMake(UIScreen.mainScreen.bounds.size.width / 2 + shift.x + 31,
+                                   MAX(IBStockTop + shift.y + IBStockHeight / 2,
+                                       IBHasNotch() ? IBNotchSize().height + 8 : 0));
+    }
     IBDot.backgroundColor = IBSensorMic ? UIColor.systemOrangeColor : UIColor.systemGreenColor;
     IBDot.subviews.firstObject.hidden = !IBSensorMic;
     IBWindow.hidden = NO;
