@@ -1614,6 +1614,9 @@ static void IBUpdateIsland(void) {
         BOOL split = NO;
         place = IBPackIsland(IBIslandPlace(&split, NULL));
         place |= split ? IBSplitFlag : 0;
+        if (split) {
+            level = MAX(level, IBLevelCompact);
+        }
     }
     IBCheckHidden();
     IBOverlaysFollowIsland();

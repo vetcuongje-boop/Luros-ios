@@ -69,6 +69,8 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
   pin, ruột chạy lò xo tới mức thật với mép thẳng đứng giữa phần đầy và
   phần trống; đang sạc thì tia sét thay số % và nhấp nháy nhẹ, Tiết kiệm pin
   thì ruột vàng, pin yếu (≤20%) thì đỏ.
+- **Né island**: island tách vòng tròn cho hoạt động thứ hai (ghi màn hình +
+  nhạc...) thì icon sóng né cả vòng tròn, không chỉ pill chính.
 - **Sóng, Wifi**: sóng là 4 cột chấm tròn với vạch capsule cao dần, wifi là
   3 cung dày bo tròn đầu; phần chưa đạt mờ đi; đổi mức thì icon nảy lò xo
   nhẹ. Đọc không được mức nào thì giữ nguyên icon của iOS.

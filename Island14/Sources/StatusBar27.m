@@ -16,13 +16,14 @@
 #import <string.h>
 
 static char kIB27CapKey, kIB27OverlayKey, kIB27SignalOrigKey, kIB27WifiOrigKey,
-    kIB27SignalBarsKey, kIB27WifiBarsKey;
+    kIB27SignalBarsKey, kIB27WifiBarsKey, kIB27PctKey, kIB27ChargingKey;
 
 static BOOL IB27Tripped; // the crash guard read this launch: hooks stay off
 static NSHashTable<UIView *> *IB27Batteries, *IB27Signals, *IB27Wifis;
 static NSMutableDictionary<NSString *, UIImage *> *IB27Cache;
 static NSInteger IB27CountBattery, IB27CountSignal, IB27CountWifi, IB27CountSkip;
 static BOOL IB27HookedBatteryUpdate, IB27HookedSignalUpdate, IB27HookedWifiUpdate, IB27HookedDraw;
+static BOOL IB27HookedSetPercent, IB27HookedSetCharging;
 static NSInteger IB27CountScan;
 static NSString *IB27FoundClasses;
 
@@ -339,7 +340,14 @@ static BOOL IB27ReadBattery(UIView *item, UIView *stock, IB27BatteryState *state
         percent = [stock valueForKey:@"chargePercent"];
     } @catch (...) {
     }
-    if ([percent isKindOfClass:NSNumber.class]) {
+    NSNumber *captured = objc_getAssociatedObject(stock, &kIB27PctKey);
+    if ([captured isKindOfClass:NSNumber.class]) {
+        double value = [captured doubleValue];
+        double charge = value <= 1.0 ? value * 100 : value;
+        state->percent = (NSInteger)lround(MIN(MAX(charge, 0), 100));
+        state->percentKnown = YES;
+    }
+    if (!state->percentKnown && [percent isKindOfClass:NSNumber.class]) {
         double value = [percent doubleValue];
         double charge = value <= 1.0 ? value * 100 : value;
         state->percent = (NSInteger)lround(MIN(MAX(charge, 0), 100));
@@ -355,9 +363,14 @@ static BOOL IB27ReadBattery(UIView *item, UIView *stock, IB27BatteryState *state
             state->charging = NO;
             break;
         case UIDeviceBatteryStateUnknown: {
-            NSInteger chargingState;
-            if (IB27Int(stock, @"chargingState", &chargingState)) {
-                state->charging = chargingState == 2 || chargingState == 3;
+            NSNumber *capturedCharging = objc_getAssociatedObject(stock, &kIB27ChargingKey);
+            if ([capturedCharging isKindOfClass:NSNumber.class]) {
+                state->charging = capturedCharging.integerValue == 2;
+            } else {
+                NSInteger chargingState;
+                if (IB27Int(stock, @"chargingState", &chargingState)) {
+                    state->charging = chargingState == 2;
+                }
             }
             break;
         }
@@ -755,6 +768,32 @@ static void IB27DrawInsides(id self, SEL _cmd, CGSize size, NSInteger capacity, 
     }
 }
 
+// SpringBoard keeps no readable charge on the battery view and answers
+// UIDevice with "unknown", so the values are taken as iOS sets them.
+static void (*IB27OrigSetChargePercent)(id, SEL, id);
+static void IB27SetChargePercent(id self, SEL _cmd, id percent) {
+    IB27OrigSetChargePercent(self, _cmd, percent);
+    if ([percent isKindOfClass:NSNumber.class] && [self isKindOfClass:UIView.class]) {
+        objc_setAssociatedObject(self, &kIB27PctKey, percent, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        UIView *parent = [(UIView *)self superview];
+        if ([parent isKindOfClass:UIView.class]) {
+            IB27RefreshBattery(parent);
+        }
+    }
+}
+
+static void (*IB27OrigSetChargingState)(id, SEL, NSInteger);
+static void IB27SetChargingState(id self, SEL _cmd, NSInteger chargingState) {
+    IB27OrigSetChargingState(self, _cmd, chargingState);
+    if ([self isKindOfClass:UIView.class]) {
+        objc_setAssociatedObject(self, &kIB27ChargingKey, @(chargingState), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        UIView *parent = [(UIView *)self superview];
+        if ([parent isKindOfClass:UIView.class]) {
+            IB27RefreshBattery(parent);
+        }
+    }
+}
+
 static BOOL IB27HookUpdate(NSString *kind, IMP replacement, IMP *original) {
     BOOL hooked = NO;
     for (Class cls in IB27ItemClasses(kind)) {
@@ -817,6 +856,10 @@ void IBHookStatusBar27(void) {
         IB27HookedWifiUpdate = IB27HookUpdate(@"DataNetwork", (IMP)IB27WifiUpdate, (IMP *)&IB27OrigWifiUpdate);
         IB27HookedDraw = IBTryHook("_UIBatteryView", "drawBatteryInsidesWithSize:capacity:style:", "v:{qq",
                                    (IMP)IB27DrawInsides, (IMP *)&IB27OrigDrawInsides);
+        IB27HookedSetPercent = IBTryHook("_UIBatteryView", "setChargePercent:", "v:@",
+                                         (IMP)IB27SetChargePercent, (IMP *)&IB27OrigSetChargePercent);
+        IB27HookedSetCharging = IBTryHook("_UIBatteryView", "setChargingState:", "v:q",
+                                          (IMP)IB27SetChargingState, (IMP *)&IB27OrigSetChargingState);
         // Settings changed: every known item re-reads its switch at once.
         static int token;
         notify_register_dispatch(IB_PREFS_NOTIFICATION, &token, dispatch_get_main_queue(), ^(int noteToken) {
@@ -836,8 +879,9 @@ void IBHookStatusBar27(void) {
 
 void IBReportStatusBar27(NSMutableString *report) {
     [report appendFormat:@"Thanh trạng thái iOS 27: guard %@, pin %ld, sóng %ld, wifi %ld, bỏ qua %ld, "
-                         @"quét %ld; hooks %d/%d/%d, vẽ pin %d; class: %@\n",
+                         @"quét %ld; hooks %d/%d/%d, vẽ pin %d, gài pin %d/%d; class: %@\n",
              IB27Tripped ? @"bật (tính năng tắt)" : @"tắt", (long)IB27CountBattery, (long)IB27CountSignal,
              (long)IB27CountWifi, (long)IB27CountSkip, (long)IB27CountScan, IB27HookedBatteryUpdate,
-             IB27HookedSignalUpdate, IB27HookedWifiUpdate, IB27HookedDraw, IB27FoundClasses ?: @"-"];
+             IB27HookedSignalUpdate, IB27HookedWifiUpdate, IB27HookedDraw, IB27HookedSetPercent, IB27HookedSetCharging,
+             IB27FoundClasses ?: @"-"];
 }
