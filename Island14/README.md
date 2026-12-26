@@ -11,7 +11,7 @@ RootHide, thử nghiệm cả iPhone 8/8 Plus. Không cần cài VisibleIsland.
 | 8, 8 Plus (thử nghiệm) | 16 | Dopamine, palera1n |
 
 Mới thử trên máy thật: XS Max, iOS 16.3, RootHide (tới bản 3.2). Bản rootless,
-iOS 17/18, iPhone 8/8 Plus và những sửa mới của 3.3–3.5 chưa được thử.
+iOS 17/18, iPhone 8/8 Plus và những sửa mới từ 3.3 chưa được thử.
 
 ## Island
 
