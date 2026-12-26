@@ -127,7 +127,9 @@ static CGFloat IBArea(CGRect rect) {
 
 // Fades a ring in or out: along with iOS's animation, or by itself.
 static void IBShowRing(IBRainbowRing *ring, BOOL shown) {
-    CGFloat alpha = shown ? 1 : 0;
+    // At the island's own strength: full strength about a faded island, the
+    // ring's edge band reads as a black border in the island's middle.
+    CGFloat alpha = shown ? IBIslandOpacity() : 0;
     if (ring == nil || ring.alpha == alpha) {
         return;
     }
@@ -309,6 +311,7 @@ static void IBPlaceBare(UIView *view, const CGRect *bare) {
         IBBare.zPosition = 1000;
         [view.layer addSublayer:IBBare];
     }
+    IBBare.opacity = IBIslandOpacity();
     [CATransaction commit];
     IBRainbowPlace(IBBare, *bare, bare->size.height / 2);
 }

@@ -832,9 +832,11 @@ static void IBSpread(UIView *statusBar, BOOL animated, IBStyle style) {
     } else if ((IBCurrent == IBLevelCompact || IBPressed) && screen < 500) { // not in landscape
         CGRect island = CGRectZero;
         if (statusBar.window != nil && !CGRectIsEmpty(IBIsland)) {
-            // Placed by the screen's middle and top, so that a bar being zoomed
-            // or slid, as apps switch or into Control Center, is not misjudged.
-            CGFloat middle = screen / 2;
+            // Placed by the island's own middle and the screen's top, so that
+            // a bar being zoomed or slid, as apps switch or into Control
+            // Center is not misjudged, and an island shifted sideways (the
+            // Lệch ngang setting) takes the room it needs along with it.
+            CGFloat middle = CGRectGetMidX(IBIsland);
             CGFloat minX = MAX(CGRectGetMinX(IBIsland), middle - IBWidestHalf);
             CGFloat maxX = MIN(CGRectGetMaxX(IBIsland), middle + IBWidestHalf);
             if (maxX > minX) {
@@ -1257,7 +1259,14 @@ static void IBShiftPart(UIView *container, CGFloat shift) {
     [CATransaction commit];
 }
 
+static BOOL IBArrangeFailed;
+
 static void IBArrangeParts(void) {
+    // Once bitten: a failure here must never become a respring loop.
+    if (IBArrangeFailed) {
+        return;
+    }
+    @try {
     NSMutableArray<UIView *> *parts = [NSMutableArray array];
     BOOL open = NO;
     for (UIView *container in IBContainers.allObjects) {
@@ -1316,6 +1325,9 @@ static void IBArrangeParts(void) {
         CGFloat width = container.bounds.size.width;
         IBShiftPart(container, x + width / 2 - container.center.x);
         x += width + 6;
+    }
+    } @catch (NSException *exception) {
+        IBArrangeFailed = YES;
     }
 }
 
@@ -1682,6 +1694,27 @@ static UIView *IBWindowHitTest(UIWindow *self, SEL _cmd, CGPoint point, UIEvent 
 
 #pragma mark - Following the island
 
+// The island as it is seen. Size and shift live in the aperture window's
+// compositing transform, which converting the containers' rects does not
+// carry, so the place told to the bars goes through the same scaling about
+// the island's top-middle and the same shift: the icons then dodge where the
+// island is, not where it would be unshifted.
+static CGRect IBRenderedRect(CGRect rect) {
+    if (CGRectIsEmpty(rect)) {
+        return rect;
+    }
+    CGFloat scale = IBIslandScale();
+    CGPoint shift = IBIslandShift();
+    if (scale == 1 && shift.x == 0 && shift.y == 0) {
+        return rect;
+    }
+    CGFloat pivotX = CGRectGetMidX(UIScreen.mainScreen.bounds);
+    CGFloat pivotY = IBStockTop;
+    return CGRectMake(pivotX + (CGRectGetMinX(rect) - pivotX) * scale + shift.x,
+                      pivotY + (CGRectGetMinY(rect) - pivotY) * scale + shift.y,
+                      CGRectGetWidth(rect) * scale, CGRectGetHeight(rect) * scale);
+}
+
 static void IBUpdateIsland(void) {
     IBLevel level = IBLevelIdle;
     for (UIView *container in IBContainers.allObjects) {
@@ -1695,7 +1728,7 @@ static void IBUpdateIsland(void) {
     uint64_t place = IBSeen & ~IBLevelMask;
     if (!IBStretched) {
         BOOL split = NO;
-        place = IBPackIsland(IBIslandPlace(&split, NULL));
+        place = IBPackIsland(IBRenderedRect(IBIslandPlace(&split, NULL)));
         place |= split ? IBSplitFlag : 0;
         if (split) {
             level = MAX(level, IBLevelCompact);
@@ -1712,7 +1745,10 @@ static void IBUpdateIsland(void) {
     if (icons && !CGRectIsNull(overlay) && !IBSettingBool(kIBBelowNotch)) {
         CGRect island = IBUnpackIsland(told);
         uint64_t most = MAX(told & IBLevelMask, over > 1 ? IBLevelOpen : IBLevelCompact);
-        CGRect both = CGRectIsEmpty(island) || most == IBLevelOpen ? overlay : CGRectUnion(island, overlay);
+        // Beside the island, the overlay rect holds the island's own rect:
+        // give it the same rendering shift as the place it joins.
+        CGRect shown = beside ? IBRenderedRect(overlay) : overlay;
+        CGRect both = CGRectIsEmpty(island) || most == IBLevelOpen ? shown : CGRectUnion(island, shown);
         told = most | IBPackIsland(both) | (told & IBSplitFlag) | (beside ? IBSplitFlag : 0);
     }
     IBIslandIs(told);

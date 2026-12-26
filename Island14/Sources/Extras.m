@@ -420,9 +420,19 @@ static void IBPaint(UIView *container) {
             // the display's brightest.
             UIView *fill = IBIvarView(container, "_blobEnablingBlackFillView");
             UIView *gain = IBIvarView(container, "_gainMapView");
-            fill.backgroundColor = color ?: UIColor.blackColor;
-            fill.alpha = opacity;
-            gain.alpha = custom && !fill.hidden ? 0 : opacity;
+            if (color != nil) {
+                // With a colour asked for: the gain view is what draws the
+                // shape at rest, over the fill, so under it the colour never
+                // reaches the screen. Show the fill and drop the gain.
+                fill.hidden = NO;
+                fill.backgroundColor = color;
+                fill.alpha = opacity;
+                gain.alpha = 0;
+            } else {
+                fill.backgroundColor = UIColor.blackColor;
+                fill.alpha = opacity;
+                gain.alpha = custom && !fill.hidden ? 0 : opacity;
+            }
             objc_setAssociatedObject(container, &IBPaintedKey, @(custom), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
         NSNumber *asked = objc_getAssociatedObject(container, &IBKeyLineKey);
@@ -435,6 +445,10 @@ static void IBPaint(UIView *container) {
             dark.alpha = 0;
             light.alpha = 0;
         } else if (custom) {
+            // iOS fades these lines in and out itself; drop its fade, so a
+            // line cannot flare back to full black between passes.
+            [dark.layer removeAnimationForKey:@"opacity"];
+            [light.layer removeAnimationForKey:@"opacity"];
             dark.alpha = opacity;
             light.alpha = opacity;
         }

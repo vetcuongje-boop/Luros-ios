@@ -420,6 +420,9 @@ static UIView *IB27FindClass(UIView *view, NSString *name, NSInteger depth) {
 }
 
 static void IB27RefreshBattery(UIView *item) {
+    // The battery part is gone (5.9): no custom battery, green or otherwise.
+    // iOS's own battery stays exactly as it draws itself.
+    return;
     [IB27Batteries addObject:item];
     UIView *stock = IB27FindClass(item, @"_UIBatteryView", 0);
     BOOL stockIsItem = stock == nil; // the item draws its own battery here
@@ -819,7 +822,6 @@ void IBHookStatusBar27(void) {
         if (IB27Tripped) {
             return;
         }
-        UIDevice.currentDevice.batteryMonitoringEnabled = YES;
         // SpringBoard's own bar loads its classes separately; have them
         // here so its bar can be hooked and scanned too.
         if ([NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"]) {
@@ -827,10 +829,6 @@ void IBHookStatusBar27(void) {
             dlopen("/System/Library/PrivateFrameworks/ControlCenterUI.framework/ControlCenterUI", RTLD_LAZY);
         }
         NSMutableArray<NSString *> *found = [NSMutableArray array];
-        for (Class cls in IB27ItemClasses(@"Battery")) {
-            IB27HookLayout(cls, ^(UIView *view) { IB27RefreshBattery(view); });
-            [found addObject:NSStringFromClass(cls)];
-        }
         for (Class cls in IB27ItemClasses(@"SignalStrength")) {
             IB27HookLayout(cls, ^(UIView *view) { IB27RefreshIcon(view, NO); });
             [found addObject:NSStringFromClass(cls)];
@@ -850,16 +848,9 @@ void IBHookStatusBar27(void) {
         for (Class cls in bars) {
             IB27HookLayout(cls, ^(UIView *view) { IB27ScanView(view, 0); });
         }
-        IB27HookedBatteryUpdate = IB27HookUpdate(@"Battery", (IMP)IB27BatteryUpdate, (IMP *)&IB27OrigBatteryUpdate);
         IB27HookedSignalUpdate =
             IB27HookUpdate(@"SignalStrength", (IMP)IB27SignalUpdate, (IMP *)&IB27OrigSignalUpdate);
         IB27HookedWifiUpdate = IB27HookUpdate(@"DataNetwork", (IMP)IB27WifiUpdate, (IMP *)&IB27OrigWifiUpdate);
-        IB27HookedDraw = IBTryHook("_UIBatteryView", "drawBatteryInsidesWithSize:capacity:style:", "v:{qq",
-                                   (IMP)IB27DrawInsides, (IMP *)&IB27OrigDrawInsides);
-        IB27HookedSetPercent = IBTryHook("_UIBatteryView", "setChargePercent:", "v:@",
-                                         (IMP)IB27SetChargePercent, (IMP *)&IB27OrigSetChargePercent);
-        IB27HookedSetCharging = IBTryHook("_UIBatteryView", "setChargingState:", "v:q",
-                                          (IMP)IB27SetChargingState, (IMP *)&IB27OrigSetChargingState);
         // Settings changed: every known item re-reads its switch at once.
         static int token;
         notify_register_dispatch(IB_PREFS_NOTIFICATION, &token, dispatch_get_main_queue(), ^(int noteToken) {
