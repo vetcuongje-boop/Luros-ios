@@ -62,6 +62,10 @@ CGRect IBOverlayRect(NSInteger *level, BOOL *split);
 BOOL IBDotNeedsIsland(void);           // only iOS shows the mic or camera dot now
 void IBReportOverlays(NSMutableString *report);
 
+// StatusBar27.m
+void IBHookStatusBar27(void); // in every process, next to the status bar's
+void IBReportStatusBar27(NSMutableString *report);
+
 // Hooks cls's method if its return and argument types begin as types says, such
 // as "v:B" for a void method taking a BOOL, and notes in the report whether it
 // did. "*" is any return type, and "q" any integer.

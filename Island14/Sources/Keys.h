@@ -38,7 +38,10 @@ static NSString *const kIBDotVisible = @"dotVisible";       // mic/camera dot be
 static NSString *const kIBDotRing = @"dotRing";             // white ring around it
 static NSString *const kIBBanner = @"banner";               // banners moved down
 static NSString *const kIBBannerX = @"bannerX";             // and by these
-static NSString *const kIBBannerY = @"bannerY";             // further
+static NSString *const kIBBannerY = @"bannerY";
+static NSString *const kIBStatus27 = @"status27";       // iOS 27 status bar icons
+static NSString *const kIBStatusSignal = @"statusSignal"; // its signal bars
+static NSString *const kIBStatusWifi = @"statusWifi";     // and its wifi             // further
 
 static inline NSDictionary<NSString *, id> *IBDefaults(void) {
     return @{
@@ -47,7 +50,7 @@ static inline NSDictionary<NSString *, id> *IBDefaults(void) {
         kIBOffsetY : @0, kIBBounce : @YES, kIBHaptic : @YES, kIBIcons : @YES, kIBRainbow : @YES,
         kIBRingIdle : @YES, kIBRingStyle : @"rainbow", kIBRingColor : @"#00E5FF", kIBNoGoo : @NO,
         kIBFlashlight : @YES, kIBBattery : @YES, kIBDotVisible : @YES, kIBDotRing : @YES, kIBBanner : @YES,
-        kIBBannerX : @0, kIBBannerY : @0,
+        kIBBannerX : @0, kIBBannerY : @0, kIBStatus27 : @YES, kIBStatusSignal : @YES, kIBStatusWifi : @YES,
     };
 }
 

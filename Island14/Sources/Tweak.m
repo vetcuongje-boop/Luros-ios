@@ -1780,6 +1780,7 @@ static void IBWriteReport(void) {
                                                   NSProcessInfo.processInfo.operatingSystemVersionString,
                                                   subtype != NULL ? subtype() : 0];
     IBReportExtras(report);
+    IBReportStatusBar27(report);
     [report writeToFile:@"/var/mobile/Documents/Island14.txt" atomically:YES encoding:NSUTF8StringEncoding error:NULL];
 }
 
@@ -1822,6 +1823,7 @@ __attribute__((constructor)) static void IBInitialize(void) {
         }
         IBReadState();
         IBHookStatusBar(statusBar);
+        IBHookStatusBar27();
 
         if (IBInSpringBoard) {
             // Loaded only later otherwise; absent before iOS 17.
