@@ -2,9 +2,10 @@
 //
 // "On" has iOS take a notched iPhone for a 14 Pro, so that a respring brings up
 // the Dynamic Island: it sets ArtworkDeviceSubType to 2556 in MobileGestalt's
-// cache, which is how VisibleIsland turns its island on, and the alternate
-// island capability flag GestaltX sets on iOS 17+, where the subtype alone
-// stopped being enough (iOS 16 may ignore it). "Off" puts back what
+// cache, which is how VisibleIsland turns its island on. (GestaltX's
+// alternate island flag for iOS 17+ is deliberately not set here: iOS 16's
+// MobileGestalt does not know it and rebuilt the whole cache without it,
+// subtype included, island and all.) "Off" puts back what
 // was there before. Nothing is faked at run time, so without the tweak's effects
 // the island is iOS's own.
 #import "Cache.h"
@@ -121,15 +122,18 @@ BOOL IBSetIslandCache(BOOL on, NSString **message) {
             traits[IBSubtypeKey] = @(IBIslandSubtype);
             changed = YES;
         }
-        if (![extra[IBFlagKey] isKindOfClass:NSNumber.class] || [extra[IBFlagKey] integerValue] != 1) {
-            extra[IBFlagKey] = @1;
+        // A leftover flag from 5.3 (which set it, see the header) goes back
+        // out; it was never part of the phone's own cache unless the backup
+        // recorded it there before us.
+        if (extra[IBFlagKey] != nil && ![backup[IBFlagPresentKey] boolValue]) {
+            [extra removeObjectForKey:IBFlagKey];
             changed = YES;
         }
         if (changed && !IBWriteCache(cache, format)) {
             *message = @"không ghi được MobileGestalt";
             return NO;
         }
-        *message = changed ? [NSString stringWithFormat:@"%@ = %ld, cờ island trên, respring để áp dụng",
+        *message = changed ? [NSString stringWithFormat:@"%@ = %ld, respring để áp dụng",
                                                     IBSubtypeKey, IBIslandSubtype]
                            : [NSString stringWithFormat:@"island đã bật sẵn (%ld)", current];
         return YES;
@@ -143,12 +147,8 @@ BOOL IBSetIslandCache(BOOL on, NSString **message) {
         traits[IBSubtypeKey] = @(original);
         changed = YES;
     }
-    if (backup != nil) {
-        if ([backup[IBFlagPresentKey] boolValue]) {
-            extra[IBFlagKey] = backup[IBFlagOriginalKey];
-        } else {
-            [extra removeObjectForKey:IBFlagKey];
-        }
+    if (backup != nil && ![backup[IBFlagPresentKey] boolValue] && extra[IBFlagKey] != nil) {
+        [extra removeObjectForKey:IBFlagKey];
         changed = YES;
     }
     if (!changed) {
