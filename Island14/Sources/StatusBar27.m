@@ -27,7 +27,7 @@ static NSInteger IB27CountScan;
 static NSString *IB27FoundClasses;
 
 static BOOL IB27On(void) {
-    return !IB27Tripped && IBSettingBool(kIBStatus27);
+    return !IB27Tripped;
 }
 
 static BOOL IB27Int(id object, NSString *key, NSInteger *value) {
@@ -106,33 +106,19 @@ static UIImage *IB27BoltImage(void) {
 
 #pragma mark - The battery
 
-static CGFloat IB27PinWidth(CGRect bounds) {
-    return MIN(2.0, MAX(1.3, bounds.size.height * 0.15));
-}
-
-// The borderless body: everything but the pin at the right.
+// The whole pill: fully rounded ends, no pin sticking out of it.
 static CGRect IB27BodyRect(CGRect bounds) {
     CGFloat bodyHeight = bounds.size.height - 1.0;
-    CGFloat bodyWidth = bounds.size.width - IB27PinWidth(bounds) - 1.2;
-    if (bodyHeight < 2 || bodyWidth < 2) {
+    if (bodyHeight < 2 || bounds.size.width < 2) {
         return CGRectZero;
     }
-    return CGRectMake(0, (bounds.size.height - bodyHeight) / 2, bodyWidth, bodyHeight);
+    return CGRectMake(0, (bounds.size.height - bodyHeight) / 2, bounds.size.width, bodyHeight);
 }
 
-// The fill inside the body; at the smallest charge it stays a capsule.
+// How much of the pill the charge fills; the stadium clip rounds its
+// left end and leaves the meeting edge straight, as iOS draws it.
 static CGRect IB27FillRect(CGRect body, CGFloat shown) {
-    CGFloat inset = 1.6;
-    CGFloat width = body.size.width - 2 * inset;
-    CGFloat height = body.size.height - 2 * inset;
-    if (width <= 0 || height <= 0) {
-        return CGRectZero;
-    }
-    CGFloat fillWidth = width * shown / 100.0;
-    if (fillWidth > 0) {
-        fillWidth = MIN(MAX(fillWidth, height), width);
-    }
-    return CGRectMake(body.origin.x + inset, body.origin.y + inset, fillWidth, height);
+    return CGRectMake(body.origin.x, body.origin.y, body.size.width * shown / 100.0, body.size.height);
 }
 
 @interface IB27BatteryView : UIView
@@ -191,16 +177,22 @@ static CGRect IB27FillRect(CGRect body, CGFloat shown) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect body = IB27BodyRect(self.bounds);
-    self.label.frame = body;
-    CGFloat fontSize = MIN(MAX(body.size.height * 0.58, 6), 11);
+    CGFloat fontSize = MIN(MAX(body.size.height * 0.62, 6), 11);
     if (ABS(self.label.font.pointSize - fontSize) > 0.1) {
-        self.label.font = [UIFont systemFontOfSize:fontSize weight:UIFontWeightSemibold];
+        UIFont *semibold = [UIFont systemFontOfSize:fontSize weight:UIFontWeightSemibold];
+        self.label.font = [semibold fontWithDesign:UIFontDescriptorDesignRounded] ?: semibold;
     }
     CGRect fill = IB27FillRect(body, self.shown);
+    CGFloat textWidth = [self.label.text sizeWithAttributes:@{NSFontAttributeName : self.label.font}].width;
+    CGFloat centerX = CGRectGetMidX(fill);
+    centerX = MIN(MAX(centerX, textWidth / 2 + 1), MAX(body.size.width - textWidth / 2 - 1, textWidth / 2 + 1));
+    self.label.frame = CGRectMake(centerX - (textWidth + 6) / 2, body.origin.y, textWidth + 6, body.size.height);
     CGFloat boltWidth = MAX(fill.size.height * 0.55, 1);
     CGFloat boltHeight = MAX(fill.size.height * 0.8, 1);
-    self.boltView.frame = CGRectMake(CGRectGetMidX(fill) - boltWidth / 2,
-                                     CGRectGetMidY(fill) - boltHeight / 2, boltWidth, boltHeight);
+    CGFloat boltX = MIN(MAX(CGRectGetMidX(fill), boltWidth / 2 + 0.5),
+                        MAX(body.size.width - boltWidth / 2 - 0.5, boltWidth / 2 + 0.5));
+    self.boltView.frame = CGRectMake(boltX - boltWidth / 2, CGRectGetMidY(fill) - boltHeight / 2,
+                                     boltWidth, boltHeight);
 }
 
 - (void)drawRect:(CGRect)rect {
@@ -210,31 +202,26 @@ static CGRect IB27FillRect(CGRect body, CGFloat shown) {
         return;
     }
     UIColor *foreground = self.foreground ?: UIColor.whiteColor;
-    // The translucent body and its pin: the borderless iOS 26/27 battery.
-    [[foreground colorWithAlphaComponent:0.28] setFill];
-    [[UIBezierPath bezierPathWithRoundedRect:body
-                                cornerRadius:MIN(body.size.height * 0.42, 6)] fill];
-    CGFloat pinHeight = body.size.height * 0.38;
-    CGRect pin = CGRectMake(CGRectGetMaxX(body) + 1.2, (self.bounds.size.height - pinHeight) / 2,
-                            IB27PinWidth(self.bounds), pinHeight);
-    [[foreground colorWithAlphaComponent:0.5] setFill];
-    [[UIBezierPath bezierPathWithRoundedRect:pin cornerRadius:pin.size.width / 2] fill];
+    // One pill: translucent track, solid fill clipped to the same stadium
+    // so the two meet along a straight edge, as on iPhone 18.
+    CGContextRef context = UIGraphicsGetCurrentContext();
+    CGContextSaveGState(context);
+    [[UIBezierPath bezierPathWithRoundedRect:body cornerRadius:body.size.height / 2] addClip];
+    [[foreground colorWithAlphaComponent:0.32] setFill];
+    UIRectFill(body);
     if (self.shown > 0.2) {
-        CGContextRef context = UIGraphicsGetCurrentContext();
-        CGContextSaveGState(context);
-        CGContextClipToRect(context, body);
         CGRect fill = IB27FillRect(body, self.shown);
         [[self fillColor] setFill];
-        [[UIBezierPath bezierPathWithRoundedRect:fill cornerRadius:fill.size.height / 2] fill];
-        CGContextRestoreGState(context);
+        UIRectFill(fill);
     }
+    CGContextRestoreGState(context);
 }
 
 - (void)syncSubviews {
     UIColor *onFill = IB27ContrastOn([self fillColor]);
-    self.label.hidden = !self.showsPercent;
+    self.label.hidden = self.charging;
     self.label.text = [NSString stringWithFormat:@"%ld", (long)lround(self.shown)];
-    self.label.textColor = onFill;
+    self.label.textColor = self.shown >= 25 ? onFill : (self.foreground ?: UIColor.whiteColor);
     self.boltView.tintColor = onFill;
     CGFloat bolt = MAX(self.bolt, 0) * self.pulse;
     self.boltView.hidden = self.bolt < 0.03;
@@ -543,13 +530,19 @@ static UIImage *IB27SignalImage(NSInteger bars, UIColor *color, CGSize size, CGF
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
         CGContextRef handle = context.CGContext;
         IB27Shadow(handle, color);
-        CGFloat gap = size.width * 0.09;
+        CGFloat gap = size.width * 0.11;
         CGFloat width = (size.width - 3 * gap) / 4;
-        CGFloat fractions[4] = {0.42, 0.63, 0.84, 1.0};
+        CGFloat dot = width * 0.85;
+        CGFloat dotGap = size.height * 0.10;
+        CGFloat maxBar = size.height - dot - dotGap;
+        CGFloat fractions[4] = {0.28, 0.53, 0.76, 1.0};
         for (NSInteger bar = 0; bar < 4; bar++) {
-            CGFloat height = MAX(size.height * fractions[bar], width);
-            CGRect rect = CGRectMake(bar * (width + gap), size.height - height, width, height);
             [[color colorWithAlphaComponent:bar < bars ? 1.0 : 0.35] setFill];
+            CGFloat x = bar * (width + gap);
+            [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(x + (width - dot) / 2,
+                                                                size.height - dot, dot, dot)] fill];
+            CGFloat barHeight = MAX(maxBar * fractions[bar], width * 0.6);
+            CGRect rect = CGRectMake(x, size.height - dot - dotGap - barHeight, width, barHeight);
             [[UIBezierPath bezierPathWithRoundedRect:rect cornerRadius:width / 2] fill];
         }
     }];
@@ -571,8 +564,8 @@ static UIImage *IB27WifiImage(NSInteger bars, UIColor *color, CGSize size, CGFlo
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
         CGContextRef handle = context.CGContext;
         IB27Shadow(handle, color);
-        CGFloat lineWidth = MAX(1.7, size.height * 0.19);
-        CGFloat dotRadius = lineWidth * 0.66;
+        CGFloat lineWidth = MAX(1.8, size.height * 0.22);
+        CGFloat dotRadius = lineWidth * 0.72;
         CGPoint dot = CGPointMake(size.width / 2, size.height - dotRadius - 0.8);
         CGFloat step = MIN(lineWidth * 1.7, (size.width / 2 - lineWidth - dotRadius - 0.6) / 2);
         step = MAX(step, lineWidth * 1.2);
@@ -581,8 +574,8 @@ static UIImage *IB27WifiImage(NSInteger bars, UIColor *color, CGSize size, CGFlo
             UIBezierPath *path = [UIBezierPath bezierPath];
             [path addArcWithCenter:dot
                             radius:radius
-                        startAngle:-M_PI * 0.78
-                          endAngle:-M_PI * 0.22
+                        startAngle:-M_PI * 0.80
+                          endAngle:-M_PI * 0.20
                          clockwise:YES];
             path.lineWidth = lineWidth;
             path.lineCapStyle = kCGLineCapRound;
@@ -600,16 +593,16 @@ static UIImage *IB27WifiImage(NSInteger bars, UIColor *color, CGSize size, CGFlo
 // The little spring iOS gives an icon whose level just changed.
 static void IB27Pop(UIImageView *imageView) {
     CASpringAnimation *scale = [CASpringAnimation animationWithKeyPath:@"transform.scale"];
-    scale.fromValue = @0.72;
+    scale.fromValue = @0.82;
     scale.toValue = @1.0;
-    scale.stiffness = 320;
-    scale.damping = 21;
+    scale.stiffness = 340;
+    scale.damping = 24;
     scale.mass = 1;
     scale.duration = scale.settlingDuration;
     CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
-    fade.fromValue = @0.35;
+    fade.fromValue = @0.5;
     fade.toValue = @1.0;
-    fade.duration = 0.3;
+    fade.duration = 0.25;
     [imageView.layer addAnimation:scale forKey:@"ib27pop"];
     [imageView.layer addAnimation:fade forKey:@"ib27fade"];
 }
@@ -622,7 +615,7 @@ static void IB27RefreshIcon(UIView *item, BOOL wifi) {
     }
     char *originalKey = wifi ? &kIB27WifiOrigKey : &kIB27SignalOrigKey;
     char *barsKey = wifi ? &kIB27WifiBarsKey : &kIB27SignalBarsKey;
-    BOOL on = IB27On() && IBSettingBool(wifi ? kIBStatusWifi : kIBStatusSignal);
+    BOOL on = IB27On();
     UIImage *original = objc_getAssociatedObject(item, originalKey);
     if (!on) {
         if (original != nil && imageView.image != original) {

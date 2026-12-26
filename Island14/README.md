@@ -45,7 +45,7 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
 | Đèn pin kiểu iOS 18 | Luôn bật: island phồng ra với icon đèn phát sáng + thanh trượt dọc chỉnh sáng (theo trải nghiệm của Flashlight18 — ba31k) |
 | Pin yếu, Chấm mic/camera, Viền trắng | Luôn bật: bảng pin yếu trên island, chấm cam/xanh ngay dưới tai thỏ, mic có vòng trắng |
 | Banner xuống dưới, lệch | Đưa thông báo xuống dưới tai thỏ (như Fix Notification Banner) |
-| Thanh trạng thái iOS 27, Sóng, Wifi | Icon pin/sóng/wifi bo tròn như iPhone 18, có hoạt ảnh lò xo (mặc định bật) |
+| Thanh trạng thái iOS 27 | Icon pin/sóng/wifi như iPhone 18: sóng cột chấm, wifi cung bo tròn, pin viên thuốc có số %; luôn bật, không công tắc |
 | Respring, Đặt lại mặc định, Chép báo cáo lỗi | |
 
 ## Trên island
@@ -65,14 +65,13 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
 
 ## Thanh trạng thái iOS 27
 
-- **Pin**: khung pin mờ không viền như iOS 26/27, ruột pin bo tròn chạy lò xo
-  tới mức pin thật; đang sạc thì tia sét nảy ra rồi nhấp nháy nhẹ, Tiết kiệm
-  pin thì ruột vàng, pin yếu (≤20%) thì đỏ. Bật "Phần trăm pin" của iOS thì
-  vẫn hiện số như cũ.
-- **Sóng, Wifi**: 4 vạch / 3 cung bo tròn đầu, phần chưa đạt mờ đi; đổi mức
-  thì icon nảy lò xo nhẹ. Cách vẽ làm theo Battle27 (PUC/TaoJB) nhưng vẽ lại
-  bằng vector nên không lệ thuộc ảnh chụp; đọc không được mức nào thì giữ
-  nguyên icon của iOS.
+- **Pin**: viên thuốc bo tròn hoàn toàn như iPhone 18, số % luôn nằm trong
+  pin, ruột chạy lò xo tới mức thật với mép thẳng đứng giữa phần đầy và
+  phần trống; đang sạc thì tia sét thay số % và nhấp nháy nhẹ, Tiết kiệm pin
+  thì ruột vàng, pin yếu (≤20%) thì đỏ.
+- **Sóng, Wifi**: sóng là 4 cột chấm tròn với vạch capsule cao dần, wifi là
+  3 cung dày bo tròn đầu; phần chưa đạt mờ đi; đổi mức thì icon nảy lò xo
+  nhẹ. Đọc không được mức nào thì giữ nguyên icon của iOS.
 
 ## Hiệu ứng
 

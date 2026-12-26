@@ -486,15 +486,6 @@ static void IBRespring(void) {
     [list addObject:[self button:@"Demo trên island thật" action:@selector(demoRing)
                             icon:IBRowIcon(@"sparkles", UIColor.systemOrangeColor)]];
 
-    [list addObject:[self group:@"Thanh trạng thái iOS 27"
-                         footer:@"Icon pin/sóng/wifi bo tròn như iPhone 18 thật (làm theo Battle27 của "
-                                @"PUC/TaoJB): pin không viền, ruột pin chạy lò xo tới mức pin, sạc thì tia sét "
-                                @"nảy lên; sóng/wifi đổi mức thì icon nảy nhẹ. Tắt từng loại nếu thấy lạ."]];
-    [list addObject:[self toggle:@"Thanh trạng thái iOS 27" key:kIBStatus27 icon:@"antenna.radiowaves.left.and.right"
-                           color:UIColor.systemBlueColor]];
-    [list addObject:[self toggle:@"Sóng điện thoại" key:kIBStatusSignal icon:@"signal" color:UIColor.systemGreenColor]];
-    [list addObject:[self toggle:@"Wifi" key:kIBStatusWifi icon:@"wifi" color:UIColor.systemTealColor]];
-
     [list addObject:[self group:@"Thông báo"
                          footer:@"Đưa thông báo (banner) xuống dưới tai thỏ, giống Fix Notification Banner của "
                                 @"VisibleIsland."]];
