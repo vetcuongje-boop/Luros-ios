@@ -122,118 +122,6 @@ static UIImage *IBSwatch(UIColor *color) {
 #pragma mark - The preview
 
 // This phone's top, with the island as the settings draw it.
-@interface IBPreview : UIView
-@end
-
-@implementation IBPreview
-
-- (instancetype)initWithFrame:(CGRect)frame {
-    if ((self = [super initWithFrame:frame])) {
-        self.backgroundColor = UIColor.clearColor;
-        self.contentMode = UIViewContentModeRedraw;
-        [NSNotificationCenter.defaultCenter addObserver:self
-                                               selector:@selector(setNeedsDisplay)
-                                                   name:IBChangedNotification
-                                                 object:nil];
-    }
-    return self;
-}
-
-- (void)drawRect:(CGRect)rect {
-    CGContextRef context = UIGraphicsGetCurrentContext();
-    CGFloat screen = UIScreen.mainScreen.bounds.size.width;
-    CGRect card = CGRectInset(self.bounds, 16, 0);
-    card.origin.y = 12;
-    card.size.height = self.bounds.size.height - 34;
-    CGFloat s = card.size.width / screen; // points of the screen to the card's
-
-    UIBezierPath *phone = [UIBezierPath bezierPathWithRoundedRect:card
-                                                byRoundingCorners:UIRectCornerTopLeft | UIRectCornerTopRight
-                                                      cornerRadii:CGSizeMake(40 * s, 40 * s)];
-    CGContextSaveGState(context);
-    [phone addClip];
-    NSArray *colors = @[ (id)[UIColor colorWithRed:0.25 green:0.32 blue:0.85 alpha:1].CGColor,
-                         (id)[UIColor colorWithRed:0.64 green:0.33 blue:0.83 alpha:1].CGColor,
-                         (id)[UIColor colorWithRed:0.98 green:0.55 blue:0.45 alpha:1].CGColor ];
-    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-    CGGradientRef gradient = CGGradientCreateWithColors(space, (CFArrayRef)colors, NULL);
-    CGContextDrawLinearGradient(context, gradient, card.origin,
-                                CGPointMake(CGRectGetMaxX(card), CGRectGetMaxY(card)), 0);
-    CGGradientRelease(gradient);
-    CGColorSpaceRelease(space);
-
-    CGFloat left = card.origin.x, top = card.origin.y, middle = CGRectGetMidX(card);
-    CGSize notch = IBNotchSize();
-
-    // The status bar beside the notch.
-    NSDictionary *clock = @{NSFontAttributeName : [UIFont systemFontOfSize:17 * s weight:UIFontWeightSemibold],
-                            NSForegroundColorAttributeName : UIColor.whiteColor};
-    [@"9:41" drawAtPoint:CGPointMake(left + 36 * s, top + 12 * s) withAttributes:clock];
-    UIImage *battery = [[UIImage systemImageNamed:@"battery.100"
-                                 withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:19 * s]]
-        imageWithTintColor:UIColor.whiteColor
-             renderingMode:UIImageRenderingModeAlwaysOriginal];
-    [battery drawAtPoint:CGPointMake(CGRectGetMaxX(card) - 36 * s - battery.size.width, top + 15 * s)];
-
-    // The island, if on.
-    BOOL belowNotch = [IBRead(kIBBelowNotch) boolValue];
-    CGFloat down = IBShiftDown(belowNotch, [IBRead(kIBOffsetY) doubleValue]);
-    CGFloat across = [IBRead(kIBOffsetX) doubleValue];
-    CGFloat scale = [IBRead(kIBScale) doubleValue] / 100;
-    CGFloat width = IBStockWidth * [IBRead(kIBWidth) doubleValue] / 100 * scale;
-    CGFloat height = IBStockHeight * scale;
-    CGRect island = CGRectMake(middle + (across - width / 2) * s, top + (IBStockTop + down) * s, width * s, height * s);
-    BOOL on = [IBRead(kIBIsland) boolValue];
-    if (on) {
-        UIColor *color = IBColorFrom(IBRead(kIBColor));
-        UIBezierPath *pill = [UIBezierPath bezierPathWithRoundedRect:island cornerRadius:island.size.height / 2];
-        [[color colorWithAlphaComponent:[IBRead(kIBOpacity) doubleValue] / 100] setFill];
-        [pill fill];
-        if (![IBRead(kIBNoOutline) boolValue]) {
-            [[UIColor colorWithWhite:1 alpha:0.35] setStroke];
-            pill.lineWidth = 1;
-            [pill stroke];
-        }
-    }
-
-    // The notch, over the island where they overlap, as the real one is.
-    CGRect cut = CGRectMake(middle - notch.width * s / 2, top, notch.width * s, notch.height * s);
-    [UIColor.blackColor setFill];
-    [[UIBezierPath bezierPathWithRoundedRect:cut
-                           byRoundingCorners:UIRectCornerBottomLeft | UIRectCornerBottomRight
-                                 cornerRadii:CGSizeMake(20 * s, 20 * s)] fill];
-    [[UIColor colorWithRed:0.1 green:0.12 blue:0.2 alpha:1] setFill];
-    [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(middle + 38 * s, top + 9 * s, 11 * s, 11 * s)] fill];
-
-    if ([IBRead(kIBDotVisible) boolValue]) {
-        CGPoint center = CGPointMake(middle + (across + 31) * s,
-                                     top + MAX(IBStockTop + down + IBStockHeight / 2, notch.height + 8) * s);
-        [UIColor.systemOrangeColor setFill];
-        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - 3.5 * s, center.y - 3.5 * s, 7 * s, 7 * s)] fill];
-        if ([IBRead(kIBDotRing) boolValue]) {
-            UIBezierPath *ring = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - 6 * s, center.y - 6 * s,
-                                                                                   12 * s, 12 * s)];
-            [UIColor.whiteColor setStroke];
-            ring.lineWidth = 1.25 * s;
-            [ring stroke];
-        }
-    }
-
-    CGContextRestoreGState(context);
-    [[UIColor colorWithWhite:0 alpha:0.85] setStroke];
-    phone.lineWidth = 3;
-    [phone stroke];
-
-    NSMutableParagraphStyle *centered = [[NSMutableParagraphStyle alloc] init];
-    centered.alignment = NSTextAlignmentCenter;
-    NSString *caption = on ? @"Xem trước trên máy của bạn" : @"Island đang tắt";
-    [caption drawInRect:CGRectMake(0, CGRectGetMaxY(card) + 4, self.bounds.size.width, 18)
-         withAttributes:@{NSFontAttributeName : [UIFont systemFontOfSize:12],
-                          NSForegroundColorAttributeName : UIColor.secondaryLabelColor,
-                          NSParagraphStyleAttributeName : centered}];
-}
-
-@end
 
 #pragma mark - A slider with its name and value
 
@@ -576,26 +464,15 @@ static void IBRespring(void) {
                             icon:IBRowIcon(@"sparkles", UIColor.systemOrangeColor)]];
 
     [list addObject:[self group:@"Hiệu ứng"
-                         footer:@"“Tắt hiệu ứng chất lỏng” bỏ vệt đen nhoè khi island tách/gộp, ví dụ lúc vuốt thoát "
-                                @"YouTube đang phát."]];
+                         footer:@"“Liquid Glass” là hiệu ứng chất lỏng gộp/tách của iOS trên island, mặc định bật; "
+                                @"tắt đi nếu thấy vệt đen nhoè trên máy tai thỏ."]];
     [list addObject:[self toggle:@"Chạm thì phồng ra" key:kIBBounce icon:@"hand.tap.fill" color:UIColor.systemBlueColor]];
     [list addObject:[self toggle:@"Rung khi chạm" key:kIBHaptic icon:@"iphone.radiowaves.left.and.right"
                            color:UIColor.systemPinkColor]];
     [list addObject:[self toggle:@"Icon né island" key:kIBIcons icon:@"arrow.left.and.right"
                            color:UIColor.systemGreenColor]];
-    [list addObject:[self toggle:@"Tắt hiệu ứng chất lỏng" key:kIBNoGoo icon:@"drop.fill"
+    [list addObject:[self toggle:@"Tắt Liquid Glass" key:kIBNoGoo icon:@"drop.fill"
                            color:UIColor.systemCyanColor]];
-
-    [list addObject:[self group:@"Trên island"
-                         footer:@"Đèn pin: chạm vào island đèn pin để mở, vuốt lên/xuống chỉnh sáng (iOS 17–18 có "
-                                @"sẵn đèn pin trên island nên tweak không vẽ thêm). XS Max không chỉnh được độ rộng "
-                                @"chùm sáng vì phần cứng không có. Chấm mic/camera của iOS bị tai thỏ che, nên tweak "
-                                @"vẽ thêm một chấm bên dưới; nếu thấy hai chấm thì tắt nó đi."]];
-    [list addObject:[self toggle:@"Đèn pin" key:kIBFlashlight icon:@"flashlight.on.fill" color:UIColor.systemOrangeColor]];
-    [list addObject:[self toggle:@"Pin yếu" key:kIBBattery icon:@"battery.25" color:UIColor.systemRedColor]];
-    [list addObject:[self toggle:@"Chấm mic/camera dưới tai thỏ" key:kIBDotVisible icon:@"circle.fill"
-                           color:UIColor.systemOrangeColor]];
-    [list addObject:[self toggle:@"Viền trắng cho chấm mic" key:kIBDotRing icon:@"mic.fill" color:UIColor.systemOrangeColor]];
 
     [list addObject:[self group:@"Thông báo"
                          footer:@"Đưa thông báo (banner) xuống dưới tai thỏ, giống Fix Notification Banner của "
@@ -622,11 +499,6 @@ static void IBRespring(void) {
                                            selector:@selector(pickRingColor)
                                                name:IBPickRingNotification
                                              object:nil];
-    CGFloat width = self.view.bounds.size.width;
-    CGFloat height = 34 + (width - 32) / UIScreen.mainScreen.bounds.size.width * 110;
-    IBPreview *preview = [[IBPreview alloc] initWithFrame:CGRectMake(0, 0, width, height)];
-    preview.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    self.table.tableHeaderView = preview;
 }
 
 - (id)readPreferenceValue:(PSSpecifier *)specifier {

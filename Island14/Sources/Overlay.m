@@ -11,7 +11,7 @@
 #import <objc/runtime.h>
 
 static const CGFloat IBPillEar = 44;     // of the flashlight pill, past the notch
-static const CGFloat IBPanelHeight = 176; // of the open flashlight
+static const CGFloat IBPanelHeight = 118; // of the open flashlight
 static const CGFloat IBBatteryHeight = 148;
 static const CGFloat IBDragFull = 150; // points of a drag from off to full
 
@@ -159,6 +159,9 @@ static void IBFill(UIView *view) {
 @end
 
 // The open flashlight: its beam, brightness under a finger, and off.
+// The flashlight panel as iOS 18 shows it in the island (the experience
+// Flashlight18 by ba31k brings to older phones): a glowing lamp, its level,
+// and a slider at the right.
 @interface IBTorchPanel : UIView
 @property (nonatomic) UILabel *percent;
 @property (nonatomic) CAShapeLayer *lamp;
@@ -167,6 +170,7 @@ static void IBFill(UIView *view) {
 @end
 
 @implementation IBTorchPanel {
+    CGRect _track; // the slider's, in the panel
     CGFloat _startLevel;
     NSInteger _step;
     CFTimeInterval _sent;
@@ -175,13 +179,13 @@ static void IBFill(UIView *view) {
 - (instancetype)initWithFrame:(CGRect)frame lampY:(CGFloat)lampY {
     if ((self = [super initWithFrame:frame])) {
         CGFloat width = frame.size.width, middle = width / 2;
-        IBLabel(self, CGRectMake(24, 44, 96, 22), [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold],
+        IBLabel(self, CGRectMake(104, 30, 110, 20), [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold],
                 [UIColor colorWithWhite:1 alpha:0.75]).text = @"Đèn pin";
-        _percent = IBLabel(self, CGRectMake(24, 68, 96, 44),
-                           [UIFont monospacedDigitSystemFontOfSize:36 weight:UIFontWeightBold], UIColor.whiteColor);
+        _percent = IBLabel(self, CGRectMake(104, 50, 110, 40),
+                           [UIFont monospacedDigitSystemFontOfSize:34 weight:UIFontWeightBold], UIColor.whiteColor);
 
         UIButton *off = [UIButton buttonWithType:UIButtonTypeSystem];
-        off.frame = CGRectMake(width - 78, 62, 54, 54);
+        off.frame = CGRectMake(width - 78, frame.size.height / 2 - 27, 54, 54);
         off.backgroundColor = [UIColor colorWithWhite:1 alpha:0.16];
         off.layer.cornerRadius = 27;
         off.tintColor = UIColor.whiteColor;
@@ -192,34 +196,42 @@ static void IBFill(UIView *view) {
         [off addTarget:self action:@selector(turnOff) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:off];
 
-        CGFloat bottom = frame.size.height - 32;
-        UIBezierPath *cone = [UIBezierPath bezierPath];
-        [cone moveToPoint:CGPointMake(middle - 20, lampY + 6)];
-        [cone addLineToPoint:CGPointMake(middle + 20, lampY + 6)];
-        [cone addLineToPoint:CGPointMake(middle + 86, bottom)];
-        [cone addLineToPoint:CGPointMake(middle - 86, bottom)];
-        [cone closePath];
-        CAShapeLayer *mask = [CAShapeLayer layer];
-        mask.path = cone.CGPath;
+        // The glow about the lamp, as bright as the level; at the right, the
+        // slider: a capsule track, filled from the bottom to the level.
         _beam = [CAGradientLayer layer];
-        _beam.frame = self.bounds;
-        _beam.colors = @[ (id)[UIColor colorWithRed:1 green:0.96 blue:0.82 alpha:1].CGColor,
-                          (id)[UIColor colorWithRed:1 green:0.96 blue:0.82 alpha:0].CGColor ];
-        _beam.startPoint = CGPointMake(0.5, lampY / frame.size.height);
-        _beam.endPoint = CGPointMake(0.5, (bottom + 8) / frame.size.height);
-        _beam.mask = mask;
+        _beam.type = kCAGradientLayerRadial;
+        _beam.frame = CGRectMake(2, frame.size.height / 2 - 56, 112, 112);
+        _beam.colors = @[ (id)[UIColor colorWithRed:1 green:0.92 blue:0.62 alpha:0.95].CGColor,
+                          (id)[UIColor colorWithRed:1 green:0.92 blue:0.62 alpha:0].CGColor ];
+        _beam.startPoint = CGPointMake(0.5, 0.5);
+        _beam.endPoint = CGPointMake(1, 1);
         [self.layer addSublayer:_beam];
 
+        UIImage *glyph = [UIImage systemImageNamed:@"flashlight.on.fill"
+                                  withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:34
+                                                                                                   weight:UIImageSymbolWeightSemibold]]
+                             ?: [UIImage systemImageNamed:@"bolt.fill"
+                                          withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:34
+                                                                                                           weight:UIImageSymbolWeightSemibold]];
+        UIImageView *icon = [[UIImageView alloc] initWithImage:glyph];
+        icon.frame = CGRectMake(38, frame.size.height / 2 - 20, 40, 40);
+        icon.tintColor = [UIColor colorWithRed:1 green:0.97 blue:0.85 alpha:1];
+        icon.contentMode = UIViewContentModeCenter;
+        [self addSubview:icon];
+
+        _track = CGRectMake(width - 168, 21, 30, frame.size.height - 42);
+        CAShapeLayer *track = [CAShapeLayer layer];
+        track.path = [UIBezierPath bezierPathWithRoundedRect:_track cornerRadius:_track.size.width / 2].CGPath;
+        track.fillColor = [UIColor colorWithWhite:1 alpha:0.16].CGColor;
+        [self.layer addSublayer:track];
+
         _lamp = [CAShapeLayer layer];
-        _lamp.path = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(middle - 24, lampY - 5, 48, 11)
-                                                cornerRadius:5.5].CGPath;
         [self.layer addSublayer:_lamp];
 
-        UILabel *hint = IBLabel(self, CGRectMake(20, frame.size.height - 26, width - 40, 16),
+        UILabel *hint = IBLabel(self, CGRectMake(104, frame.size.height - 24, 180, 16),
                                 [UIFont systemFontOfSize:11 weight:UIFontWeightMedium],
                                 [UIColor colorWithWhite:1 alpha:0.45]);
-        hint.textAlignment = NSTextAlignmentCenter;
-        hint.text = @"Vuốt lên hoặc xuống để chỉnh độ sáng";
+        hint.text = @"Vuốt thanh trượt để chỉnh sáng";
 
         [self addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(drag:)]];
     }
@@ -231,8 +243,14 @@ static void IBFill(UIView *view) {
     self.percent.text = [NSString stringWithFormat:@"%ld%%", lround(level * 100)];
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    self.beam.opacity = 0.12 + 0.78 * level;
-    self.lamp.fillColor = [UIColor colorWithRed:1 green:0.95 blue:0.75 alpha:0.35 + 0.65 * level].CGColor;
+    self.beam.opacity = 0.2 + 0.8 * level;
+    CGFloat inset = 3;
+    CGFloat height = MAX((_track.size.height - 2 * inset) * level, 0);
+    CGRect fillRect = CGRectMake(_track.origin.x + inset, CGRectGetMaxY(_track) - inset - height,
+                                 _track.size.width - 2 * inset, height);
+    self.lamp.path = [UIBezierPath bezierPathWithRoundedRect:fillRect
+                                                cornerRadius:MIN((_track.size.width - 2 * inset) / 2, height / 2)].CGPath;
+    self.lamp.fillColor = [UIColor colorWithRed:1 green:0.9 blue:0.55 alpha:0.45 + 0.55 * level].CGColor;
     [CATransaction commit];
 }
 
@@ -573,7 +591,7 @@ static void IBUpdateDot(BOOL show) {
     CGPoint top = IBCenterTop();
     IBDot.center = CGPointMake(top.x + 31, MAX(top.y + IBStockHeight / 2, IBNotchSize().height + 8));
     IBDot.backgroundColor = IBSensorMic ? UIColor.systemOrangeColor : UIColor.systemGreenColor;
-    IBDot.subviews.firstObject.hidden = !IBSensorMic || !IBSettingBool(kIBDotRing);
+    IBDot.subviews.firstObject.hidden = !IBSensorMic;
     [IBRoot() bringSubviewToFront:IBDot];
     IBWindow.hidden = NO;
     if (fresh) {
@@ -586,7 +604,7 @@ static void IBUpdateDot(BOOL show) {
 }
 
 static BOOL IBDotWanted(void) {
-    return IBSensorActive && IBSettingBool(kIBDotVisible) && !IBIsLandscape();
+    return IBSensorActive && !IBIsLandscape();
 }
 
 BOOL IBDotNeedsIsland(void) {
@@ -598,7 +616,7 @@ void IBUpdateOverlays(void) {
     if (updating || IBTarget == nil) {
         return;
     }
-    BOOL torch = IBTorchOn && !IBNativeTorch && IBSettingBool(kIBFlashlight) && !IBIsLandscape();
+    BOOL torch = IBTorchOn && !IBNativeTorch && !IBIsLandscape();
     BOOL wanted = torch || IBOpen != IBPanelNone || IBDotWanted();
     if (!wanted && IBWindow == nil) {
         return;
@@ -720,7 +738,7 @@ static uintptr_t IBIndicatorType(UIViewController *self, SEL _cmd, NSUInteger ty
     if ([dot isKindOfClass:UIView.class]) {
         static const char IBRingKey;
         IBRingView *ring = objc_getAssociatedObject(dot, &IBRingKey);
-        BOOL wanted = IBSensorMic && IBSettingBool(kIBDotRing);
+        BOOL wanted = IBSensorMic;
         if (ring == nil && wanted) {
             ring = [[IBRingView alloc] initWithFrame:CGRectInset(dot.bounds, -2, -2)];
             objc_setAssociatedObject(dot, &IBRingKey, ring, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -785,7 +803,7 @@ static void IBShowBattery(id item) {
 // the place of its alert, but only when it can be seen.
 static BOOL IBMayShowBattery(id item) {
     Class alert = objc_getClass("SBLowPowerAlertItem");
-    return alert != Nil && [item isKindOfClass:alert] && IBSettingBool(kIBBattery) && IBTarget != nil &&
+    return alert != Nil && [item isKindOfClass:alert] && IBTarget != nil &&
         ![item respondsToSelector:NSSelectorFromString(@"_createSystemApertureElement")] && !IBIsLocked() &&
         !IBIsLandscape() && IBMakeWindow();
 }

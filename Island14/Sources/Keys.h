@@ -43,10 +43,10 @@ static NSString *const kIBBannerY = @"bannerY";             // further
 static inline NSDictionary<NSString *, id> *IBDefaults(void) {
     return @{
         kIBIsland : @YES, kIBWidth : @75, kIBScale : @100, kIBOpacity : @100, kIBColor : @"",
-        kIBNoOutline : @NO, kIBHideIdle : @NO, kIBHideLandscape : @YES, kIBBelowNotch : @NO, kIBOffsetX : @0,
+        kIBNoOutline : @NO, kIBHideIdle : @YES, kIBHideLandscape : @YES, kIBBelowNotch : @NO, kIBOffsetX : @0,
         kIBOffsetY : @0, kIBBounce : @YES, kIBHaptic : @YES, kIBIcons : @YES, kIBRainbow : @YES,
-        kIBRingIdle : @NO, kIBRingStyle : @"rainbow", kIBRingColor : @"#00E5FF", kIBNoGoo : @YES,
-        kIBFlashlight : @YES, kIBBattery : @YES, kIBDotVisible : @YES, kIBDotRing : @YES, kIBBanner : @NO,
+        kIBRingIdle : @YES, kIBRingStyle : @"rainbow", kIBRingColor : @"#00E5FF", kIBNoGoo : @NO,
+        kIBFlashlight : @YES, kIBBattery : @YES, kIBDotVisible : @YES, kIBDotRing : @YES, kIBBanner : @YES,
         kIBBannerX : @0, kIBBannerY : @0,
     };
 }

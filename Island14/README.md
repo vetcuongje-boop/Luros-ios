@@ -37,24 +37,23 @@ dụng ngay; riêng bật/tắt island và độ rộng thì cần **Respring** 
 | Độ mờ, Màu island, Bỏ viền | Độ đậm, màu nền và viền của island |
 | Xuống dưới tai thỏ | Island hiện trọn bên dưới tai thỏ (như Fix Island Position) |
 | Lệch ngang, Lệch dọc | Dời island từng chút |
-| Ẩn khi không có gì, Ẩn khi xoay ngang | Giấu island (xoay ngang: mặc định giấu) |
+| Ẩn khi không có gì, Ẩn khi xoay ngang | Giấu island khi trống/xoay ngang (mặc định bật cả hai) |
 | Viền cầu vồng, Màu viền | Viền chạy quanh island, bám theo hoạt ảnh của island; cầu vồng/neon/lửa/biển/màu tự chọn |
 | Giữ viền khi island trống, Demo trên island thật | Island trống vẫn hiện cùng viền; demo phồng ra và chạy viền vài giây |
 | Chạm thì phồng ra, Rung khi chạm, Icon né island | Bật/tắt các hiệu ứng bên dưới |
-| Tắt hiệu ứng chất lỏng | Bỏ vệt đen nhoè khi island tách/gộp (mặc định bật) |
-| Đèn pin, Pin yếu | Xem mục "Trên island" |
-| Chấm mic/camera, Viền trắng | Chấm cam/xanh ngay dưới tai thỏ; mic có vòng trắng |
+| Tắt Liquid Glass | Tắt hiệu ứng chất lỏng gộp/tách của iOS trên island (mặc định tắt: Liquid Glass bật) |
+| Đèn pin kiểu iOS 18 | Luôn bật: island phồng ra với icon đèn phát sáng + thanh trượt dọc chỉnh sáng (theo trải nghiệm của Flashlight18 — ba31k) |
+| Pin yếu, Chấm mic/camera, Viền trắng | Luôn bật: bảng pin yếu trên island, chấm cam/xanh ngay dưới tai thỏ, mic có vòng trắng |
 | Banner xuống dưới, lệch | Đưa thông báo xuống dưới tai thỏ (như Fix Notification Banner) |
 | Respring, Đặt lại mặc định, Chép báo cáo lỗi | |
 
 ## Trên island
 
-- **Đèn pin** (iOS 16; iOS 17–18 đã có sẵn đèn pin trên island nên tweak không vẽ
-  thêm): bật đèn pin (Trung tâm điều khiển, màn khoá) thì island dài ra, hiện
-  icon đèn và % sáng (đang có nhạc, hẹn giờ... thì thành một chấm tròn bên cạnh).
-  Chạm hoặc giữ vào đó để mở bảng đèn pin: vuốt lên/xuống chỉnh sáng liên tục, có
-  nút tắt; để yên 6 giây thì tự thu lại. iOS 18 chỉnh được cả độ rộng chùm sáng
-  nhờ phần cứng đèn mới, XS Max không có nên không làm được.
+- **Đèn pin** kiểu iOS 18 (làm theo trải nghiệm của Flashlight18 — ba31k): bật
+  đèn pin (Trung tâm điều khiển, màn khoá) thì island dài ra kèm icon đèn phát
+  sáng và % sáng (đang có nhạc, hẹn giờ... thì thành một chấm tròn bên cạnh).
+  Chạm hoặc giữ vào đó để mở bảng đèn pin: icon sáng dần theo mức đèn, thanh
+  trượt dọc bên phải chỉnh sáng liên tục, nút tắt; để yên 6 giây thì tự thu lại.
 - **Pin yếu**: iOS tự hiện trên island nếu có; không thì tweak hiện bảng pin yếu kèm
   nút bật Chế độ nguồn điện thấp (thay cho hộp thoại, chỉ khi máy đang mở khoá, cầm
   dọc).
