@@ -80,6 +80,10 @@ static CGFloat IBScaleSetting(void) {
     return IBOff ? 1 : IBClamped(kIBScale, 70, 140) / 100;
 }
 
+CGFloat IBIslandScale(void) {
+    return IBScaleSetting();
+}
+
 CGPoint IBIslandShift(void) {
     if (IBOff) {
         return CGPointZero;
@@ -404,25 +408,37 @@ static void IBPaint(UIView *container) {
     UIColor *color = IBIslandColor();
     CGFloat opacity = IBIslandOpacity();
     BOOL custom = color != nil || opacity < 1;
-    if (custom || [objc_getAssociatedObject(container, &IBPaintedKey) boolValue]) {
-        // The island's black: a fill, over a layer that makes it black to the
-        // display's brightest.
-        UIView *fill = IBIvarView(container, "_blobEnablingBlackFillView");
-        UIView *gain = IBIvarView(container, "_gainMapView");
-        fill.backgroundColor = color ?: UIColor.blackColor;
-        fill.alpha = opacity;
-        gain.alpha = custom && !fill.hidden ? 0 : opacity;
-        objc_setAssociatedObject(container, &IBPaintedKey, @(custom), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
     BOOL bare = IBSettingBool(kIBNoOutline);
-    NSNumber *asked = objc_getAssociatedObject(container, &IBKeyLineKey);
-    if (IBOriginalKeyLineMode != NULL && asked != nil) {
-        IBOriginalKeyLineMode(container, sel_registerName("setKeyLineMode:"), bare ? 0 : asked.integerValue);
-    }
-    if (bare) {
-        IBIvarView(container, "_darkBkgKeyLineView").alpha = 0;
-        IBIvarView(container, "_lightBkgKeyLineView").alpha = 0;
-    }
+    // Without animation: this runs inside iOS's own layout animations, and an
+    // alpha set there starts a fresh animation toward the value on every pass,
+    // so a lowered opacity flickers. The key lines fade with the island too,
+    // else they stay full black about a faded one: the black border seen in
+    // the island's middle.
+    [UIView performWithoutAnimation:^{
+        if (custom || [objc_getAssociatedObject(container, &IBPaintedKey) boolValue]) {
+            // The island's black: a fill, over a layer that makes it black to
+            // the display's brightest.
+            UIView *fill = IBIvarView(container, "_blobEnablingBlackFillView");
+            UIView *gain = IBIvarView(container, "_gainMapView");
+            fill.backgroundColor = color ?: UIColor.blackColor;
+            fill.alpha = opacity;
+            gain.alpha = custom && !fill.hidden ? 0 : opacity;
+            objc_setAssociatedObject(container, &IBPaintedKey, @(custom), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        NSNumber *asked = objc_getAssociatedObject(container, &IBKeyLineKey);
+        if (IBOriginalKeyLineMode != NULL && asked != nil) {
+            IBOriginalKeyLineMode(container, sel_registerName("setKeyLineMode:"), bare ? 0 : asked.integerValue);
+        }
+        UIView *dark = IBIvarView(container, "_darkBkgKeyLineView");
+        UIView *light = IBIvarView(container, "_lightBkgKeyLineView");
+        if (bare) {
+            dark.alpha = 0;
+            light.alpha = 0;
+        } else if (custom) {
+            dark.alpha = opacity;
+            light.alpha = opacity;
+        }
+    }];
 }
 
 // Should the liquid effect be added some other way than the methods hooked for
@@ -658,6 +674,7 @@ void IBReportExtras(NSMutableString *report) {
     [report appendFormat:@"Cài đặt đã đổi: %@\n", changed.count > 0 ? changed : @"không"];
     [report appendFormat:@"Tính năng mới tự tắt: %@\n", IBOff ? @"có" : @"không"];
     [report appendString:IBHookReport ?: @""];
+    IBReportRainbow(report);
     [report appendFormat:@"Khoá Face ID: %@\n", IBLockFile ?: @"chưa thấy"];
     [report appendFormat:@"Cửa sổ island: %lu (%@), màn che: %lu, banner: %lu, iOS muốn hiệu ứng lỏng: %lu lần\n",
                          (unsigned long)IBApertureWindows.allObjects.count, IBHidden ? @"đang ẩn" : @"đang hiện",

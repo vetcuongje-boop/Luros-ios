@@ -19,6 +19,8 @@ static const CGFloat IBColorsSide = 600;       // of the ring's colors, past the
 static CALayer *IBBare;    // the ring round the empty island
 static CALayer *IBPill;    // the empty island, where iOS's curtain does not draw it
 static BOOL IBRinged = NO; // whether any shape has a ring
+static CGFloat IBLastPillW, IBLastPillH;      // the last shape a ring was fitted to
+static NSUInteger IBLastVisible, IBLastInside; // rings shown / held back, last refresh
 static CADisplayLink *IBFollower;
 static CFTimeInterval IBChangedAt;
 static BOOL IBDemoing = NO;
@@ -156,6 +158,7 @@ void IBRainbowRefresh(void) {
     BOOL shown = wanted && (IBDemoing || IBSettingBool(kIBRingIdle) || IBIslandHasContent());
     NSArray *colors = wanted ? IBColorsNow() : nil;
     BOOL ringed = NO;
+    NSUInteger visible = 0, insideCount = 0;
     for (NSUInteger i = 0; i < containers.count; i++) {
         UIView *container = containers[i];
         IBRainbowRing *ring = objc_getAssociatedObject(container, &IBRingKey);
@@ -169,17 +172,22 @@ void IBRainbowRefresh(void) {
             ringed = ringed || ring != nil;
             continue;
         }
-        // Not round a shape inside another, as while they morph.
+        // Not round a shape inside another, as while they morph. Only a shape
+        // clearly bigger can hold this one inside it: near-equal shapes are
+        // the same shape drawn twice, and at a lowered size their areas
+        // differ by next to nothing, so both take the ring (stacked, they
+        // still read as one).
         CGRect black = blacks[i].CGRectValue;
         BOOL inside = NO;
-        for (NSUInteger j = 0; !inside && !CGRectIsNull(black) && j < containers.count; j++) {
-            CGRect other = blacks[j].CGRectValue;
-            if (j == i || CGRectIsNull(other) || !CGRectContainsRect(CGRectInset(other, -1.5, -1.5), black)) {
+        for (NSUInteger j = 0; !inside && j < containers.count; j++) {
+            if (j == i || CGRectIsNull(black) || CGRectIsNull(blacks[j].CGRectValue)) {
                 continue;
             }
-            CGFloat more = IBArea(other) - IBArea(black);
-            inside = more > 1 || (more >= -1 && (uintptr_t)(__bridge void *)containers[j] >
-                                                    (uintptr_t)(__bridge void *)container);
+            CGRect other = blacks[j].CGRectValue;
+            if (CGRectContainsRect(CGRectInset(other, -2, -2), black) &&
+                IBArea(other) > IBArea(black) * 1.25) {
+                inside = YES;
+            }
         }
         CGFloat radius = IBIslandRadius(container, NO);
         radius = radius > 0 ? radius : MIN(pill.size.height / 2, 44);
@@ -198,10 +206,25 @@ void IBRainbowRefresh(void) {
         }
         [ring paint:colors];
         [ring fit:pill radius:radius];
-        IBShowRing(ring, shown && !inside);
+        BOOL showIt = shown && !inside;
+        IBShowRing(ring, showIt);
+        visible += showIt ? 1 : 0;
+        insideCount += inside ? 1 : 0;
+        IBLastPillW = pill.size.width;
+        IBLastPillH = pill.size.height;
         ringed = YES;
     }
+    IBLastVisible = visible;
+    IBLastInside = insideCount;
     IBRinged = ringed;
+}
+
+void IBReportRainbow(NSMutableString *report) {
+    [report appendFormat:@"Vòng: muốn=%d, giữ-khi-trống=%d, hiện %lu, ẩn-trong %lu, ô-cuối %.0fx%.0f, bare=%d, rộng=%.0f%%, kích-thước=%.0f%%\n",
+                         IBRingWanted(), IBSettingBool(kIBRingIdle),
+                         (unsigned long)IBLastVisible, (unsigned long)IBLastInside,
+                         IBLastPillW, IBLastPillH, IBBare.superlayer != nil,
+                         IBWidthScale() * 100, IBIslandScale() * 100];
 }
 
 #pragma mark - The empty island
@@ -297,6 +320,8 @@ void IBRainbowDraw(void) {
     for (UIView *container in IBIslandContainers()) {
         empty = empty && !(container.window == view.window && IBDrawnNow(container, view));
     }
+    // Nothing showing by the containers' own sizes either: the bare island.
+    empty = empty || !IBIslandHasContent();
     CGFloat width = IBIslandBareWidth();
     CGRect bare = CGRectMake(CGRectGetMidX(view.bounds) - width / 2, IBStockTop, width, IBStockHeight);
     IBPlacePill(view, empty ? &bare : NULL);

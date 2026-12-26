@@ -30,6 +30,7 @@ BOOL IBCustomized(void);           // anything moved or repainted
 CGPoint IBIslandShift(void);  // how far the island is moved
 CGFloat IBApertureLevel(void); // the island window's
 CGFloat IBWidthScale(void);
+CGFloat IBIslandScale(void);
 CATransform3D IBBaseTransform(CALayer *layer); // of the island's window
 BOOL IBIslandIsHidden(void);
 BOOL IBIsLandscape(void);
@@ -50,6 +51,7 @@ void IBRainbowSoon(void);    // and as it moves
 void IBRunDemo(void);        // what Settings' demo button asks for
 BOOL IBDemoRunning(void);
 void IBReportExtras(NSMutableString *report);
+void IBReportRainbow(NSMutableString *report);
 
 // Overlay.m
 void IBHookOverlays(void); // while SpringBoard starts

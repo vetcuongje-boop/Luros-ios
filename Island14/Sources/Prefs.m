@@ -125,7 +125,7 @@ static UIImage *IBSwatch(UIColor *color) {
 
 #pragma mark - A slider with its name and value
 
-@interface IBSliderCell : PSTableCell
+@interface IBSliderCell : PSTableCell <UIGestureRecognizerDelegate>
 @end
 
 @implementation IBSliderCell {
@@ -135,6 +135,9 @@ static UIImage *IBSwatch(UIColor *color) {
     NSString *_key;
     NSString *_unit;
     CFTimeInterval _written;
+    UIPanGestureRecognizer *_pan;
+    BOOL _panDecided;
+    BOOL _panLive;
 }
 
 - (instancetype)initWithStyle:(UITableViewCellStyle)style
@@ -158,6 +161,13 @@ static UIImage *IBSwatch(UIColor *color) {
         [_slider addTarget:self
                     action:@selector(released)
           forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+        // A pan of our own beside the slider's tracking: when the page takes
+        // the touch away to scroll, the slider stops answering and its number
+        // freezes. This one keeps driving the value, sideways only.
+        _pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(panned:)];
+        _pan.delegate = self;
+        _pan.cancelsTouchesInView = NO;
+        [_slider addGestureRecognizer:_pan];
         for (UIView *view in @[ _title, _value, _slider ]) {
             view.translatesAutoresizingMaskIntoConstraints = NO;
             [self.contentView addSubview:view];
@@ -210,6 +220,42 @@ static UIImage *IBSwatch(UIColor *color) {
     _slider.value = lroundf(_slider.value);
     [self label];
     IBWrite(_key, @(lroundf(_slider.value)));
+}
+
+- (void)panned:(UIPanGestureRecognizer *)pan {
+    if (pan.state == UIGestureRecognizerStateBegan) {
+        _panDecided = NO;
+        _panLive = NO;
+    }
+    if (!_panDecided && pan.state == UIGestureRecognizerStateChanged) {
+        // Decided once the pull shows its direction: mostly down is the page
+        // scrolling, not a slide.
+        CGPoint moved = [pan translationInView:_slider];
+        if (fabs(moved.x) > 6 || fabs(moved.y) > 6) {
+            _panDecided = YES;
+            _panLive = fabs(moved.x) >= fabs(moved.y);
+        }
+    }
+    if (!_panLive) {
+        return;
+    }
+    if (pan.state == UIGestureRecognizerStateChanged) {
+        CGPoint point = [pan locationInView:_slider];
+        CGRect track = [_slider trackRectForBounds:_slider.bounds];
+        CGFloat span = track.size.width > 0 ? track.size.width : _slider.bounds.size.width;
+        CGFloat at = span > 0 ? (point.x - track.origin.x) / span : 0;
+        _slider.value = _slider.minimumValue +
+                        MIN(MAX(at, 0), 1) * (_slider.maximumValue - _slider.minimumValue);
+        [self slid];
+    } else if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled) {
+        _panLive = NO;
+        [self released];
+    }
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture
+    shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other {
+    return gesture == _pan;
 }
 
 - (void)didMoveToWindow {

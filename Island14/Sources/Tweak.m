@@ -1050,7 +1050,7 @@ static const CGFloat IBExpandedMinWidth = 200;
 static const CGFloat IBExpandedMinHeight = 50;
 static const CGFloat IBMaxHeight = 400; // taller is a full-screen container
 static const CGFloat IBClosedMaxHeight = 60;
-static const CGFloat IBClosedMaxWidth = 360; // wider is not the island's shape
+static const CGFloat IBClosedMaxWidth = 400; // wider is not the island's shape (three parts at once)
 static const NSTimeInterval IBSettleTime = 0.25;
 static const CGFloat IBGrowth = 2;              // growing by more is followed at once
 static const NSTimeInterval IBLongestHold = 20; // for Control Center
@@ -1237,6 +1237,86 @@ static CGRect IBIslandPlace(BOOL *split, CGFloat *widest) {
         }
     }
     return CGRectIsNull(place) || CGRectGetWidth(place) > IBClosedMaxWidth ? CGRectZero : place;
+}
+
+// Three at once, as on the iPhone 18: the widest part (the screen recording,
+// say) in the middle, a circle each side of it (music left, the timer right).
+// iOS lays the parts out as it likes, so each takes a shift on its layer: the
+// frames iOS animates are untouched, and the shift rides along with them.
+static const char IBShiftKey;
+
+static void IBShiftPart(UIView *container, CGFloat shift) {
+    NSNumber *asked = objc_getAssociatedObject(container, &IBShiftKey);
+    if (asked != nil && fabs(asked.doubleValue - shift) < 0.5) {
+        return;
+    }
+    objc_setAssociatedObject(container, &IBShiftKey, @(shift), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    container.layer.transform = CATransform3DMakeTranslation(shift, 0, 0);
+    [CATransaction commit];
+}
+
+static void IBArrangeParts(void) {
+    NSMutableArray<UIView *> *parts = [NSMutableArray array];
+    BOOL open = NO;
+    for (UIView *container in IBContainers.allObjects) {
+        CGSize size = container.bounds.size;
+        if (container.window == nil || size.width < 20 || size.height < 20 || size.height > IBClosedMaxHeight ||
+            !IBIsShown(container)) {
+            continue;
+        }
+        if (IBIsOpenSize(size)) {
+            open = YES;
+            continue;
+        }
+        [parts addObject:container];
+    }
+    if (open || parts.count < 3) {
+        for (UIView *container in IBContainers.allObjects) {
+            IBShiftPart(container, 0);
+        }
+        return;
+    }
+    UIView *main = nil;
+    for (UIView *container in parts) {
+        if (main == nil || container.bounds.size.width > main.bounds.size.width) {
+            main = container;
+        }
+    }
+    NSMutableArray<UIView *> *circles = [parts mutableCopy];
+    [circles removeObject:main];
+    [circles sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
+        return a.center.x < b.center.x ? NSOrderedAscending
+                                       : a.center.x > b.center.x ? NSOrderedDescending : NSOrderedSame;
+    }];
+    // The widest in the middle: the leftmost circle left of it, the rest right.
+    NSMutableArray<UIView *> *order = [NSMutableArray arrayWithObject:circles.firstObject];
+    [order addObject:main];
+    for (NSUInteger i = 1; i < circles.count; i++) {
+        [order addObject:circles[i]];
+    }
+    UIView *parent = main.superview;
+    if (parent == nil) {
+        return;
+    }
+    for (UIView *container in order) {
+        if (container.superview != parent) {
+            return;
+        }
+    }
+    CGFloat total = 6 * (CGFloat)(order.count - 1);
+    for (UIView *container in order) {
+        total += container.bounds.size.width;
+    }
+    CGFloat middle = [parent convertPoint:CGPointMake(CGRectGetMidX(main.window.bounds), 0)
+                                   fromView:main.window].x;
+    CGFloat x = middle - total / 2;
+    for (UIView *container in order) {
+        CGFloat width = container.bounds.size.width;
+        IBShiftPart(container, x + width / 2 - container.center.x);
+        x += width + 6;
+    }
 }
 
 NSArray<UIView *> *IBIslandContainers(void) {
@@ -1606,6 +1686,9 @@ static void IBUpdateIsland(void) {
     IBLevel level = IBLevelIdle;
     for (UIView *container in IBContainers.allObjects) {
         level = MAX(level, IBContainerLevel(container));
+    }
+    if (!IBStretched) {
+        IBArrangeParts();
     }
     BOOL opened = level == IBLevelOpen && (IBSeen & IBLevelMask) != IBLevelOpen;
     // A press stretches the island, so its place is read only untouched.
