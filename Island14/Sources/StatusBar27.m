@@ -9,6 +9,7 @@
 #import "Extras.h"
 #import "Keys.h"
 #import <QuartzCore/QuartzCore.h>
+#import <dlfcn.h>
 #import <notify.h>
 #import <math.h>
 #import <objc/runtime.h>
@@ -22,6 +23,8 @@ static NSHashTable<UIView *> *IB27Batteries, *IB27Signals, *IB27Wifis;
 static NSMutableDictionary<NSString *, UIImage *> *IB27Cache;
 static NSInteger IB27CountBattery, IB27CountSignal, IB27CountWifi, IB27CountSkip;
 static BOOL IB27HookedBatteryUpdate, IB27HookedSignalUpdate, IB27HookedWifiUpdate, IB27HookedDraw;
+static NSInteger IB27CountScan;
+static NSString *IB27FoundClasses;
 
 static BOOL IB27On(void) {
     return !IB27Tripped && IBSettingBool(kIBStatus27);
@@ -38,6 +41,15 @@ static BOOL IB27Int(id object, NSString *key, NSInteger *value) {
     }
     *value = [read integerValue];
     return YES;
+}
+
+static BOOL IB27IntAny(id object, NSArray<NSString *> *keys, NSInteger *value) {
+    for (NSString *key in keys) {
+        if (IB27Int(object, key, value)) {
+            return YES;
+        }
+    }
+    return NO;
 }
 
 static CGFloat IB27Luminance(UIColor *color) {
@@ -411,10 +423,16 @@ static UIView *IB27FindClass(UIView *view, NSString *name, NSInteger depth) {
 static void IB27RefreshBattery(UIView *item) {
     [IB27Batteries addObject:item];
     UIView *stock = IB27FindClass(item, @"_UIBatteryView", 0);
+    BOOL stockIsItem = stock == nil; // the item draws its own battery here
+    if (stockIsItem) {
+        stock = item;
+    }
     IB27BatteryView *overlay = objc_getAssociatedObject(item, &kIB27OverlayKey);
-    if (!IB27On() || stock == nil) {
+    if (!IB27On()) {
         if (overlay != nil) {
-            stock.hidden = NO;
+            if (!stockIsItem) {
+                stock.hidden = NO;
+            }
             [overlay removeFromSuperview];
             objc_setAssociatedObject(item, &kIB27OverlayKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             [[IB27Ticker shared] remove:overlay];
@@ -432,10 +450,12 @@ static void IB27RefreshBattery(UIView *item) {
         [item addSubview:overlay];
         IB27CountBattery++;
     }
-    overlay.frame = stock.frame;
+    overlay.frame = stockIsItem ? item.bounds : stock.frame;
     overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [item bringSubviewToFront:overlay];
-    stock.hidden = YES;
+    if (!stockIsItem) {
+        stock.hidden = YES;
+    }
     if (!overlay.seeded) {
         overlay.seeded = YES;
         overlay.shown = state.percent;
@@ -612,7 +632,10 @@ static void IB27RefreshIcon(UIView *item, BOOL wifi) {
         return;
     }
     NSInteger bars;
-    if (!IB27Int(item, wifi ? @"wifiStrengthBars" : @"signalStrengthBars", &bars)) {
+    if (!IB27IntAny(item,
+                    wifi ? @[ @"wifiStrengthBars", @"_wifiStrengthBars", @"wifiBars" ]
+                         : @[ @"signalStrengthBars", @"_signalStrengthBars", @"numberOfSignalBars" ],
+                    &bars)) {
         IB27CountSkip++;
         return;
     }
@@ -648,6 +671,40 @@ static void IB27RefreshIcon(UIView *item, BOOL wifi) {
 }
 
 #pragma mark - Hooks
+
+// The item classes go by different spellings per bar and iOS: UIKit's in
+// apps, SystemStatusUI's in SpringBoard, underscored on iOS 16. Hook every
+// spelling that resolves; the scan below needs no names at all.
+static NSArray<Class> *IB27ItemClasses(NSString *kind) {
+    NSMutableArray<Class> *classes = [NSMutableArray array];
+    for (NSString *prefix in @[ @"UIStatusBar", @"_UIStatusBar", @"STUIStatusBar", @"SBUIStatusBar" ]) {
+        Class cls = objc_getClass([NSString stringWithFormat:@"%@%@ItemView", prefix, kind].UTF8String);
+        if (cls != Nil && ![classes containsObject:cls]) {
+            [classes addObject:cls];
+        }
+    }
+    return classes;
+}
+
+static void IB27ScanView(UIView *view, NSInteger depth) {
+    if (depth > 4) {
+        return;
+    }
+    if (depth == 0) {
+        IB27CountScan++;
+    }
+    NSString *name = NSStringFromClass(view.class);
+    if ([name containsString:@"BatteryItem"]) {
+        IB27RefreshBattery(view);
+    } else if ([name containsString:@"SignalStrengthItem"]) {
+        IB27RefreshIcon(view, NO);
+    } else if ([name containsString:@"DataNetworkItem"]) {
+        IB27RefreshIcon(view, YES);
+    }
+    for (UIView *subview in view.subviews) {
+        IB27ScanView(subview, depth + 1);
+    }
+}
 
 // iOS first, ours after: by then the item shows its current state.
 static void IB27HookLayout(Class cls, void (^work)(UIView *)) {
@@ -706,6 +763,17 @@ static void IB27DrawInsides(id self, SEL _cmd, CGSize size, NSInteger capacity, 
     }
 }
 
+static BOOL IB27HookUpdate(NSString *kind, IMP replacement, IMP *original) {
+    BOOL hooked = NO;
+    for (Class cls in IB27ItemClasses(kind)) {
+        if (!hooked) {
+            hooked = IBTryHook(NSStringFromClass(cls).UTF8String, "updateForNewData:actions:", "v:@q",
+                               replacement, original);
+        }
+    }
+    return hooked;
+}
+
 void IBHookStatusBar27(void) {
     @autoreleasepool {
         IB27Batteries = [NSHashTable weakObjectsHashTable];
@@ -721,18 +789,40 @@ void IBHookStatusBar27(void) {
             return;
         }
         UIDevice.currentDevice.batteryMonitoringEnabled = YES;
-        IB27HookLayout(objc_getClass("UIStatusBarBatteryItemView"),
-                       ^(UIView *view) { IB27RefreshBattery(view); });
-        IB27HookLayout(objc_getClass("UIStatusBarSignalStrengthItemView"),
-                       ^(UIView *view) { IB27RefreshIcon(view, NO); });
-        IB27HookLayout(objc_getClass("UIStatusBarDataNetworkItemView"),
-                       ^(UIView *view) { IB27RefreshIcon(view, YES); });
-        IB27HookedBatteryUpdate = IBTryHook("UIStatusBarBatteryItemView", "updateForNewData:actions:", "v:@q",
-                                            (IMP)IB27BatteryUpdate, (IMP *)&IB27OrigBatteryUpdate);
-        IB27HookedSignalUpdate = IBTryHook("UIStatusBarSignalStrengthItemView", "updateForNewData:actions:",
-                                           "v:@q", (IMP)IB27SignalUpdate, (IMP *)&IB27OrigSignalUpdate);
-        IB27HookedWifiUpdate = IBTryHook("UIStatusBarDataNetworkItemView", "updateForNewData:actions:", "v:@q",
-                                         (IMP)IB27WifiUpdate, (IMP *)&IB27OrigWifiUpdate);
+        // SpringBoard's own bar loads its classes separately; have them
+        // here so its bar can be hooked and scanned too.
+        if ([NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"]) {
+            dlopen("/System/Library/PrivateFrameworks/SystemStatusUI.framework/SystemStatusUI", RTLD_LAZY);
+            dlopen("/System/Library/PrivateFrameworks/ControlCenterUI.framework/ControlCenterUI", RTLD_LAZY);
+        }
+        NSMutableArray<NSString *> *found = [NSMutableArray array];
+        for (Class cls in IB27ItemClasses(@"Battery")) {
+            IB27HookLayout(cls, ^(UIView *view) { IB27RefreshBattery(view); });
+            [found addObject:NSStringFromClass(cls)];
+        }
+        for (Class cls in IB27ItemClasses(@"SignalStrength")) {
+            IB27HookLayout(cls, ^(UIView *view) { IB27RefreshIcon(view, NO); });
+            [found addObject:NSStringFromClass(cls)];
+        }
+        for (Class cls in IB27ItemClasses(@"DataNetwork")) {
+            IB27HookLayout(cls, ^(UIView *view) { IB27RefreshIcon(view, YES); });
+            [found addObject:NSStringFromClass(cls)];
+        }
+        IB27FoundClasses = found.count > 0 ? [found componentsJoinedByString:@", "] : @"không có class";
+        NSMutableArray<Class> *bars = [NSMutableArray array];
+        for (NSString *name in @[ @"_UIStatusBar", @"STUIStatusBar", @"CCUIStatusBar" ]) {
+            Class cls = objc_getClass(name.UTF8String);
+            if (cls != Nil) {
+                [bars addObject:cls];
+            }
+        }
+        for (Class cls in bars) {
+            IB27HookLayout(cls, ^(UIView *view) { IB27ScanView(view, 0); });
+        }
+        IB27HookedBatteryUpdate = IB27HookUpdate(@"Battery", (IMP)IB27BatteryUpdate, (IMP *)&IB27OrigBatteryUpdate);
+        IB27HookedSignalUpdate =
+            IB27HookUpdate(@"SignalStrength", (IMP)IB27SignalUpdate, (IMP *)&IB27OrigSignalUpdate);
+        IB27HookedWifiUpdate = IB27HookUpdate(@"DataNetwork", (IMP)IB27WifiUpdate, (IMP *)&IB27OrigWifiUpdate);
         IB27HookedDraw = IBTryHook("_UIBatteryView", "drawBatteryInsidesWithSize:capacity:style:", "v:{qq",
                                    (IMP)IB27DrawInsides, (IMP *)&IB27OrigDrawInsides);
         // Settings changed: every known item re-reads its switch at once.
@@ -753,9 +843,9 @@ void IBHookStatusBar27(void) {
 }
 
 void IBReportStatusBar27(NSMutableString *report) {
-    [report appendFormat:@"Thanh trạng thái iOS 27: guard %@, pin %ld, sóng %ld, wifi %ld, bỏ qua %ld; "
-                         @"hooks %d/%d/%d, vẽ pin %d\n",
+    [report appendFormat:@"Thanh trạng thái iOS 27: guard %@, pin %ld, sóng %ld, wifi %ld, bỏ qua %ld, "
+                         @"quét %ld; hooks %d/%d/%d, vẽ pin %d; class: %@\n",
              IB27Tripped ? @"bật (tính năng tắt)" : @"tắt", (long)IB27CountBattery, (long)IB27CountSignal,
-             (long)IB27CountWifi, (long)IB27CountSkip, IB27HookedBatteryUpdate, IB27HookedSignalUpdate,
-             IB27HookedWifiUpdate, IB27HookedDraw];
+             (long)IB27CountWifi, (long)IB27CountSkip, (long)IB27CountScan, IB27HookedBatteryUpdate,
+             IB27HookedSignalUpdate, IB27HookedWifiUpdate, IB27HookedDraw, IB27FoundClasses ?: @"-"];
 }

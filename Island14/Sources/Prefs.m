@@ -148,7 +148,12 @@ static UIImage *IBSwatch(UIColor *color) {
         _value.font = [UIFont monospacedDigitSystemFontOfSize:15 weight:UIFontWeightRegular];
         _value.textColor = UIColor.secondaryLabelColor;
         _value.textAlignment = NSTextAlignmentRight;
+        _title.userInteractionEnabled = NO;
+        _value.userInteractionEnabled = NO;
         _slider = [[UISlider alloc] init];
+        _slider.thumbTintColor = UIColor.whiteColor;
+        _slider.minimumTrackTintColor = UIColor.systemBlueColor;
+        _slider.maximumTrackTintColor = [UIColor colorWithWhite:0.5 alpha:0.45];
         [_slider addTarget:self action:@selector(slid) forControlEvents:UIControlEventValueChanged];
         [_slider addTarget:self
                     action:@selector(released)
@@ -165,7 +170,8 @@ static UIImage *IBSwatch(UIColor *color) {
             [_value.firstBaselineAnchor constraintEqualToAnchor:_title.firstBaselineAnchor],
             [_slider.leadingAnchor constraintEqualToAnchor:margins.leadingAnchor],
             [_slider.trailingAnchor constraintEqualToAnchor:margins.trailingAnchor],
-            [_slider.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-8],
+            [_slider.topAnchor constraintEqualToAnchor:_title.bottomAnchor constant:6],
+            [_slider.heightAnchor constraintEqualToConstant:32],
         ]];
     }
     return self;
@@ -179,7 +185,10 @@ static UIImage *IBSwatch(UIColor *color) {
     _title.text = [specifier propertyForKey:@"title"];
     _slider.minimumValue = [[specifier propertyForKey:@"min"] floatValue];
     _slider.maximumValue = [[specifier propertyForKey:@"max"] floatValue];
-    _slider.value = [IBRead(_key) floatValue];
+    // A refresh mid-drag (reuse, trait change) must not snap the thumb back.
+    if (!_slider.tracking) {
+        _slider.value = [IBRead(_key) floatValue];
+    }
     [self label];
 }
 
@@ -201,6 +210,26 @@ static UIImage *IBSwatch(UIColor *color) {
     _slider.value = lroundf(_slider.value);
     [self label];
     IBWrite(_key, @(lroundf(_slider.value)));
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    // With content-touch delay on, a quick pull on the thumb turns into a
+    // scroll and the slider looks stuck; this cell wants the touch itself.
+    for (UIView *view = self.superview; view != nil; view = view.superview) {
+        if ([view isKindOfClass:UITableView.class]) {
+            ((UITableView *)view).delaysContentTouches = NO;
+            break;
+        }
+    }
+}
+
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    if (_slider != nil &&
+        CGRectContainsPoint([self convertRect:_slider.frame fromView:_slider.superview], point)) {
+        return _slider;
+    }
+    return [super hitTest:point withEvent:event];
 }
 
 @end
@@ -438,12 +467,6 @@ static void IBRespring(void) {
     [list addObject:[self slider:@"Lệch ngang" key:kIBOffsetX from:-60 to:60 unit:@" pt"]];
     [list addObject:[self slider:@"Lệch dọc" key:kIBOffsetY from:-20 to:60 unit:@" pt"]];
 
-    [list addObject:[self group:@"Ẩn" footer:nil]];
-    [list addObject:[self toggle:@"Ẩn khi không có gì" key:kIBHideIdle icon:@"eye.slash.fill"
-                           color:UIColor.systemGrayColor]];
-    [list addObject:[self toggle:@"Ẩn khi xoay ngang" key:kIBHideLandscape icon:@"rotate.right.fill"
-                           color:UIColor.systemTealColor]];
-
     [list addObject:[self group:@"Viền cầu vồng"
                          footer:@"Viền bảy màu chạy quanh island, bám theo hoạt ảnh của island. “Giữ viền khi island trống”: island trống vẫn hiện cùng viền. Nút demo cho island phồng ra và chạy viền vài giây, kể cả khi đang tắt viền."]];
     [list addObject:[self toggle:@"Viền cầu vồng" key:kIBRainbow icon:@"circle.dashed" color:UIColor.systemPurpleColor]];
@@ -462,17 +485,6 @@ static void IBRespring(void) {
                            color:UIColor.systemPurpleColor]];
     [list addObject:[self button:@"Demo trên island thật" action:@selector(demoRing)
                             icon:IBRowIcon(@"sparkles", UIColor.systemOrangeColor)]];
-
-    [list addObject:[self group:@"Hiệu ứng"
-                         footer:@"“Liquid Glass” là hiệu ứng chất lỏng gộp/tách của iOS trên island, mặc định bật; "
-                                @"tắt đi nếu thấy vệt đen nhoè trên máy tai thỏ."]];
-    [list addObject:[self toggle:@"Chạm thì phồng ra" key:kIBBounce icon:@"hand.tap.fill" color:UIColor.systemBlueColor]];
-    [list addObject:[self toggle:@"Rung khi chạm" key:kIBHaptic icon:@"iphone.radiowaves.left.and.right"
-                           color:UIColor.systemPinkColor]];
-    [list addObject:[self toggle:@"Icon né island" key:kIBIcons icon:@"arrow.left.and.right"
-                           color:UIColor.systemGreenColor]];
-    [list addObject:[self toggle:@"Tắt Liquid Glass" key:kIBNoGoo icon:@"drop.fill"
-                           color:UIColor.systemCyanColor]];
 
     [list addObject:[self group:@"Thanh trạng thái iOS 27"
                          footer:@"Icon pin/sóng/wifi bo tròn như iPhone 18 thật (làm theo Battle27 của "
@@ -504,10 +516,34 @@ static void IBRespring(void) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"Island14";
+    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
+    // The specifiers stay iOS's; the materials are the modern part. Native
+    // glass is an iOS 26 API, so on iOS 16 this is a system blur behind
+    // translucent rows, which reads the same way.
+    UIVisualEffectView *backdrop = [[UIVisualEffectView alloc]
+        initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterial]];
+    backdrop.frame = self.table.bounds;
+    backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.table.backgroundView = backdrop;
+    self.table.backgroundColor = UIColor.clearColor;
     [NSNotificationCenter.defaultCenter addObserver:self
                                            selector:@selector(pickRingColor)
                                                name:IBPickRingNotification
                                              object:nil];
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [super tableView:tableView cellForRowAtIndexPath:indexPath];
+    static UIColor *glassDark, *glassLight;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        glassDark = [UIColor colorWithWhite:1 alpha:0.09];
+        glassLight = [UIColor colorWithWhite:1 alpha:0.62];
+    });
+    cell.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *trait) {
+        return trait.userInterfaceStyle == UIUserInterfaceStyleDark ? glassDark : glassLight;
+    }];
+    return cell;
 }
 
 - (id)readPreferenceValue:(PSSpecifier *)specifier {

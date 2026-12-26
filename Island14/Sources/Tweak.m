@@ -39,6 +39,7 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
+#import <math.h>
 #import <notify.h>
 #import <objc/runtime.h>
 #import <os/log.h>
@@ -211,8 +212,8 @@ static const NSTimeInterval IBGoneDuration = 0.25;
 static const NSTimeInterval IBBackDuration = 0.45;
 static const CGFloat IBMoveStiffness = 220;
 static const CGFloat IBMoveDamping = 22;   // lower bounces more
-static const CGFloat IBFollowStiffness = 700; // after a finger
-static const CGFloat IBFollowDamping = 50;
+static const CGFloat IBFollowStiffness = 950; // after a finger
+static const CGFloat IBFollowDamping = 52;
 static const CGFloat IBBackStiffness = 300;   // springing back once let go
 static const CGFloat IBBackDamping = 17;
 static const CGFloat IBMotionBlur = 3;     // how soft an icon gets on the move,
@@ -235,6 +236,9 @@ static IBLevel IBCurrent = IBLevelIdle;
 static BOOL IBSplit = NO;
 static BOOL IBPressed = NO;
 static CGFloat IBPullX = 0, IBPullY = 0; // how far the island is pulled
+static CGFloat IBPullIX = 0, IBPullIY = 0; // as last read, for its speed
+static CFTimeInterval IBPullT = 0;
+static CGFloat IBPullSpeed = 0; // points a second, smoothed: how fast the finger goes
 static CGRect IBIsland; // on screen; empty if unknown
 
 static void IBReadState(void) {
@@ -245,8 +249,20 @@ static void IBReadState(void) {
     IBCurrent = state & IBLevelMask;
     IBSplit = (state & IBSplitFlag) != 0;
     IBPressed = (state & IBPressedFlag) != 0;
-    IBPullX = IBUnpackPullX(state);
-    IBPullY = IBUnpackPullY(state);
+    CGFloat pullX = IBUnpackPullX(state), pullY = IBUnpackPullY(state);
+    CFTimeInterval now = CACurrentMediaTime();
+    if (IBPullT > 0 && now > IBPullT) {
+        CGFloat instant = hypot(pullX - IBPullIX, pullY - IBPullIY) / (now - IBPullT);
+        IBPullSpeed = IBPullSpeed * 0.55 + instant * 0.45;
+    }
+    if (pullX == 0 && pullY == 0 && IBPullX == 0 && IBPullY == 0) {
+        IBPullSpeed = 0;
+    }
+    IBPullIX = pullX;
+    IBPullIY = pullY;
+    IBPullT = now;
+    IBPullX = pullX;
+    IBPullY = pullY;
     IBIsland = IBUnpackIsland(state);
 }
 
@@ -486,13 +502,37 @@ static void IBMove(UIView *view, CGFloat offset, BOOL animated, IBStyle style, C
         [layer removeAnimationForKey:IBOffsetAnimation];
     }
     if (animated && offset != old) {
+        CGFloat stiffness = IBMoveStiffness, damping = IBMoveDamping;
+        id fromValue = @(old - offset);
+        if (style == IBFollowing) {
+            // One spring at a time, restarted from where the icon is seen
+            // now (the hold above already carries the new offset, so the
+            // presentation layer's remainder is the distance still to go).
+            // Stacking a spring per step left the icons trailing the finger.
+            for (NSString *key in layer.animationKeys) {
+                if ([key hasPrefix:IBMovePrefix]) {
+                    [layer removeAnimationForKey:key];
+                }
+            }
+            CALayer *shownLayer = layer.presentationLayer;
+            if (shownLayer != nil) {
+                fromValue = @(shownLayer.position.x - layer.position.x - offset);
+            }
+            stiffness = IBFollowStiffness;
+            damping = IBFollowDamping;
+        } else if (style == IBReleasing) {
+            // Back as fast as the finger let go: a held-still release is
+            // gentle, a flick snaps home, same spring character throughout.
+            stiffness = IBBackStiffness + MIN(IBPullSpeed * 2.2, 650);
+            damping = sqrt(stiffness);
+        }
         static NSUInteger moves;
         CASpringAnimation *move = [CASpringAnimation animationWithKeyPath:@"position.x"];
         move.additive = YES;
-        move.fromValue = @(old - offset);
+        move.fromValue = fromValue;
         move.toValue = @0;
-        move.stiffness = style == IBFollowing ? IBFollowStiffness : style == IBReleasing ? IBBackStiffness : IBMoveStiffness;
-        move.damping = style == IBFollowing ? IBFollowDamping : style == IBReleasing ? IBBackDamping : IBMoveDamping;
+        move.stiffness = stiffness;
+        move.damping = damping;
         move.duration = move.settlingDuration;
         [layer addAnimation:move forKey:[IBMovePrefix stringByAppendingFormat:@"%lu", (unsigned long)++moves]];
         // While the island is open, the whole bar is blurred already, and a
@@ -502,7 +542,9 @@ static void IBMove(UIView *view, CGFloat offset, BOOL animated, IBStyle style, C
         if (far && style != IBFollowing && IBCurrent != IBLevelOpen) {
             // The side a pull leaves sharp stays so, also as it springs back.
             BOOL pulled = style == IBReleasing ? IBLetGo : IBPullX != 0 || IBPullY != 0;
-            IBSoften(view, pulled && blur == 0 && IBRadius(layer) == 0, blur);
+            // The further an icon flies, the softer its motion blur.
+            IBSoften(view, pulled && blur == 0 && IBRadius(layer) == 0,
+                     MAX(blur, MIN(fabs(offset - old) * 0.25, 6.0)));
         }
         if (style == IBBumping) {
             IBPulse(layer, IBKickAnimation, @"position.x", @[@0, @(copysign(IBKick, offset - old)), @0], YES);
