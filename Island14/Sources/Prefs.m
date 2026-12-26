@@ -532,8 +532,11 @@ static void IBRespring(void) {
                                              object:nil];
 }
 
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    UITableViewCell *cell = [super tableView:tableView cellForRowAtIndexPath:indexPath];
+- (void)tableView:(UITableView *)tableView
+        willDisplayCell:(UITableViewCell *)cell
+      forRowAtIndexPath:(NSIndexPath *)indexPath {
+    (void)tableView;
+    (void)indexPath;
     static UIColor *glassDark, *glassLight;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -543,7 +546,6 @@ static void IBRespring(void) {
     cell.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *trait) {
         return trait.userInterfaceStyle == UIUserInterfaceStyleDark ? glassDark : glassLight;
     }];
-    return cell;
 }
 
 - (id)readPreferenceValue:(PSSpecifier *)specifier {
