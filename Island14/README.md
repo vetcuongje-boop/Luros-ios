@@ -15,7 +15,7 @@ iOS 17/18 chưa được thử.
 ## Island
 
 - Island được bật **đúng cách VisibleIsland làm**: lúc cài, gói ghi
-  `ArtworkDeviceSubType = 2556` (iPhone 14 Pro) vào MobileGestalt, respring là có
+  `ArtworkDeviceSubType = 2556` (iPhone 14 Pro) và cờ island `YlEtTtHlNesRBMal1CqRaA` (cách GestaltX bật island trên iOS 18+, iOS 16 có thể bỏ qua) vào MobileGestalt, respring là có
   island thật của iOS. Không còn giả màn hình bằng hook lúc chạy như bản 2.0.
 - Để mặc định, island trông như VisibleIsland: nằm ở chỗ gốc của iPhone 14 Pro,
   phần trên khuất sau tai thỏ. Vì máy được coi là 14 Pro nên app và các chỗ khác

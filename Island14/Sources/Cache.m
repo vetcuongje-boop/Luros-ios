@@ -2,7 +2,9 @@
 //
 // "On" has iOS take a notched iPhone for a 14 Pro, so that a respring brings up
 // the Dynamic Island: it sets ArtworkDeviceSubType to 2556 in MobileGestalt's
-// cache, which is how VisibleIsland turns its island on. "Off" puts back what
+// cache, which is how VisibleIsland turns its island on, and the alternate
+// island capability flag GestaltX sets on iOS 17+, where the subtype alone
+// stopped being enough (iOS 16 may ignore it). "Off" puts back what
 // was there before. Nothing is faked at run time, so without the tweak's effects
 // the island is iOS's own.
 #import "Cache.h"
@@ -19,6 +21,10 @@ static NSString *const IBTraitsKey = @"oPeik/9e8lQWMszEjbPzng"; // ArtworkTraits
 static NSString *const IBSubtypeKey = @"ArtworkDeviceSubType";
 static NSString *const IBOriginalKey = @"Original";
 static const long IBIslandSubtype = 2556; // iPhone 14 Pro
+// The alternate Dynamic Island capability, as GestaltX's preset sets it.
+static NSString *const IBFlagKey = @"YlEtTtHlNesRBMal1CqRaA";
+static NSString *const IBFlagPresentKey = @"FlagPresent";   // it was there before us
+static NSString *const IBFlagOriginalKey = @"FlagOriginal"; // and what it held
 
 // The notched iPhones that iOS 16 to 18 run on, with their own subtypes; 0 for
 // any other.
@@ -50,9 +56,7 @@ static BOOL IBIsIslandSubtype(long subtype) {
 }
 
 // Writes the cache back in its own format, owner and mode.
-static BOOL IBWriteSubtype(NSMutableDictionary *cache, NSMutableDictionary *traits, long subtype,
-                           NSPropertyListFormat format) {
-    traits[IBSubtypeKey] = @(subtype);
+static BOOL IBWriteCache(NSMutableDictionary *cache, NSPropertyListFormat format) {
     const char *path = IBCachePath.fileSystemRepresentation;
     struct stat info;
     BOOL known = stat(path, &info) == 0;
@@ -88,7 +92,8 @@ BOOL IBSetIslandCache(BOOL on, NSString **message) {
                                                            format:&format
                                                             error:NULL];
     }
-    NSMutableDictionary *traits = [cache isKindOfClass:[NSDictionary class]] ? cache[@"CacheExtra"][IBTraitsKey] : nil;
+    NSMutableDictionary *extra = [cache isKindOfClass:[NSDictionary class]] ? cache[@"CacheExtra"] : nil;
+    NSMutableDictionary *traits = [extra isKindOfClass:[NSDictionary class]] ? extra[IBTraitsKey] : nil;
     if (![traits isKindOfClass:[NSDictionary class]]) {
         *message = [NSString stringWithFormat:@"%@ trong MobileGestalt (%@)",
                     data == nil ? @"không mở được file cache" : @"không thấy ArtworkTraits", machine];
@@ -100,28 +105,55 @@ BOOL IBSetIslandCache(BOOL on, NSString **message) {
     if (on) {
         if (backup == nil) {
             // An island already on, such as VisibleIsland's, is not the phone's
-            // own.
+            // own. The flag's original state is kept with it, so "off" below
+            // puts back exactly what was there, absent included.
             long original = current != 0 && !IBIsIslandSubtype(current) ? current : own;
-            [@{IBOriginalKey : @(original)} writeToFile:IBBackupPath atomically:YES];
+            NSMutableDictionary *record = [@{IBOriginalKey : @(original)} mutableCopy];
+            if (extra[IBFlagKey] != nil) {
+                record[IBFlagPresentKey] = @YES;
+                record[IBFlagOriginalKey] = extra[IBFlagKey];
+            }
+            [record writeToFile:IBBackupPath atomically:YES];
+            backup = record;
         }
-        if (IBIsIslandSubtype(current)) {
-            *message = [NSString stringWithFormat:@"island đã bật sẵn (%ld)", current];
-            return YES;
+        BOOL changed = NO;
+        if (!IBIsIslandSubtype(current)) {
+            traits[IBSubtypeKey] = @(IBIslandSubtype);
+            changed = YES;
         }
-        if (!IBWriteSubtype(cache, traits, IBIslandSubtype, format)) {
+        if (![extra[IBFlagKey] isKindOfClass:NSNumber.class] || [extra[IBFlagKey] integerValue] != 1) {
+            extra[IBFlagKey] = @1;
+            changed = YES;
+        }
+        if (changed && !IBWriteCache(cache, format)) {
             *message = @"không ghi được MobileGestalt";
             return NO;
         }
-        *message = [NSString stringWithFormat:@"%@ = %ld, respring để áp dụng", IBSubtypeKey, IBIslandSubtype];
+        *message = changed ? [NSString stringWithFormat:@"%@ = %ld, cờ island trên, respring để áp dụng",
+                                                    IBSubtypeKey, IBIslandSubtype]
+                           : [NSString stringWithFormat:@"island đã bật sẵn (%ld)", current];
         return YES;
     }
 
     // Without a backup, such as with VisibleIsland's island only, put back the
-    // phone's own.
+    // phone's own; a flag we never added is not ours to remove.
     long original = [backup[IBOriginalKey] integerValue] ?: own;
-    if (current != 0 && !IBIsIslandSubtype(current)) {
+    BOOL changed = NO;
+    if (current == 0 || IBIsIslandSubtype(current)) {
+        traits[IBSubtypeKey] = @(original);
+        changed = YES;
+    }
+    if (backup != nil) {
+        if ([backup[IBFlagPresentKey] boolValue]) {
+            extra[IBFlagKey] = backup[IBFlagOriginalKey];
+        } else {
+            [extra removeObjectForKey:IBFlagKey];
+        }
+        changed = YES;
+    }
+    if (!changed) {
         *message = [NSString stringWithFormat:@"island đang tắt sẵn (%ld)", current];
-    } else if (!IBWriteSubtype(cache, traits, original, format)) {
+    } else if (!IBWriteCache(cache, format)) {
         *message = @"không ghi được MobileGestalt";
         return NO;
     } else {
