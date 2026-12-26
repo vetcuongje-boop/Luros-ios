@@ -304,8 +304,9 @@ static CGFloat IBPreviewHeight(CGFloat width) {
     CGFloat height = IBStockHeight * scale;
     BOOL duo = [IBValue(kIBDuo) boolValue];
     // Standing at the right edge: its length is the width, its thickness the height.
-    CGRect island = duo ? CGRectMake(CGRectGetMaxX(card) - (IBDuoRight + height - across) * s,
-                                     top + (IBDuoTop + offY) * s, height * s, width * s)
+    CGFloat thick = duo ? height * IBDuoSlim : height;
+    CGRect island = duo ? CGRectMake(CGRectGetMaxX(card) - (IBDuoRight + thick - across) * s,
+                                     top + (IBDuoTop + offY) * s, thick * s, width * s)
                         : CGRectMake(middle + (across - width / 2) * s, top + (IBStockTop + down) * s,
                                      width * s, height * s);
     CGFloat more = [self swell] - 1;
@@ -339,8 +340,8 @@ static CGFloat IBPreviewHeight(CGFloat width) {
     }
 
     // The mic's dot, below the notch, or inside the Duo island's top end.
-    CGPoint center = duo ? CGPointMake(CGRectGetMaxX(card) - (IBDuoRight + IBStockHeight / 2 - across) * s,
-                                       top + (IBDuoTop + offY + IBStockHeight / 2) * s)
+    CGPoint center = duo ? CGPointMake(CGRectGetMaxX(card) - (IBDuoRight + IBStockHeight * IBDuoSlim / 2 - across) * s,
+                                       top + (IBDuoTop + offY + IBStockHeight * IBDuoSlim / 2) * s)
                          : CGPointMake(middle + (across + 31) * s,
                                        top + MAX(IBStockTop + down + IBStockHeight / 2, notched ? notch.height + 8 : 0) * s);
     [UIColor.systemOrangeColor setFill];

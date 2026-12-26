@@ -128,7 +128,7 @@ void IBUpdateDot(void) {
         CGFloat zoom = UIScreen.mainScreen.nativeScale > 0
                            ? UIScreen.mainScreen.scale / UIScreen.mainScreen.nativeScale
                            : 1;
-        CGFloat half = scale * IBStockHeight * zoom / 2;
+        CGFloat half = scale * IBDuoSlim * IBStockHeight * zoom / 2;
         CGFloat offX = MIN(MAX(IBSettingNumber(kIBOffsetX), -60), 60);
         CGFloat offY = MIN(MAX(IBSettingNumber(kIBOffsetY), -20), 60);
         IBDot.center = CGPointMake(width - IBDuoRight + offX - half, IBDuoTop + offY + half);

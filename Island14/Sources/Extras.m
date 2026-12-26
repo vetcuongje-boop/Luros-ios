@@ -285,28 +285,49 @@ CATransform3D IBBaseTransform(CALayer *layer) {
         // that scale back; unzoomed, it is where the window's bounds put it.
         CGFloat offX = IBClamped(kIBOffsetX, -60, 60), offY = IBClamped(kIBOffsetY, -20, 60);
         CGFloat screenW = UIScreen.mainScreen.bounds.size.width;
-        CGFloat zoom = 1;
-        CGPoint center = CGPointMake(anchorX, anchorY);
-        for (UIWindow *window in IBApertureWindows.allObjects) {
-            if (window.layer == layer) {
-                center = window.center;
-                if (fabs(window.transform.b) < 0.001 && window.transform.a > 0.01) {
-                    zoom = window.transform.a;
+        // The window's own zoom: iOS's at first, the display's ratio once iOS
+        // has zoomed it (0.949 on an XS Max). The window is the layer's
+        // delegate; the tracked windows are the fallback.
+        CGFloat zoom = UIScreen.mainScreen.nativeScale > 0
+                           ? UIScreen.mainScreen.scale / UIScreen.mainScreen.nativeScale
+                           : 1;
+        if (!(zoom > 0.01)) {
+            zoom = 1;
+        }
+        UIWindow *owner = nil;
+        if ([layer.delegate isKindOfClass:UIWindow.class]) {
+            owner = layer.delegate;
+        }
+        if (owner == nil) {
+            for (UIWindow *window in IBApertureWindows.allObjects) {
+                if (window.layer == layer) {
+                    owner = window;
+                    break;
                 }
-                break;
             }
         }
-        CGPoint target =
-            CGPointMake(anchorX + (screenW - IBDuoRight + offX - center.x) / zoom - scale * tallest / 2,
-                        anchorY + (IBDuoTop + offY - center.y) / zoom + scale * tallest / 2);
-        // A quarter turn clockwise sends (x, y) to (-y, x). As with the scale
-        // below, a sublayerTransform works about the anchor point, so the move
-        // puts the pivot, turned and scaled, on the target.
-        return CATransform3DConcat(
-            CATransform3DConcat(CATransform3DMakeRotation(M_PI_2, 0, 0, 1),
-                                CATransform3DMakeScale(scale, scale, 1)),
-            CATransform3DMakeTranslation(target.x - anchorX - scale * (anchorY - pivot.y),
-                                         target.y - anchorY + scale * (anchorX - pivot.x), 0));
+        CGPoint center = CGPointMake(anchorX, anchorY);
+        if (owner != nil) {
+            center = owner.center;
+            if (fabs(owner.transform.b) < 0.001 && owner.transform.a > 0.01) {
+                zoom = owner.transform.a;
+            }
+        }
+        // Slimmer along its thickness than along its length, as Duo's capsule is.
+        CGFloat along = scale, across2 = scale * IBDuoSlim;
+        CGFloat halfThick = across2 * tallest / 2;
+        CGPoint target = CGPointMake(anchorX + (screenW - IBDuoRight + offX - center.x) / zoom - halfThick,
+                                     anchorY + (IBDuoTop + offY - center.y) / zoom + halfThick);
+        // A quarter turn clockwise sends (x, y) to (-y, x); built straight, so
+        // the squeeze is on the thickness whichever way concatenation orders
+        // it. As with the scale below, a sublayerTransform works about the
+        // anchor point, so the move puts the pivot, turned, on the target.
+        CATransform3D turn = CATransform3DIdentity;
+        turn.m12 = along;
+        turn.m21 = -across2;
+        turn.m41 = target.x - anchorX - across2 * (anchorY - pivot.y);
+        turn.m42 = target.y - anchorY + along * (anchorX - pivot.x);
+        return turn;
     }
     CGPoint shift = IBIslandShift();
     if (IBOff || IBLandscape || (scale == 1 && shift.x == 0 && shift.y == 0)) {
@@ -349,6 +370,22 @@ static void IBCurtain(UIView *curtain) {
     BOOL above = window != nil && ![IBApertureWindows containsObject:window] &&
                  (!window.userInteractionEnabled || IBApertureWindows.count > 0);
     IBSetMasked(curtain, !IBOff && (IBHidden || IBCustomized() || (above && IBZoomed(window.screen))));
+}
+
+static void IBPlaceWindow(UIWindow *window);
+
+// While Duo is on, keep putting the turn back twice a second: iOS rewrites
+// the window's sublayerTransform as the island opens, and an idle island
+// lays out nothing that would follow the window's own zoom appearing.
+static void IBPlaceDuoSoon(void) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (IBIsDuo()) {
+            for (UIWindow *window in IBApertureWindows.allObjects) {
+                IBPlaceWindow(window);
+            }
+        }
+        IBPlaceDuoSoon();
+    });
 }
 
 static void IBPlaceWindow(UIWindow *window) {
@@ -891,5 +928,6 @@ void IBStartExtras(void) {
         IBStartDot();
         IBCheckHidden();
         IBRainbowSoon();
+        IBPlaceDuoSoon();
     });
 }

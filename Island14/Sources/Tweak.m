@@ -1608,7 +1608,7 @@ static void IBUpdateIsland(void) {
     // Icons not to dodge still blur away under it, unless that is off too.
     uint64_t flags = (IBSettingBool(kIBIcons) ? 0 : IBStayFlag) |
                      (IBSettingBool(kIBBlur) && !IBNewFeaturesOff() ? 0 : IBSharpFlag);
-    BOOL elsewhere = IBIslandIsHidden() || IBSettingBool(kIBBelowNotch);
+    BOOL elsewhere = IBIslandIsHidden() || (IBSettingBool(kIBBelowNotch) && !IBIsDuo());
     uint64_t told = elsewhere                             ? IBLevelIdle
                     : flags == (IBStayFlag | IBSharpFlag) ? IBLevelIdle | flags
                                                           : level | place | flags;

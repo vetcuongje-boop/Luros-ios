@@ -103,8 +103,11 @@ static const CGFloat IBStockWidth = 125;
 
 // Where the Duo island stands: how far down its top is, and how far its right
 // side is from the screen's right edge.
-static const CGFloat IBDuoTop = 54;
+static const CGFloat IBDuoTop = 62;
 static const CGFloat IBDuoRight = 10;
+// Of the standing pill's thickness: Duo's capsule is slimmer than the
+// island's height, so the turn squeezes that way a little.
+static const CGFloat IBDuoSlim = 0.85;
 
 // How far down the settings move the island, in points.
 static inline CGFloat IBShiftDown(BOOL belowNotch, CGFloat offsetY) {
