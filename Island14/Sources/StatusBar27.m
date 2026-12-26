@@ -179,8 +179,7 @@ static CGRect IB27FillRect(CGRect body, CGFloat shown) {
     CGRect body = IB27BodyRect(self.bounds);
     CGFloat fontSize = MIN(MAX(body.size.height * 0.62, 6), 11);
     if (ABS(self.label.font.pointSize - fontSize) > 0.1) {
-        UIFont *semibold = [UIFont systemFontOfSize:fontSize weight:UIFontWeightSemibold];
-        self.label.font = [semibold fontWithDesign:UIFontDescriptorDesignRounded] ?: semibold;
+        self.label.font = [UIFont systemFontOfSize:fontSize weight:UIFontWeightSemibold];
     }
     CGRect fill = IB27FillRect(body, self.shown);
     CGFloat textWidth = [self.label.text sizeWithAttributes:@{NSFontAttributeName : self.label.font}].width;
