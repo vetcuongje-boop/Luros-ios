@@ -121,9 +121,17 @@ void IBUpdateDot(void) {
     }
     IBWindow.windowLevel = IBApertureLevel() + 1;
     if (IBIsDuo()) {
-        // Inside the standing island's top end.
+        // Inside the standing island's top end: as thick as the scale setting
+        // makes it, thinner by the zoom where the display is zoomed.
         CGFloat width = UIScreen.mainScreen.bounds.size.width;
-        IBDot.center = CGPointMake(width - IBDuoRight - IBStockHeight / 2, IBDuoTop + IBStockHeight / 2);
+        CGFloat scale = MIN(MAX(IBSettingNumber(kIBScale), 70), 140) / 100;
+        CGFloat zoom = UIScreen.mainScreen.nativeScale > 0
+                           ? UIScreen.mainScreen.scale / UIScreen.mainScreen.nativeScale
+                           : 1;
+        CGFloat half = scale * IBStockHeight * zoom / 2;
+        CGFloat offX = MIN(MAX(IBSettingNumber(kIBOffsetX), -60), 60);
+        CGFloat offY = MIN(MAX(IBSettingNumber(kIBOffsetY), -20), 60);
+        IBDot.center = CGPointMake(width - IBDuoRight + offX - half, IBDuoTop + offY + half);
     } else {
         CGPoint shift = IBIslandShift();
         IBDot.center = CGPointMake(UIScreen.mainScreen.bounds.size.width / 2 + shift.x + 31,

@@ -11,7 +11,7 @@ RootHide, thử nghiệm cả iPhone 8/8 Plus. Không cần cài VisibleIsland.
 | 8, 8 Plus (thử nghiệm) | 16 | Dopamine, palera1n |
 
 Mới thử trên máy thật: XS Max, iOS 16.3, RootHide (tới bản 3.2). Bản rootless,
-iOS 17/18, iPhone 8/8 Plus và những sửa mới của 3.3, 3.4 chưa được thử.
+iOS 17/18, iPhone 8/8 Plus và những sửa mới của 3.3–3.5 chưa được thử.
 
 ## Island
 
@@ -132,7 +132,7 @@ ngay trong Sileo. Muốn quay lại bản cũ thì gỡ rồi cài 2.1:
 
 ## Nhờ anh em test
 
-Bản 3.2 đã chạy trên một máy thật. Phần mới của 3.3 và kiểu Duo của 3.4 **chưa được thử trên máy
+Bản 3.2 đã chạy trên một máy thật. Phần mới của 3.3 và kiểu Duo **chưa được thử trên máy
 thật**. Cài xong (nên chọn userspace reboot) thử giúp:
 
 1. Respring có lên được không (vào safe mode thì gỡ, respring rồi báo lại).
@@ -142,10 +142,11 @@ thật**. Cài xong (nên chọn userspace reboot) thử giúp:
    bị che có mờ đi rồi hiện lại không.
 4. Bật **Kiểu Duo**: island có đứng dọc ở góc phải trên không, mở nhạc/chạy hẹn giờ
    xem nó có dài xuống theo mép phải không, chạm vào có phồng không, giờ/pin có né
-   hay mờ đi khi bị island dọc che không. Tắt Duo là island về ngang như cũ.
-4. Nội dung island có hiện từ mờ sang rõ không.
-5. Bấm **Face ID**: island có hiện quét mặt không; không được thì gửi dòng báo lỗi.
-6. iPhone 8/8 Plus: respring xong có island không, vuốt cử chỉ còn chạy không.
+   hay mờ đi khi bị island dọc che không. Tắt Duo là island về ngang như cũ. Gửi kèm báo
+   cáo: dòng “Kiểu Duo” phải là “bật” và khối island thành dọc (rộng ~35, cao ~150).
+5. Nội dung island có hiện từ mờ sang rõ không.
+6. Bấm **Face ID**: island có hiện quét mặt không; không được thì gửi dòng báo lỗi.
+7. iPhone 8/8 Plus: respring xong có island không, vuốt cử chỉ còn chạy không.
 
 Lỗi gì thì gửi kèm ảnh/video, và báo cáo: Cài đặt → Island14 → **Chép báo cáo lỗi**
 (hoặc file `/var/mobile/Documents/Island14.txt`, mở bằng Filza), tên máy, phiên bản

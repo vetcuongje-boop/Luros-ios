@@ -278,9 +278,27 @@ CATransform3D IBBaseTransform(CALayer *layer) {
             }
         }
         CGPoint pivot = CGPointMake(CGRectGetMidX(bounds) - widest / 2, IBStockTop + tallest / 2);
-        CGPoint target = CGPointMake(CGRectGetMaxX(bounds) - IBDuoRight - scale * tallest / 2 +
-                                         IBClamped(kIBOffsetX, -60, 60),
-                                     IBDuoTop + IBClamped(kIBOffsetY, -20, 60));
+        // Where the pill's top end should land, first on the screen: its right
+        // side IBDuoRight from the screen's right edge, its top IBDuoTop down.
+        // iOS itself scales this window where the display is zoomed (0.949 on
+        // an XS Max), about the window's center, so the layer target follows
+        // that scale back; unzoomed, it is where the window's bounds put it.
+        CGFloat offX = IBClamped(kIBOffsetX, -60, 60), offY = IBClamped(kIBOffsetY, -20, 60);
+        CGFloat screenW = UIScreen.mainScreen.bounds.size.width;
+        CGFloat zoom = 1;
+        CGPoint center = CGPointMake(anchorX, anchorY);
+        for (UIWindow *window in IBApertureWindows.allObjects) {
+            if (window.layer == layer) {
+                center = window.center;
+                if (fabs(window.transform.b) < 0.001 && window.transform.a > 0.01) {
+                    zoom = window.transform.a;
+                }
+                break;
+            }
+        }
+        CGPoint target =
+            CGPointMake(anchorX + (screenW - IBDuoRight + offX - center.x) / zoom - scale * tallest / 2,
+                        anchorY + (IBDuoTop + offY - center.y) / zoom + scale * tallest / 2);
         // A quarter turn clockwise sends (x, y) to (-y, x). As with the scale
         // below, a sublayerTransform works about the anchor point, so the move
         // puts the pivot, turned and scaled, on the target.
@@ -781,6 +799,8 @@ void IBReportExtras(NSMutableString *report) {
     }
     [report appendFormat:@"Cài đặt đã đổi: %@\n", changed.count > 0 ? changed : @"không"];
     [report appendFormat:@"Tính năng mới tự tắt: %@\n", IBOff ? @"có" : @"không"];
+    [report appendFormat:@"Kiểu Duo (island dọc ở mép phải): %@%@\n", IBSettingBool(kIBDuo) ? @"bật" : @"tắt",
+                         IBIsDuo() ? @"" : @" (đang không chạy: cầm ngang, hoặc tính năng mới đã tắt)"];
     [report appendString:IBHookReport ?: @""];
     [report appendFormat:@"Khoá Face ID: %@\n", IBLockFile ?: @"chưa thấy"];
     [report appendFormat:@"Island %@ (muốn ẩn: %@), iOS thấy có nội dung: %@, theo kích thước: %@\n",
@@ -800,11 +820,13 @@ void IBReportExtras(NSMutableString *report) {
         }
     }
     for (UIWindow *window in windows) {
-        [report appendFormat:@"  cửa sổ %p %@ scale %.3f bounds %@ tâm %@%@%@\n", window,
+        CATransform3D sub = window.layer.sublayerTransform;
+        [report appendFormat:@"  cửa sổ %p %@ scale %.3f bounds %@ tâm %@%@%@ sub %.2f/%.2f/%.2f/%.2f\n", window,
                              [IBApertureWindows containsObject:window] ? @"island" : @"che",
                              window.transform.a, NSStringFromCGSize(window.bounds.size),
                              NSStringFromCGPoint(window.center), window.layer.mask != nil ? @", đã ẩn" : @"",
-                             window.userInteractionEnabled ? @"" : @", không chạm"];
+                             window.userInteractionEnabled ? @"" : @", không chạm",
+                             sub.m11, sub.m12, sub.m21, sub.m22];
     }
     for (UIView *curtain in IBCurtains.allObjects) {
         CGRect on = [curtain convertRect:curtain.bounds toCoordinateSpace:UIScreen.mainScreen.coordinateSpace];
